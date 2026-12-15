@@ -72,7 +72,11 @@ Claude는 Linear 커넥터로 이슈를 읽고 만들 수 있다. 작업을 시�
 ### PR
 - 대상 브랜치는 `dev`
 - 제목: `[DL-<이슈번호>] 설명` (예: `[DL-12] 인벤토리 슬롯 UI 구현`)
-- 본문은 `.github/pull_request_template.md`를 채운다. 첫 줄 `Closes DL-<이슈번호>`가 있어야 머지할 때 이슈가 자동으로 완료된다
+- **Assignee는 PR을 올리는 사람**으로 지정한다 (`gh pr create ... --assignee @me`)
+- 본문은 `.github/pull_request_template.md`를 채운다
+- 본문 첫 줄은 `Closes #<깃허브 이슈 번호>`. `DL-<번호>`가 아니라 **깃허브 이슈 번호**를 쓴다
+  - Linear 이슈마다 깃허브 이슈가 동기화돼 있다. 번호는 Linear 이슈의 첨부(attachments)에 있는 깃허브 이슈 링크에서 찾는다 (예: DL-5 ↔ #2)
+  - 머지되면 깃허브 이슈가 닫히고, 동기화된 Linear 이슈도 Done이 된다. 브랜치 이름과 PR 제목의 `DL-<번호>`로도 Linear에 연결된다
 - Push 전에 `dev`를 pull 받는다
 
 ### 머지
