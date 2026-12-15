@@ -1,0 +1,19 @@
+# 로컬 개발용 MariaDB. backend 폴더에서 `docker compose up -d`
+services:
+  mariadb:
+    image: mariadb:10.11
+    container_name: dool-mariadb
+    environment:
+      MARIADB_DATABASE: dool
+      MARIADB_USER: dool
+      MARIADB_PASSWORD: dool
+      MARIADB_ROOT_PASSWORD: root
+      TZ: Asia/Seoul
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "3307:3306"   # 로컬에 MySQL이 3306을 쓰고 있어도 겹치지 않게
+    volumes:
+      - dool-db:/var/lib/mysql
+
+volumes:
+  dool-db:
