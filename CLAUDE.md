@@ -8,7 +8,7 @@
 | 폴더 | 내용 |
 |---|---|
 | `backend/` | Spring Boot 4 · Java 17 · Gradle · JPA · MariaDB |
-| `frontend/` | 앱. 지금은 스프라이트(`src/assets/sprites/`)와 팔레트(`src/pixel/palette.js`)만 있음. React Native 프로젝트는 아직 만들지 않음 |
+| `frontend/` | 앱. Expo(React Native) · JavaScript. 스프라이트는 `src/assets/sprites/`, 팔레트는 `src/pixel/palette.js`, 앱 아이콘·스플래시는 `assets/` |
 | `tools/dot-studio/` | 스프라이트를 찍고 저장하는 브라우저 도트 편집기 (Node.js 18+) |
 | `design/` | 로컬 디자인 작업물. `.gitignore`로 깃에서 빠져 있으니 코드에서 참조하지 말 것 |
 
@@ -19,6 +19,11 @@
 docker compose up -d          # 로컬 MariaDB, 호스트 포트 3307
 ./gradlew bootRun             # Windows: gradlew.bat bootRun
 ./gradlew test                # DB 없이 H2 메모리 DB로 돈다
+
+# 앱 (frontend 폴더에서)
+npm install
+npx expo start               # Expo Go 앱으로 QR 코드를 찍어서 실행
+npx expo install <패키지>     # 패키지는 npm install 대신 이걸로 (SDK 버전에 맞춰 줌)
 
 # 도트 공방 (저장소 루트에서)
 node tools/dot-studio/server.cjs   # http://127.0.0.1:5179
