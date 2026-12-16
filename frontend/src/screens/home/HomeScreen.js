@@ -41,7 +41,7 @@ export default function HomeScreen({ home = HOME_MOCK }) {
         </View>
 
         <View style={styles.bottom}>
-          <Pressable onPress={() => goTo('꾸미기')} style={styles.deco} accessibilityLabel="꾸미기">
+          <Pressable onPress={() => goTo('꾸미기')} style={styles.deco} accessibilityRole="button" accessibilityLabel="꾸미기">
             <PixelIcon name="hanger" width={21} />
             <Text style={styles.decoText}>꾸미기</Text>
           </Pressable>

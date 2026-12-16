@@ -16,7 +16,7 @@ export default function TabBar({ current = 'home', onPressTab }) {
   const insets = useSafeAreaInsets()
 
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]} accessibilityRole="tablist">
       {TABS.map((tab) => {
         const on = tab.key === current
         const color = on ? colors.primaryText : colors.faint

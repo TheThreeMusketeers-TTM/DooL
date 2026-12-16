@@ -10,16 +10,16 @@ export default function TopBar({ coins, hasUnread, onPressCoin, onPressBuyCoin, 
 
       <View style={styles.right}>
         <View style={styles.coin}>
-          <Pressable onPress={onPressCoin} hitSlop={6} style={styles.coinMain} accessibilityLabel={`코인 ${coins}개, 상점으로`}>
+          <Pressable onPress={onPressCoin} hitSlop={6} style={styles.coinMain} accessibilityRole="button" accessibilityLabel={`코인 ${coins}개, 상점으로`}>
             <View style={styles.coinIcon} />
             <Text style={styles.coinText}>{coins.toLocaleString('ko-KR')}</Text>
           </Pressable>
-          <Pressable onPress={onPressBuyCoin} hitSlop={8} style={styles.plus} accessibilityLabel="코인 구매">
+          <Pressable onPress={onPressBuyCoin} hitSlop={8} style={styles.plus} accessibilityRole="button" accessibilityLabel="코인 구매">
             <Text style={styles.plusText}>+</Text>
           </Pressable>
         </View>
 
-        <Pressable onPress={onPressNotifications} hitSlop={6} style={styles.bell} accessibilityLabel="알림">
+        <Pressable onPress={onPressNotifications} hitSlop={6} style={styles.bell} accessibilityRole="button" accessibilityLabel="알림">
           <LineIcon name="bell" size={22} color={colors.text2} />
           {hasUnread && <View style={styles.dot} />}
         </Pressable>

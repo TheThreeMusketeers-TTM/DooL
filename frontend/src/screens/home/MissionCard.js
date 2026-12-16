@@ -15,7 +15,7 @@ export default function MissionCard({ mission, onPressAction }) {
           {mission.title}
         </Text>
       </View>
-      <Pressable onPress={onPressAction} style={styles.button} accessibilityLabel={`미션 ${mission.actionLabel}`}>
+      <Pressable onPress={onPressAction} style={styles.button} accessibilityRole="button" accessibilityLabel={`미션 ${mission.actionLabel}`}>
         <Text style={styles.buttonText}>{mission.actionLabel}</Text>
       </Pressable>
     </View>

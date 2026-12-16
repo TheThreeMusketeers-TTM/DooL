@@ -6,14 +6,14 @@ import { colors, floatShadow } from '../../theme/colors.js'
 export default function InfoRow({ dday, myName, partnerName, newLetters, onPressDday, onPressLetters }) {
   return (
     <View style={styles.row}>
-      <Pressable onPress={onPressDday} style={styles.dday} accessibilityLabel={`D+${dday}, 사귄 날 수정`}>
+      <Pressable onPress={onPressDday} style={styles.dday} accessibilityRole="button" accessibilityLabel={`D+${dday}, 사귄 날 수정`}>
         <Text style={styles.ddayNum}>D+{dday}</Text>
         <Text style={styles.names}>
           {myName} <Text style={styles.heart}>♥</Text> {partnerName}
         </Text>
       </Pressable>
 
-      <Pressable onPress={onPressLetters} hitSlop={6} style={styles.letter} accessibilityLabel={`편지함, 새 편지 ${newLetters}통`}>
+      <Pressable onPress={onPressLetters} hitSlop={6} style={styles.letter} accessibilityRole="button" accessibilityLabel={`편지함, 새 편지 ${newLetters}통`}>
         <PixelIcon name="mail" width={35} />
         {newLetters > 0 && (
           <View style={styles.badge}>
