@@ -66,20 +66,20 @@ function composeImage(key, sources, width, height, swapTable) {
  * @param {() => Map|null} makeSwapTable 기준색 치환표를 만드는 함수 (캐시에 없을 때만 부른다)
  */
 export function useComposedImage(key, sources, width, height, makeSwapTable) {
-  const [image, setImage] = useState(() => readyImages.get(key) ?? null)
+  // 이미지를 어느 조합 것인지와 함께 저장한다. 조합이 바뀐 직후 렌더에서 이전 이미지를 그리지 않기 위해서다.
+  const [state, setState] = useState(() => ({ key, image: readyImages.get(key) ?? null }))
 
   useEffect(() => {
     const ready = readyImages.get(key)
     if (ready) {
       remember(key, ready)
-      setImage(ready)
+      setState({ key, image: ready })
       return undefined
     }
 
     let alive = true
-    setImage(null)
     composeImage(key, sources, width, height, makeSwapTable())
-      .then((next) => alive && setImage(next))
+      .then((next) => alive && setState({ key, image: next }))
       .catch((err) => console.warn(`[pixel] ${key}: ${err.message}`))
     return () => {
       alive = false
@@ -88,5 +88,6 @@ export function useComposedImage(key, sources, width, height, makeSwapTable) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, width, height])
 
-  return image
+  if (state.key === key) return state.image
+  return readyImages.get(key) ?? null
 }
