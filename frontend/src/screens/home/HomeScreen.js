@@ -28,7 +28,12 @@ export default function HomeScreen({ home = HOME_MOCK }) {
         onPressNotifications={() => goTo('알림')}
       />
 
-      <RoomStage home={home}>
+      <RoomStage
+        home={home}
+        onStudy={() => goTo('공부방')}
+        onPetPat={() => goTo('쓰다듬기')}
+        onPetSnack={() => goTo('간식 주기')}
+      >
         <View style={styles.top}>
           <InfoRow
             dday={home.dday}
