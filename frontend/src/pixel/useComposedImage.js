@@ -42,11 +42,11 @@ function remember(key, image) {
   }
 }
 
-function composeImage(key, sources, width, height, swapTable) {
+function buildImage(key, sources, build) {
   if (!composedCache.has(key)) {
     const promise = Promise.all(sources.map(loadPixels)).then((layers) => {
-      const pixels = composeLayers(layers, width, height, swapTable)
-      const image = Skia.Image.MakeImage(rgbaInfo(width, height), Skia.Data.fromBytes(pixels), width * 4)
+      const { data, width, height } = build(layers)
+      const image = Skia.Image.MakeImage(rgbaInfo(width, height), Skia.Data.fromBytes(data), width * 4)
       if (!image) throw new Error('합성 이미지를 만들지 못했습니다')
       remember(key, image)
       return image
@@ -58,14 +58,13 @@ function composeImage(key, sources, width, height, swapTable) {
 }
 
 /**
- * 레이어를 합성한 Skia 이미지를 돌려준다. 처음 만드는 조합은 준비될 때까지 null.
- * @param {string} key 조합을 구분하는 문자열 (같은 키 = 같은 결과)
- * @param {Array} sources 아래 → 위 순서의 스프라이트 모듈(require 결과)
- * @param {number} width 스프라이트 가로 크기
- * @param {number} height 스프라이트 세로 크기
- * @param {() => Map|null} makeSwapTable 기준색 치환표를 만드는 함수 (캐시에 없을 때만 부른다)
+ * 스프라이트 픽셀을 읽어 build로 새 픽셀을 만들고, 그 결과를 Skia 이미지로 돌려준다. 준비될 때까지 null.
+ * 같은 key는 한 번만 만들고 다시 쓴다.
+ * @param {string} key 결과를 구분하는 문자열 (같은 키 = 같은 결과)
+ * @param {Array} sources 스프라이트 모듈(require 결과) 목록
+ * @param {(layers: Array<{data, width, height}>) => {data, width, height}} build 픽셀을 만드는 함수 (캐시에 없을 때만 부른다)
  */
-export function useComposedImage(key, sources, width, height, makeSwapTable) {
+export function usePixelImage(key, sources, build) {
   // 이미지를 어느 조합 것인지와 함께 저장한다. 조합이 바뀐 직후 렌더에서 이전 이미지를 그리지 않기 위해서다.
   const [state, setState] = useState(() => ({ key, image: readyImages.get(key) ?? null }))
 
@@ -78,16 +77,32 @@ export function useComposedImage(key, sources, width, height, makeSwapTable) {
     }
 
     let alive = true
-    composeImage(key, sources, width, height, makeSwapTable())
+    buildImage(key, sources, build)
       .then((next) => alive && setState({ key, image: next }))
       .catch((err) => console.warn(`[pixel] ${key}: ${err.message}`))
     return () => {
       alive = false
     }
-    // sources·makeSwapTable은 key에 모두 담겨 있으므로 key만 본다
+    // sources·build는 key에 모두 담겨 있으므로 key만 본다
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, width, height])
+  }, [key])
 
   if (state.key === key) return state.image
   return readyImages.get(key) ?? null
+}
+
+/**
+ * 레이어를 합성한 Skia 이미지를 돌려준다. 처음 만드는 조합은 준비될 때까지 null.
+ * @param {string} key 조합을 구분하는 문자열 (같은 키 = 같은 결과)
+ * @param {Array} sources 아래 → 위 순서의 스프라이트 모듈(require 결과)
+ * @param {number} width 스프라이트 가로 크기
+ * @param {number} height 스프라이트 세로 크기
+ * @param {() => Map|null} makeSwapTable 기준색 치환표를 만드는 함수 (캐시에 없을 때만 부른다)
+ */
+export function useComposedImage(key, sources, width, height, makeSwapTable) {
+  return usePixelImage(key, sources, (layers) => ({
+    data: composeLayers(layers, width, height, makeSwapTable()),
+    width,
+    height,
+  }))
 }
