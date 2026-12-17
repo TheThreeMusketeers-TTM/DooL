@@ -1,8 +1,27 @@
 // 홈 정보 API(DL-10)가 생기기 전까지 쓰는 고정 데이터
 export const HOME_MOCK = {
   dday: 412,
-  me: { name: '민지' },
-  partner: { name: '준호' },
+  me: {
+    name: '민지',
+    character: {
+      parts: { body: 'FEMALE', hair: 'BOB', outfit: 'TEE_FEMALE' },
+      colors: { hairColor: '#794B36', outfitColor: '#FFFFFF' },
+    },
+  },
+  partner: {
+    name: '준호',
+    character: {
+      parts: { body: 'MALE', hair: 'SHORT', outfit: 'TEE_MALE', bottom: 'SHORTS' },
+      colors: { hairColor: '#6E4533', outfitColor: '#FFFFFF' },
+    },
+  },
+  pet: { kind: 'HAM', name: '햄찌' },
+  room: {
+    background: 'ROOM_WHITE_PLAIN',
+    // 기본 방은 가구 없이 시작한다. 배치 예: { item: 'FRAME_PHOTO', x: 62, y: 70, flipped: false, z: 0 }
+    // 위치는 방 그림(128×184) 좌표의 왼쪽 위. flipped면 좌우를 뒤집고, z가 클수록 위에 그린다.
+    furniture: [],
+  },
   coins: 1240,
   unreadNotifications: 2,
   newLetters: 1,

@@ -28,7 +28,7 @@ export default function HomeScreen({ home = HOME_MOCK }) {
         onPressNotifications={() => goTo('알림')}
       />
 
-      <RoomStage>
+      <RoomStage home={home}>
         <View style={styles.top}>
           <InfoRow
             dday={home.dday}
