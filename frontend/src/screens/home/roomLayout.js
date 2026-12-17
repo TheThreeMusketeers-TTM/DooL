@@ -142,10 +142,23 @@ export function extendRoom(art, { cols, rows, artX, artY }) {
 
 // 캐릭터·펫 자리 (방 그림 좌표). 캐릭터는 24×32, 펫은 20×20이고 그림 왼쪽 위 기준이다.
 // 펫 그림은 20칸 중 1~16칸에 그려져 있어 x=55에 둬야 가운데(64)에 온다.
+// menu는 눌렀을 때 뜨는 동그라미 버튼의 아래쪽 가운데 자리 (내 캐릭터는 머리 위 가운데, 펫은 두 캐릭터 사이 위)
 export const ROOM_SPOTS = {
-  me: { x: 28, y: FLOOR_Y - 32, shadow: { x: 30, y: FLOOR_Y, w: 20 }, label: { x: 40, y: FLOOR_Y + 3 } },
+  me: {
+    x: 28,
+    y: FLOOR_Y - 32,
+    shadow: { x: 30, y: FLOOR_Y, w: 20 },
+    label: { x: 40, y: FLOOR_Y + 3 },
+    menu: { x: 40, y: FLOOR_Y - 36 },
+  },
   partner: { x: 76, y: FLOOR_Y - 32, shadow: { x: 78, y: FLOOR_Y, w: 20 }, label: { x: 88, y: FLOOR_Y + 3 } },
-  pet: { x: 55, y: FLOOR_Y + 4 - 20, shadow: { x: 56, y: FLOOR_Y + 4, w: 16 }, label: { x: 64, y: FLOOR_Y + 11 } },
+  pet: {
+    x: 55,
+    y: FLOOR_Y + 4 - 20,
+    shadow: { x: 56, y: FLOOR_Y + 4, w: 16 },
+    label: { x: 64, y: FLOOR_Y + 11 },
+    menu: { x: 64, y: FLOOR_Y - 28 },
+  },
 }
 
 // 발밑 그림자: 가운데 2줄 + 아래 넓은 1줄 (방 그림 좌표의 사각형 목록)
