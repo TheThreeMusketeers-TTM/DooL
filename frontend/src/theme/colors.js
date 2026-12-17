@@ -11,6 +11,7 @@ export const colors = {
   faint: '#ADB5BD',
   line: '#E9ECEF',
   lineSoft: '#F1F3F5',
+  border: '#DEE2E6',
 
   white: '#FFFFFF',
   danger: '#E03131',

@@ -51,4 +51,54 @@ export const PIXEL_ICONS = {
     ],
     pal: { o: '#5E559F', w: '#FFFFFF', r: '#E8789A' },
   },
+  // 펫 쓰다듬기 (하트)
+  heart: {
+    rows: [
+      '..ooo...ooo..',
+      '.owwho.ohhho.',
+      'owwhhhohhhhho',
+      'owhhhhhhhhhho',
+      'ohhhhhhhhhhdo',
+      'ohhhhhhhhhhdo',
+      '.ohhhhhhhhdo.',
+      '..ohhhhhhdo..',
+      '...ohhhhdo...',
+      '....ohhdo....',
+      '.....odo.....',
+      '......o......',
+    ],
+    pal: { o: '#4A4458', h: '#F28AA8', w: '#FFFFFF', d: '#D9668A' },
+  },
+  // 펫 간식 (쿠키)
+  cookie: {
+    rows: [
+      '...ooooo...',
+      '.oocccccoo.',
+      '.ocdccccco.',
+      'occcccdccco',
+      'occcccccdco',
+      'ocdccccccco',
+      'occccdcccco',
+      '.occcccdco.',
+      '.oocccccoo.',
+      '...ooooo...',
+    ],
+    pal: { o: '#4A4458', c: '#E8B36A', d: '#7A4A2A' },
+  },
+  // 공부방 (펼친 책)
+  study: {
+    rows: [
+      '.ooo.....ooo.',
+      'owwwoo.oowwwo',
+      'owllwwowwllwo',
+      'owwwwwowwwwwo',
+      'owllwwowwllwo',
+      'owwwwwowwwwwo',
+      'owllwwowwllwo',
+      'owwwwwowwwwwo',
+      'ooooooooooooo',
+      '.....ooo.....',
+    ],
+    pal: { o: '#5E559F', w: '#FFFFFF', l: '#B3A8E6' },
+  },
 }
