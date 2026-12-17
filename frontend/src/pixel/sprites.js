@@ -28,3 +28,17 @@ export const PET_SPRITES = {
   HEDGEHOG: require('../assets/sprites/pet/HEDGEHOG.png'),
   CAPY: require('../assets/sprites/pet/CAPY.png'),
 }
+
+// 가구 (방 그림 좌표 기준으로 배치한다)
+export const FURNITURE_SPRITES = {
+  GARLAND: require('../assets/sprites/furniture/GARLAND.png'),
+  FRAME_PHOTO: require('../assets/sprites/furniture/FRAME_PHOTO.png'),
+  FRAME_HEART: require('../assets/sprites/furniture/FRAME_HEART.png'),
+  SHELF_BOOKS: require('../assets/sprites/furniture/SHELF_BOOKS.png'),
+  FLOOR_LAMP: require('../assets/sprites/furniture/FLOOR_LAMP.png'),
+}
+
+// 방 배경 (128×184)
+export const ROOM_SPRITES = {
+  ROOM_WHITE_PLAIN: require('../assets/rooms/ROOM_WHITE_PLAIN.png'),
+}
