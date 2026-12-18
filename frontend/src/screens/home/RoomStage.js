@@ -4,20 +4,21 @@ import { Text } from '../../components/AppText.js'
 import { Canvas, FilterMode, Group, Image, MipmapMode, Rect } from '@shopify/react-native-skia'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
 import { FURNITURE_SPRITES, ROOM_SPRITES, drawableParts } from '../../pixel/sprites.js'
+import { paintFurniture } from '../../pixel/furnitureColors.js'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
 import { colors } from '../../theme/colors.js'
 import { expRatio, isGrown } from '../../utils/petGrowth.js'
 import CircleMenu from './CircleMenu.js'
 import { CookieBite, FloatingHearts, PetBubble, usePetMotion } from './PetEffects.js'
-import { ROOM_SPOTS, extendRoom, sceneLayout, shadowRects, sortFurniture } from './roomLayout.js'
+import { ROOM_SPOTS, extendRoom, recolorRoom, sceneLayout, shadowRects, sortFurniture } from './roomLayout.js'
 
 const NEAREST = { filter: FilterMode.Nearest, mipmap: MipmapMode.None }
 const SHADOW_COLOR = 'rgba(80, 60, 70, 0.16)'
 
-// 가구 하나. 좌우 뒤집기는 그림 가운데를 기준으로 뒤집는다.
-function Furniture({ item, x, y, flipped, scale }) {
+// 가구 하나. 좌우 뒤집기는 그림 가운데를 기준으로 뒤집는다. color가 있으면 칠할 수 있는 부분을 그 색으로 바꾼다
+function Furniture({ item, x, y, flipped, color, scale }) {
   const source = FURNITURE_SPRITES[item]
-  const image = usePixelImage(`furniture|${item}`, source ? [source] : [], ([layer]) => layer)
+  const image = usePixelImage(`furniture|${item}|${color ?? ''}`, source ? [source] : [], ([art]) => paintFurniture(art, item, color))
   if (!image) return null
 
   const w = image.width() * scale
@@ -37,8 +38,10 @@ function Furniture({ item, x, y, flipped, scale }) {
 function RoomCanvas({ room, layout }) {
   const { scale, cols, rows, artX, artY } = layout
   const source = ROOM_SPRITES[room.background]
-  const background = usePixelImage(`room|${room.background}|${cols}x${rows}`, source ? [source] : [], ([art]) =>
-    extendRoom(art, layout),
+  const background = usePixelImage(
+    `room|${room.background}|${cols}x${rows}|${room.wallColor ?? ''}|${room.floorColor ?? ''}`,
+    source ? [source] : [],
+    ([art]) => extendRoom(recolorRoom(art, room.wallColor, room.floorColor), layout),
   )
 
   // 가구·그림자 좌표는 방 그림 기준이라 방 그림이 놓인 자리만큼 옮겨서 그린다

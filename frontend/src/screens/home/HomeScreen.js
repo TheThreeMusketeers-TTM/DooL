@@ -80,12 +80,12 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
     setHome((cur) => ({ ...cur, coins, pet: snacks == null ? cur.pet : { ...cur.pet, snacks } }))
 
   // 꾸미기에서 저장한 값(바뀐 것만)을 홈에 반영한다
-  const applyDecor = ({ character, petAccessory, wall, floor }) =>
+  const applyDecor = ({ character, petAccessory, furniture, wall, floor, wallColor, floorColor }) =>
     setHome((cur) => ({
       ...cur,
       me: character ? { ...cur.me, character } : cur.me,
       pet: petAccessory !== undefined ? { ...cur.pet, accessory: petAccessory } : cur.pet,
-      room: { ...cur.room, ...(wall && { wall }), ...(floor && { floor }) },
+      room: { ...cur.room, ...(furniture && { furniture }), ...(wall && { wall }), ...(floor && { floor }), ...(wallColor && { wallColor }), ...(floorColor && { floorColor }) },
     }))
 
   // 디데이 화면에서 저장한 값을 홈에 바로 반영한다
@@ -150,6 +150,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
       <DecorScreen
         visible={decorOpen}
         me={home.me}
+        partner={home.partner}
         pet={home.pet}
         room={home.room}
         coins={home.coins}
