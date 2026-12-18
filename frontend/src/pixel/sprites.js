@@ -92,6 +92,19 @@ export const FURNITURE_SPRITES = {
   FRAME_HEART: require('../assets/sprites/furniture/FRAME_HEART.png'),
   SHELF_BOOKS: require('../assets/sprites/furniture/SHELF_BOOKS.png'),
   FLOOR_LAMP: require('../assets/sprites/furniture/FLOOR_LAMP.png'),
+  PLANT_SMALL: require('../assets/sprites/furniture/PLANT_SMALL.png'),
+  RUG_ROUND: require('../assets/sprites/furniture/RUG_ROUND.png'),
+}
+
+// 가구 그림 크기 [가로, 세로] (방에 처음 놓을 자리를 그림을 읽기 전에 정하려고). 그림을 바꾸면 같이 고친다
+export const FURNITURE_SIZE = {
+  GARLAND: [117, 9],
+  FRAME_PHOTO: [18, 15],
+  FRAME_HEART: [12, 12],
+  SHELF_BOOKS: [32, 16],
+  FLOOR_LAMP: [11, 28],
+  PLANT_SMALL: [12, 17],
+  RUG_ROUND: [97, 27],
 }
 
 // 방 배경 (128×184)
