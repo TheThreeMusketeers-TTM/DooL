@@ -1,24 +1,19 @@
 import { StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import PixelIcon from '../../components/icons/PixelIcon.js'
-import { PixelCharacter } from '../../components/pixel'
+import PixelPart from '../../components/pixel/PixelPart.js'
 import PixelSprite from '../../components/pixel/PixelSprite.js'
-import { SPRITE_HEIGHT } from '../../pixel/palette.js'
 import { FURNITURE_SPRITES } from '../../pixel/sprites.js'
 import { colors } from '../../theme/colors.js'
 
 /**
  * 상점 아이템 그림. size×size 칸 안에 그린다.
- * 캐릭터 아이템은 몸에 입혀서, 가구는 가구 그림으로, 그림이 아직 없는 아이템은 '준비 중'으로 보여준다.
+ * 캐릭터 아이템은 그 부분만(헤어는 머리, 옷은 옷만), 가구는 가구 그림으로, 그림이 아직 없는 아이템은 '준비 중'으로 보여준다.
+ * colors: 캐릭터 아이템을 칠할 사용자 색 (없으면 기본색). body: 헤어를 얹을 몸 (없으면 아이템에 적힌 몸)
  */
-export default function ItemPreview({ preview, size }) {
+export default function ItemPreview({ preview, size, colors, body }) {
   if (preview.type === 'character') {
-    const scale = Math.max(1, Math.floor(size / SPRITE_HEIGHT))
-    return (
-      <View style={[styles.box, { width: size, height: size }]}>
-        <PixelCharacter parts={{ body: preview.body, [preview.layer]: preview.item }} scale={scale} />
-      </View>
-    )
+    return <PixelPart layer={preview.layer} item={preview.item} body={body ?? preview.body} colors={colors} size={size} />
   }
   if (preview.type === 'furniture') {
     return <PixelSprite cacheKey={`furniture|${preview.item}`} source={FURNITURE_SPRITES[preview.item]} size={size} />

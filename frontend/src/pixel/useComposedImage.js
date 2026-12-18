@@ -5,7 +5,8 @@ import { AlphaType, ColorType, Skia, loadData } from '@shopify/react-native-skia
 import { composeLayers } from './compose.js'
 
 // 같은 착용 조합을 최대 몇 개까지 기억할지. 넘치면 가장 오래 안 쓴 것부터 버린다.
-const MAX_COMPOSED = 64
+// 꾸미기 화면은 아이템 칸마다 색별 그림을 만들어서 넉넉히 둔다 (한 장이 아주 작다)
+const MAX_COMPOSED = 256
 
 const pixelCache = new Map() // 스프라이트 모듈 → Promise<{ data, width, height }>
 const composedCache = new Map() // 조합 키 → Promise<SkImage>

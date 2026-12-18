@@ -8,8 +8,8 @@ const $$ = (s) => [...document.querySelectorAll(s)];
 const CELL = 32;
 
 // 위 탭 순서. 캐릭터 레이어 다섯 개 다음에 펫을 따로 둔다
-const TABS = ['body', 'hair', 'outfit', 'bottom', 'accessory', 'pet'];
-const LAYER_LABEL = { body: '몸', hair: '헤어', outfit: '의상', bottom: '하의', accessory: '액세서리', pet: '펫' };
+const TABS = ['body', 'hair', 'outfit', 'bottom', 'shoes', 'accessory', 'pet'];
+const LAYER_LABEL = { body: '몸', hair: '헤어', outfit: '의상', bottom: '하의', shoes: '신발', accessory: '액세서리', pet: '펫' };
 // 레이어마다 캔버스 크기 (펫만 20×20)
 const sizeOf = (layer) => (layer === 'pet' ? [PET_WIDTH, PET_HEIGHT] : [CW, CH]);
 let [W, H] = sizeOf('body');

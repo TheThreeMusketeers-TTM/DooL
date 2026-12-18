@@ -1,4 +1,3 @@
-import { View } from 'react-native'
 import { Canvas, FilterMode, Image, MipmapMode } from '@shopify/react-native-skia'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
 
@@ -13,7 +12,16 @@ const NEAREST = { filter: FilterMode.Nearest, mipmap: MipmapMode.None }
  */
 export default function PixelSprite({ cacheKey, source, size }) {
   const image = usePixelImage(`sprite|${cacheKey}`, source ? [source] : [], ([layer]) => layer)
-  if (!image) return <View style={{ width: size, height: size }} />
+  return <FittedImage image={image} size={size} />
+}
+
+/**
+ * Skia 이미지를 size×size 칸 가운데에 픽셀 그대로 키워서 그린다. 이미지가 없으면 빈 칸.
+ * 캔버스는 그림이 준비되기 전부터 띄워 둔다. 그림이 준비된 뒤에 캔버스를 새로 만들면
+ * 목록 안에서 다음 화면 갱신(누르기 등) 전까지 안 그려지는 일이 있어서다.
+ */
+export function FittedImage({ image, size }) {
+  if (!image) return <Canvas style={{ width: size, height: size }} />
 
   const w = image.width()
   const h = image.height()
