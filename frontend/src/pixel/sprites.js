@@ -29,6 +29,49 @@ export const PET_SPRITES = {
   CAPY: require('../assets/sprites/pet/CAPY.png'),
 }
 
+// 펫 성장 단계별 그림. 레벨 1(알)은 모든 펫이 같은 알 그림이고 (어떤 펫이 나올지 깨기 전엔 모른다),
+// 2(아기)~5(성체)는 종류마다 다르다. 5는 PET_SPRITES와 같은 그림이다. 고르는 건 pixel/petStages.js
+export const PET_EGG_SPRITE = require('../assets/sprites/pet/EGG.png')
+
+export const PET_STAGE_SPRITES = {
+  HAM: {
+    2: require('../assets/sprites/pet/HAM_2.png'),
+    3: require('../assets/sprites/pet/HAM_3.png'),
+    4: require('../assets/sprites/pet/HAM_4.png'),
+    5: require('../assets/sprites/pet/HAM.png'),
+  },
+  PENG: {
+    2: require('../assets/sprites/pet/PENG_2.png'),
+    3: require('../assets/sprites/pet/PENG_3.png'),
+    4: require('../assets/sprites/pet/PENG_4.png'),
+    5: require('../assets/sprites/pet/PENG.png'),
+  },
+  OTTER: {
+    2: require('../assets/sprites/pet/OTTER_2.png'),
+    3: require('../assets/sprites/pet/OTTER_3.png'),
+    4: require('../assets/sprites/pet/OTTER_4.png'),
+    5: require('../assets/sprites/pet/OTTER.png'),
+  },
+  REDPANDA: {
+    2: require('../assets/sprites/pet/REDPANDA_2.png'),
+    3: require('../assets/sprites/pet/REDPANDA_3.png'),
+    4: require('../assets/sprites/pet/REDPANDA_4.png'),
+    5: require('../assets/sprites/pet/REDPANDA.png'),
+  },
+  HEDGEHOG: {
+    2: require('../assets/sprites/pet/HEDGEHOG_2.png'),
+    3: require('../assets/sprites/pet/HEDGEHOG_3.png'),
+    4: require('../assets/sprites/pet/HEDGEHOG_4.png'),
+    5: require('../assets/sprites/pet/HEDGEHOG.png'),
+  },
+  CAPY: {
+    2: require('../assets/sprites/pet/CAPY_2.png'),
+    3: require('../assets/sprites/pet/CAPY_3.png'),
+    4: require('../assets/sprites/pet/CAPY_4.png'),
+    5: require('../assets/sprites/pet/CAPY.png'),
+  },
+}
+
 // 가구 (방 그림 좌표 기준으로 배치한다)
 export const FURNITURE_SPRITES = {
   GARLAND: require('../assets/sprites/furniture/GARLAND.png'),
