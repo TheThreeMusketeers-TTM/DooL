@@ -1,12 +1,15 @@
-import { useState } from 'react'
-import { PixelRatio, Pressable, StyleSheet, View } from 'react-native'
+import { useEffect, useRef, useState } from 'react'
+import { Animated, Easing, PixelRatio, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { Canvas, FilterMode, Group, Image, MipmapMode, Rect } from '@shopify/react-native-skia'
+import PixelIcon from '../../components/icons/PixelIcon.js'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
 import { FURNITURE_SPRITES, ROOM_SPRITES } from '../../pixel/sprites.js'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
 import { colors } from '../../theme/colors.js'
+import { expRatio, isGrown, stageName } from '../../utils/petGrowth.js'
 import CircleMenu from './CircleMenu.js'
+import { CookieBite, FloatingHearts, PetBubble, usePetMotion } from './PetEffects.js'
 import { ROOM_SPOTS, extendRoom, sceneLayout, shadowRects, sortFurniture } from './roomLayout.js'
 
 const NEAREST = { filter: FilterMode.Nearest, mipmap: MipmapMode.None }
@@ -67,15 +70,57 @@ function NameTag({ text, variant }) {
   )
 }
 
+// 펫 단계별 크기 (임시). 단계별 그림(DL-17)이 생기기 전까지 성체 그림을 줄여서 보여준다. 알은 임시 알 그림
+const STAGE_SIZE = { 2: 0.6, 3: 0.75, 4: 0.88, 5: 1 }
+const PET_SIZE = 20
+
+function PetSprite({ pet, scale }) {
+  const box = { width: PET_SIZE * scale, height: PET_SIZE * scale }
+  if (pet.level <= 1) {
+    return (
+      <View style={box}>
+        <PixelIcon name="egg" width={box.width} />
+      </View>
+    )
+  }
+  return (
+    <View style={[box, styles.petSprite]}>
+      <PixelPet pet={pet.kind} scale={scale * (STAGE_SIZE[pet.level] ?? 1)} />
+    </View>
+  )
+}
+
+const EXP_MS = 420
+
+// 펫 이름 · 레벨과 단계 · 경험치 바. 경험치가 오르면 바가 차오르고, 레벨이 오르면 끝까지 찬 뒤 다시 시작한다.
 function PetLevelTag({ pet }) {
-  const ratio = Math.max(0, Math.min(1, pet.exp ?? 0))
+  const grown = isGrown(pet.level)
+  const ratio = expRatio(pet)
+  const fill = useRef(new Animated.Value(ratio)).current
+  const shownLevel = useRef(pet.level)
+
+  useEffect(() => {
+    const leveledUp = pet.level > shownLevel.current
+    shownLevel.current = pet.level
+    const to = (value) => Animated.timing(fill, { toValue: value, duration: EXP_MS, easing: Easing.out(Easing.cubic), useNativeDriver: false })
+    const anim = leveledUp && !grown ? Animated.sequence([to(1), Animated.timing(fill, { toValue: 0, duration: 0, useNativeDriver: false }), to(ratio)]) : to(ratio)
+    anim.start()
+    return () => anim.stop()
+  }, [fill, pet.level, ratio, grown])
+
   return (
     <View style={[styles.tag, styles.pet, styles.petLevel]}>
       <Text style={[styles.tagText, styles.petText]}>{pet.name}</Text>
-      <Text style={styles.level}>LV.{pet.level}</Text>
-      <View style={styles.exp}>
-        <View style={[styles.expFill, { width: `${ratio * 100}%` }]} />
-      </View>
+      <Text style={styles.level}>
+        Lv.{pet.level} {stageName(pet.level)}
+      </Text>
+      {grown ? (
+        <Text style={styles.grown}>다 컸어요!</Text>
+      ) : (
+        <View style={styles.exp}>
+          <Animated.View style={[styles.expFill, { width: fill.interpolate({ inputRange: [0, 1], outputRange: ['0%', '100%'] }) }]} />
+        </View>
+      )}
     </View>
   )
 }
@@ -83,10 +128,17 @@ function PetLevelTag({ pet }) {
 // 홈의 방 장면. 영역을 꽉 채우도록 방을 그리고, 두 사람의 캐릭터와 펫을 배치한다.
 // 내 캐릭터나 펫을 누르면 동그라미 버튼이 뜨고(한 번에 한쪽만), 다른 곳을 누르면 닫힌다.
 // children(상단 정보, 하단 미션 등)은 장면 위에 겹쳐 그린다.
-export default function RoomStage({ home, onStudy, onPetPat, onPetSnack, children }) {
+// petEvent: 마지막으로 일어난 펫 돌보기 일 { type: 'pat'|'snack'|'levelUp'|'message', id, text? }. id가 바뀔 때마다 연출을 한 번 보여준다.
+export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnack, children }) {
   const [area, setArea] = useState({ width: 0, height: 0 })
   const [selected, setSelected] = useState(null) // null | 'me' | 'pet'
   const layout = sceneLayout(area.width, area.height, PixelRatio.get())
+  const petMotion = usePetMotion(petEvent)
+
+  // 레벨이 오르면 버튼을 닫고 펫이 자라는 모습을 보여준다
+  useEffect(() => {
+    if (petEvent?.type === 'levelUp') setSelected(null)
+  }, [petEvent])
 
   // 방 그림 좌표(x, y) → 영역 안의 dp 위치
   const at = (x, y) =>
@@ -113,6 +165,11 @@ export default function RoomStage({ home, onStudy, onPetPat, onPetSnack, childre
   }
 
   const petOpen = selected === 'pet'
+  const pet = home.pet
+  // 연출 기준점: 펫 머리 위 가운데
+  const petHead = layout && at(ROOM_SPOTS.pet.x + PET_SIZE / 2 - 1, ROOM_SPOTS.pet.y + 4)
+  // 말풍선은 동그라미 버튼이 떠 있으면 그 위로 올린다
+  const bubbleLift = petOpen && layout ? (ROOM_SPOTS.pet.y + 4 - ROOM_SPOTS.pet.menu.y) * layout.scale + MENU_HEIGHT : 8
 
   return (
     <Pressable style={styles.area} onLayout={(e) => setArea(e.nativeEvent.layout)} onPress={close} accessible={false}>
@@ -141,10 +198,12 @@ export default function RoomStage({ home, onStudy, onPetPat, onPetSnack, childre
             onPress={() => toggle('pet')}
             style={[styles.abs, at(ROOM_SPOTS.pet.x, ROOM_SPOTS.pet.y)]}
             accessibilityRole="button"
-            accessibilityLabel={`펫 ${home.pet.name}`}
+            accessibilityLabel={`펫 ${pet.name}, Lv.${pet.level} ${stageName(pet.level)}`}
             accessibilityState={{ expanded: petOpen }}
           >
-            <PixelPet pet={home.pet.kind} scale={layout.scale} />
+            <Animated.View style={[styles.petMotion, petMotion]}>
+              <PetSprite pet={pet} scale={layout.scale} />
+            </Animated.View>
           </Pressable>
 
           <View style={[styles.abs, styles.labelBox, labelAt(ROOM_SPOTS.me)]} pointerEvents="none">
@@ -154,7 +213,7 @@ export default function RoomStage({ home, onStudy, onPetPat, onPetSnack, childre
             <NameTag text={home.partner.name} variant="partner" />
           </View>
           <View style={[styles.abs, styles.labelBox, labelAt(ROOM_SPOTS.pet)]} pointerEvents="none">
-            {petOpen ? <PetLevelTag pet={home.pet} /> : <NameTag text={home.pet.name} variant="pet" />}
+            {petOpen ? <PetLevelTag pet={pet} /> : <NameTag text={pet.name} variant="pet" />}
           </View>
 
           {selected === 'me' && (
@@ -166,10 +225,28 @@ export default function RoomStage({ home, onStudy, onPetPat, onPetSnack, childre
             <View style={[styles.abs, styles.labelBox, menuAt(ROOM_SPOTS.pet)]} pointerEvents="box-none">
               <CircleMenu
                 items={[
-                  { key: 'pat', label: '쓰다듬기', icon: 'heart', iconWidth: 26, onPress: run(onPetPat) },
-                  { key: 'snack', label: '간식', icon: 'cookie', count: home.pet.snacks ?? 0, onPress: run(onPetSnack) },
-                ]}
+                  // 펫 버튼은 눌러도 닫지 않는다 (경험치 바가 차는 걸 보고 이어서 누를 수 있게)
+                  {
+                    key: 'pat',
+                    label: pet.level <= 1 ? '따뜻하게' : '쓰다듬기',
+                    icon: 'heart',
+                    iconWidth: 26,
+                    count: pet.strokesLeft ?? 0,
+                    countLabel: '오늘 남은 횟수',
+                    onPress: onPetPat,
+                  },
+                  // 알은 간식을 먹지 못한다. 깨어난 뒤부터 간식 버튼이 생긴다
+                  pet.level > 1 && { key: 'snack', label: '간식', icon: 'cookie', count: pet.snacks ?? 0, onPress: onPetSnack },
+                ].filter(Boolean)}
               />
+            </View>
+          )}
+
+          {petEvent && (
+            <View style={[styles.abs, petHead]} pointerEvents="none">
+              {petEvent.type === 'pat' && <FloatingHearts key={petEvent.id} />}
+              {petEvent.type === 'snack' && <CookieBite key={petEvent.id} />}
+              {!!petEvent.text && <PetBubble key={petEvent.id} text={petEvent.text} lift={petEvent.type === 'levelUp' ? 8 : bubbleLift} />}
             </View>
           )}
         </>
@@ -181,6 +258,7 @@ export default function RoomStage({ home, onStudy, onPetPat, onPetSnack, childre
 
 const LABEL_BOX = 120
 const MENU_BOX = 160
+const MENU_HEIGHT = 72 // 동그라미 버튼(글자 + 동그라미)의 대략 높이(dp)
 
 const styles = StyleSheet.create({
   area: { flex: 1, overflow: 'hidden', backgroundColor: colors.white },
@@ -205,4 +283,7 @@ const styles = StyleSheet.create({
   level: { fontSize: 10, color: colors.primaryText },
   exp: { width: 36, height: 5, borderRadius: 999, overflow: 'hidden', backgroundColor: colors.primaryLine },
   expFill: { height: '100%', backgroundColor: colors.primary },
+  grown: { fontSize: 10, color: colors.heart },
+  petMotion: { transformOrigin: 'bottom' },
+  petSprite: { alignItems: 'center', justifyContent: 'flex-end' },
 })
