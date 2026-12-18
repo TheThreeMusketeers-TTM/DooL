@@ -1,5 +1,6 @@
 import { Image, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
+import CoinIcon from '../../components/CoinIcon.js'
 import LineIcon from '../../components/icons/LineIcon.js'
 import { colors } from '../../theme/colors.js'
 
@@ -12,7 +13,7 @@ export default function TopBar({ coins, hasUnread, onPressCoin, onPressBuyCoin, 
       <View style={styles.right}>
         <View style={styles.coin}>
           <Pressable onPress={onPressCoin} hitSlop={6} style={styles.coinMain} accessibilityRole="button" accessibilityLabel={`코인 ${coins}개, 상점으로`}>
-            <View style={styles.coinIcon} />
+            <CoinIcon size={14} />
             <Text style={styles.coinText}>{coins.toLocaleString('ko-KR')}</Text>
           </Pressable>
           <Pressable onPress={onPressBuyCoin} hitSlop={8} style={styles.plus} accessibilityRole="button" accessibilityLabel="코인 구매">
@@ -54,14 +55,6 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   coinMain: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  coinIcon: {
-    width: 14,
-    height: 14,
-    borderRadius: 7,
-    backgroundColor: colors.coin,
-    borderBottomWidth: 2,
-    borderBottomColor: colors.coinShadow,
-  },
   coinText: { fontSize: 13, color: colors.text },
   plus: {
     width: 17,
