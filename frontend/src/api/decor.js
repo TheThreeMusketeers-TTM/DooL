@@ -45,6 +45,7 @@ export function changeBody(parts, body, characterItems) {
 }
 
 export const ROOM_SLOTS = [
+  { key: 'furniture', label: '가구' },
   { key: 'wall', label: '벽지' },
   { key: 'floor', label: '바닥' },
 ]
@@ -56,6 +57,9 @@ export const DEFAULT_FLOOR = 'FLOOR_BASIC'
 // 고를 수 있는 색 (기준색이 이 색으로 바뀐다)
 export const HAIR_COLORS = ['#2B2A33', '#4A3328', '#794B36', '#A0673F', '#D9A066', '#EAD7A8', '#C9504F', '#8E7FA8']
 export { SKIN_PRESETS as SKIN_COLORS } from '../pixel/palette.js'
+// 벽 · 바닥 색. 첫 색이 기본 방 색이다
+export const WALL_COLORS = ['#FCFCFC', '#FFF3DF', '#FDE5E5', '#E4F2E4', '#E2EEF9', '#ECE6F7', '#F1E2C6', '#D7D9DE']
+export const FLOOR_COLORS = ['#E3C7A2', '#C99A6B', '#9C6B45', '#EBDCC4', '#C3C7CC', '#8F8A86', '#DDB5A2', '#B7C9A9']
 export const OUTFIT_COLORS = ['#FFFFFF', '#F6C3D0', '#FFE08A', '#BFE3C0', '#B9D8F2', '#CFC8EE', '#6B6B7B', '#E98AA6']
 
 /**
@@ -83,7 +87,7 @@ export async function fetchWardrobe(today) {
 
 /**
  * 꾸미기 저장. 바뀐 값만 넘긴다.
- * @param {{ character?: { parts, colors }, petAccessory?: string|null, wall?: string, floor?: string }} changes
+ * @param {{ character?: { parts, colors }, petAccessory?: string|null, furniture?: Array, wall?: string, floor?: string, wallColor?: string, floorColor?: string }} changes
  * @returns {Promise<object>} 저장된 값
  */
 export async function saveDecor(changes) {

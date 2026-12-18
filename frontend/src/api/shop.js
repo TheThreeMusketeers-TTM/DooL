@@ -49,7 +49,7 @@ const NEW_DAYS = 14 // 판매 시작 후 며칠까지 '새로 나왔어요'인�
  *  { type: 'placeholder' }                   그림이 아직 없는 아이템 (Epic 4에서 그린다)
  * snacks: 사면 늘어나는 간식 수. 간식은 여러 번 살 수 있고 보유 표시가 없다
  * wear: 꾸미기에서 입히는 값 (DL-26). 캐릭터 { layer, item, body? } (body가 있으면 그 몸에만 맞는다),
- *       펫 소품 { petAccessory }, 방 { wall } / { floor }. 가구 배치는 4-2에서 다룬다
+ *       펫 소품 { petAccessory }, 방 { furniture } / { wall } / { floor }
  */
 const CATALOG = [
   { id: 'hair-bob', tab: 'character', sub: 'hair', name: '단발머리', price: 0, wear: { layer: 'hair', item: 'BOB', body: 'FEMALE' }, preview: { type: 'character', layer: 'hair', item: 'BOB', body: 'FEMALE' }, addedOn: '2026-11-01', sold: 120 },
@@ -66,11 +66,14 @@ const CATALOG = [
   { id: 'pet-beanie', tab: 'pet', name: '털모자', price: 200, wear: { petAccessory: 'BEANIE' }, preview: { type: 'placeholder' }, addedOn: '2026-11-20', sold: 55 },
   { id: 'pet-scarf', tab: 'pet', name: '목도리', price: 180, wear: { petAccessory: 'SCARF' }, preview: { type: 'placeholder' }, addedOn: '2026-11-20', sold: 25 },
 
-  { id: 'room-garland', tab: 'room', sub: 'furniture', name: '가랜드', price: 250, preview: { type: 'furniture', item: 'GARLAND' }, addedOn: '2026-12-15', sold: 35 },
-  { id: 'room-frame-photo', tab: 'room', sub: 'furniture', name: '사진 액자', price: 180, preview: { type: 'furniture', item: 'FRAME_PHOTO' }, addedOn: '2026-11-10', sold: 70 },
-  { id: 'room-frame-heart', tab: 'room', sub: 'furniture', name: '하트 액자', price: 150, preview: { type: 'furniture', item: 'FRAME_HEART' }, addedOn: '2026-11-10', sold: 95 },
-  { id: 'room-shelf', tab: 'room', sub: 'furniture', name: '책 선반', price: 300, preview: { type: 'furniture', item: 'SHELF_BOOKS' }, addedOn: '2026-11-10', sold: 45 },
-  { id: 'room-lamp', tab: 'room', sub: 'furniture', name: '스탠드 조명', price: 350, preview: { type: 'furniture', item: 'FLOOR_LAMP' }, addedOn: '2026-12-08', sold: 20 },
+  { id: 'room-garland', tab: 'room', sub: 'furniture', name: '가랜드', price: 250, wear: { furniture: 'GARLAND' }, preview: { type: 'furniture', item: 'GARLAND' }, addedOn: '2026-12-15', sold: 35 },
+  { id: 'room-frame-photo', tab: 'room', sub: 'furniture', name: '사진 액자', price: 180, wear: { furniture: 'FRAME_PHOTO' }, preview: { type: 'furniture', item: 'FRAME_PHOTO' }, addedOn: '2026-11-10', sold: 70 },
+  { id: 'room-frame-heart', tab: 'room', sub: 'furniture', name: '하트 액자', price: 150, wear: { furniture: 'FRAME_HEART' }, preview: { type: 'furniture', item: 'FRAME_HEART' }, addedOn: '2026-11-10', sold: 95 },
+  { id: 'room-shelf', tab: 'room', sub: 'furniture', name: '책 선반', price: 300, wear: { furniture: 'SHELF_BOOKS' }, preview: { type: 'furniture', item: 'SHELF_BOOKS' }, addedOn: '2026-11-10', sold: 45 },
+  { id: 'room-lamp', tab: 'room', sub: 'furniture', name: '스탠드 조명', price: 350, wear: { furniture: 'FLOOR_LAMP' }, preview: { type: 'furniture', item: 'FLOOR_LAMP' }, addedOn: '2026-12-08', sold: 20 },
+
+  { id: 'room-rug', tab: 'room', sub: 'furniture', name: '동그란 러그', price: 0, wear: { furniture: 'RUG_ROUND' }, preview: { type: 'furniture', item: 'RUG_ROUND' }, addedOn: '2026-11-01', sold: 200 },
+  { id: 'room-plant', tab: 'room', sub: 'furniture', name: '작은 화분', price: 80, wear: { furniture: 'PLANT_SMALL' }, preview: { type: 'furniture', item: 'PLANT_SMALL' }, addedOn: '2026-12-19', sold: 10 },
 
   { id: 'room-wall-cream', tab: 'room', sub: 'wall', name: '크림 벽지', price: 400, wear: { wall: 'WALL_CREAM' }, preview: { type: 'placeholder' }, addedOn: '2026-12-11', sold: 18 },
   { id: 'room-floor-wood', tab: 'room', sub: 'floor', name: '나무 바닥', price: 400, wear: { floor: 'FLOOR_WOOD' }, preview: { type: 'placeholder' }, addedOn: '2026-11-28', sold: 22 },
@@ -85,7 +88,9 @@ const CATALOG = [
 ]
 
 // 처음부터 가진 아이템 (기본 캐릭터 옷 · 기본 편지지). 서버에서는 보유 표에서 가져온다
-const owned = new Set(['hair-bob', 'hair-short', 'outfit-tee-f', 'outfit-tee-m', 'bottom-shorts', 'letter-basic'])
+// 동그란 러그는 기본 방에 깔려 있는 가구라 처음부터 준다.
+// 작은 화분은 가구 배치를 바로 해볼 수 있게 처음부터 준다 (서버 연결 때 기본 보유 여부를 다시 정한다)
+const owned = new Set(['hair-bob', 'hair-short', 'outfit-tee-f', 'outfit-tee-m', 'bottom-shorts', 'room-rug', 'room-plant', 'letter-basic'])
 
 function daysSince(date, today) {
   return Math.floor((Date.parse(today) - Date.parse(date)) / 86400000)

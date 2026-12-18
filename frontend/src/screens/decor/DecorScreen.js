@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { ActivityIndicator, Alert, Modal, PixelRatio, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
@@ -11,19 +11,24 @@ import {
   OUTFIT_COLORS,
   ROOM_SLOTS,
   SKIN_COLORS,
+  WALL_COLORS,
+  FLOOR_COLORS,
   changeBody,
   fetchWardrobe,
   saveDecor,
 } from '../../api/decor.js'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
-import PixelSprite from '../../components/pixel/PixelSprite.js'
 import { DEFAULT_COLORS, isDress } from '../../pixel/palette.js'
-import { ROOM_SPRITES, drawableParts } from '../../pixel/sprites.js'
+import { FURNITURE_SIZE, drawableParts } from '../../pixel/sprites.js'
 import { colors } from '../../theme/colors.js'
 import { todayKST } from '../../utils/dday.js'
 import ItemPreview from '../shop/ItemPreview.js'
 import ShopScreen from '../shop/ShopScreen.js'
+import { DEFAULT_FLOOR_COLOR, DEFAULT_WALL_COLOR, ROOM_HEIGHT, fitRoom } from '../home/roomLayout.js'
 import ColorPickerSheet from './ColorPickerSheet.js'
+import { FURNITURE_COLORS, FURNITURE_PAINT, furnitureColor } from '../../pixel/furnitureColors.js'
+import { flipFurniture, moveFurniture, ordered, paintFurnitureItem, placeFurniture, removeFurniture, shiftFurniture } from './furniture.js'
+import RoomEditor from './RoomEditor.js'
 
 const TABS = [
   { key: 'character', label: '캐릭터' },
@@ -34,6 +39,7 @@ const COLUMNS = 4
 const GAP = 8
 const SIDE = 16
 const PREVIEW_HEIGHT = 230
+const ROOM_NOTE = 34 // 방 미리보기 아래 안내 글 자리
 
 
 const sameDraft = (a, b) => JSON.stringify(a) === JSON.stringify(b)
@@ -108,12 +114,13 @@ function EmptyOwned({ label, onShop }) {
  * 고른 내용은 미리보기에만 보이다가 '저장'을 누르면 onSave(바뀐 값)로 홈에 반영한다.
  * 저장하지 않고 나가려 하면 한 번 확인한다. 방 가구 배치는 DL-27에서 넣는다.
  */
-export default function DecorScreen({ visible, me, pet, room, coins, snacks, onWalletChange, onSave, onClose }) {
+export default function DecorScreen({ visible, me, partner, pet, room, coins, snacks, onWalletChange, onSave, onClose }) {
   const insets = useSafeAreaInsets()
-  const { width: screenWidth } = useWindowDimensions()
+  const { width: screenWidth, height: screenHeight } = useWindowDimensions()
+  const [pickedFurniture, setPickedFurniture] = useState(null) // 방에서 선택한 가구 item
   const [tab, setTab] = useState('character')
   const [charSlot, setCharSlot] = useState('body')
-  const [roomSlot, setRoomSlot] = useState('wall')
+  const [roomSlot, setRoomSlot] = useState('furniture')
   const [wardrobe, setWardrobe] = useState(null)
   const [failed, setFailed] = useState(false)
   const [initial, setInitial] = useState(null)
@@ -139,12 +146,16 @@ export default function DecorScreen({ visible, me, pet, room, coins, snacks, onW
       petAccessory: pet.accessory ?? null,
       wall: room.wall ?? DEFAULT_WALL,
       floor: room.floor ?? DEFAULT_FLOOR,
+      furniture: ordered(room.furniture ?? []),
+      wallColor: room.wallColor ?? DEFAULT_WALL_COLOR,
+      floorColor: room.floorColor ?? DEFAULT_FLOOR_COLOR,
     }
     setInitial(start)
     setDraft(start)
     setTab('character')
     setCharSlot('body')
-    setRoomSlot('wall')
+    setRoomSlot('furniture')
+    setPickedFurniture(null)
     setWardrobe(null)
     load()
   }
@@ -166,6 +177,9 @@ export default function DecorScreen({ visible, me, pet, room, coins, snacks, onW
     if (initial.petAccessory !== draft.petAccessory) changes.petAccessory = draft.petAccessory
     if (initial.wall !== draft.wall) changes.wall = draft.wall
     if (initial.floor !== draft.floor) changes.floor = draft.floor
+    if (!sameDraft(initial.furniture, draft.furniture)) changes.furniture = draft.furniture
+    if (initial.wallColor !== draft.wallColor) changes.wallColor = draft.wallColor
+    if (initial.floorColor !== draft.floorColor) changes.floorColor = draft.floorColor
     setSaving(true)
     try {
       onSave(await saveDecor(changes))
@@ -178,7 +192,24 @@ export default function DecorScreen({ visible, me, pet, room, coins, snacks, onW
   }
 
   const setPart = (layer, item) => setDraft((d) => ({ ...d, parts: { ...d.parts, [layer]: item } }))
-  const setColor = (key, value) => setDraft((d) => ({ ...d, colors: { ...d.colors, [key]: value } }))
+  // 벽·바닥 색은 방 값, 나머지(피부·머리·옷)는 캐릭터 색
+  const ROOM_COLOR_KEYS = ['wallColor', 'floorColor']
+  // furnitureColor는 방에서 선택한 가구의 색
+  const setColor = (key, value) =>
+    setDraft((d) => {
+      if (key === 'furnitureColor') return { ...d, furniture: paintFurnitureItem(d.furniture, pickedFurniture, value, FURNITURE_PAINT[pickedFurniture]?.base) }
+      if (ROOM_COLOR_KEYS.includes(key)) return { ...d, [key]: value }
+      return { ...d, colors: { ...d.colors, [key]: value } }
+    })
+  const pickedPlaced = draft?.furniture.find((f) => f.item === pickedFurniture)
+  const colorOf = (key) => {
+    if (key === 'furnitureColor') return furnitureColor(pickedFurniture, pickedPlaced?.color) ?? '#FFFFFF'
+    return ROOM_COLOR_KEYS.includes(key) ? draft[key] : draft.colors[key]
+  }
+
+  // 방 탭은 가구를 끌 수 있게 미리보기를 크게 쓴다 (도트 하나가 실제 화면 픽셀 정수 개가 되는 배율)
+  const roomScale = fitRoom(screenWidth - SIDE * 2, screenHeight * 0.48 - ROOM_NOTE, PixelRatio.get()).scale || 1
+  const previewHeight = tab === 'room' ? Math.ceil(ROOM_HEIGHT * roomScale) + ROOM_NOTE : PREVIEW_HEIGHT
 
   const cardWidth = Math.floor((screenWidth - SIDE * 2 - GAP * (COLUMNS - 1)) / COLUMNS)
   const egg = pet.level <= 1
@@ -207,11 +238,37 @@ export default function DecorScreen({ visible, me, pet, room, coins, snacks, onW
       )
     }
     const name = (slot, value, base) => wardrobe?.room[slot].find((it) => it.wear[slot] === value)?.name ?? base
+    const setFurniture = (fn) => setDraft((d) => ({ ...d, furniture: fn(d.furniture) }))
     return (
       <>
-        <PixelSprite cacheKey={`room|${room.background}`} source={ROOM_SPRITES[room.background]} size={184} />
+        <RoomEditor
+          background={room.background}
+          wallColor={draft.wallColor}
+          floorColor={draft.floorColor}
+          furniture={draft.furniture}
+          me={{ ...me, character: { parts: draft.parts, colors: draft.colors } }}
+          partner={partner}
+          pet={{ ...pet, accessory: draft.petAccessory }}
+          scale={roomScale}
+          selected={pickedFurniture}
+          onSelect={setPickedFurniture}
+          onMove={(item, x, y, w, h) => {
+            const cur = draft.furniture.find((f) => f.item === item)
+            const next = moveFurniture(draft.furniture, item, x, y, w, h)
+            const moved = next.find((f) => f.item === item)
+            if (!cur || (cur.x === moved.x && cur.y === moved.y)) return false
+            setDraft((d) => ({ ...d, furniture: next }))
+            return true
+          }}
+          onFlip={(item) => setFurniture((list) => flipFurniture(list, item))}
+          onShift={(item, step) => setFurniture((list) => shiftFurniture(list, item, step))}
+          onRemove={(item) => {
+            setFurniture((list) => removeFurniture(list, item))
+            setPickedFurniture(null)
+          }}
+        />
         <Text style={styles.previewNote}>
-          벽지 {name('wall', draft.wall, '기본')} · 바닥 {name('floor', draft.floor, '기본')}
+          {roomSlot === 'furniture' ? '가구를 끌어서 옮기고, 누르면 메뉴가 떠요' : `벽지 ${name('wall', draft.wall, '기본')} · 바닥 ${name('floor', draft.floor, '기본')}`}
         </Text>
       </>
     )
@@ -327,11 +384,63 @@ export default function DecorScreen({ visible, me, pet, room, coins, snacks, onW
     }
 
     const slot = ROOM_SLOTS.find((s) => s.key === roomSlot)
-    const base = slot.key === 'wall' ? DEFAULT_WALL : DEFAULT_FLOOR
     const owned = wardrobe.room[slot.key]
+
+    if (slot.key === 'furniture') {
+      // 놓인 가구는 선택만 하고, 안 놓인 가구는 방 가운데에 놓는다
+      const pick = (item) => {
+        if (!draft.furniture.some((f) => f.item === item)) {
+          const [w, h] = FURNITURE_SIZE[item] ?? [16, 16]
+          setDraft((d) => ({ ...d, furniture: placeFurniture(d.furniture, item, w, h) }))
+        }
+        setPickedFurniture(item)
+      }
+      return (
+        <>
+          <Chips list={ROOM_SLOTS} value={roomSlot} onPick={setRoomSlot} />
+          {pickedPlaced && FURNITURE_PAINT[pickedPlaced.item] ? (
+            <ColorRow
+              label={`${FURNITURE_PAINT[pickedPlaced.item].part} 색`}
+              list={[FURNITURE_PAINT[pickedPlaced.item].base, ...FURNITURE_COLORS.filter((c) => c !== FURNITURE_PAINT[pickedPlaced.item].base)]}
+              value={colorOf('furnitureColor')}
+              onPick={(c) => setColor('furnitureColor', c)}
+              onCustom={() => setPickerFor('furnitureColor')}
+            />
+          ) : (
+            <Text style={styles.hint}>{pickedPlaced ? '이 가구는 색을 바꿀 수 없어요' : '방에서 가구를 누르면 색도 바꿀 수 있어요'}</Text>
+          )}
+          {owned.length === 0 ? (
+            <EmptyOwned label="가구" onShop={() => setShopTab('room')} />
+          ) : (
+            <View style={styles.grid}>
+              {owned.map((it) => (
+                <OptionCard
+                  key={it.id}
+                  width={cardWidth}
+                  label={it.name}
+                  preview={it.preview}
+                  selected={draft.furniture.some((f) => f.item === it.wear.furniture)}
+                  onPress={() => pick(it.wear.furniture)}
+                />
+              ))}
+            </View>
+          )}
+        </>
+      )
+    }
+
+    const base = slot.key === 'wall' ? DEFAULT_WALL : DEFAULT_FLOOR
+    const colorKey = slot.key === 'wall' ? 'wallColor' : 'floorColor'
     return (
       <>
         <Chips list={ROOM_SLOTS} value={roomSlot} onPick={setRoomSlot} />
+        <ColorRow
+          label={slot.key === 'wall' ? '벽 색' : '바닥 색'}
+          list={slot.key === 'wall' ? WALL_COLORS : FLOOR_COLORS}
+          value={draft[colorKey]}
+          onPick={(c) => setColor(colorKey, c)}
+          onCustom={() => setPickerFor(colorKey)}
+        />
         <View style={styles.grid}>
           <OptionCard width={cardWidth} label="기본" selected={draft[slot.key] === base} onPress={() => setDraft((d) => ({ ...d, [slot.key]: base }))} />
           {owned.map((it) => (
@@ -367,9 +476,9 @@ export default function DecorScreen({ visible, me, pet, room, coins, snacks, onW
           </Pressable>
         </View>
 
-        <View style={[styles.preview, { height: PREVIEW_HEIGHT }]}>
+        <View style={[styles.preview, { height: previewHeight }]}>
           {TABS.map((t) => (
-            <View key={t.key} style={[styles.previewLayer, t.key !== tab && styles.previewHidden]} pointerEvents="none">
+            <View key={t.key} style={[styles.previewLayer, t.key !== tab && styles.previewHidden]} pointerEvents={t.key === tab ? 'box-none' : 'none'}>
               {renderPreview(t.key)}
             </View>
           ))}
@@ -391,8 +500,8 @@ export default function DecorScreen({ visible, me, pet, room, coins, snacks, onW
 
       <ColorPickerSheet
         visible={pickerFor != null}
-        title={{ skinColor: '피부색', hairColor: '머리 색', outfitColor: '옷 색' }[pickerFor] ?? ''}
-        value={pickerFor && draft ? draft.colors[pickerFor] : '#FFFFFF'}
+        title={{ skinColor: '피부색', hairColor: '머리 색', outfitColor: '옷 색', wallColor: '벽 색', floorColor: '바닥 색', furnitureColor: '가구 색' }[pickerFor] ?? ''}
+        value={pickerFor && draft ? colorOf(pickerFor) : '#FFFFFF'}
         onPick={(c) => {
           setColor(pickerFor, c)
           setPickerFor(null)
@@ -424,7 +533,7 @@ const styles = StyleSheet.create({
   saveText: { fontSize: 15, color: colors.primaryText },
   saveOff: { color: colors.faint },
 
-  preview: { backgroundColor: colors.primarySoft },
+  preview: { overflow: 'hidden', backgroundColor: colors.primarySoft },
   previewLayer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 10 },
   previewHidden: { opacity: 0 },
   previewNote: { fontSize: 12, color: colors.text2 },
