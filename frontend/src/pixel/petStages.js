@@ -60,3 +60,18 @@ const ANCHORS = {
 export function petAnchors(kind, level) {
   return ANCHORS[kind]?.[level] ?? null
 }
+
+/**
+ * 소품 그림(w×h)을 펫 그림 위 어디에 놓을지. 펫 그림 좌표로 소품의 왼쪽 위를 돌려준다 (머리 위로 나가면 y가 음수).
+ * 가로는 소품 가운데를 몸 가운데 줄에 맞춘다.
+ * head: 소품 맨 아래 줄이 머리 꼭대기 줄에 한 줄 겹친다 (모자가 머리에 얹힌 것처럼)
+ * neck: 소품 세로 가운데를 목 줄에 맞춘다
+ * 알이거나 자리가 없으면 null (씌우지 않는다)
+ */
+export function accessoryOrigin(kind, level, anchor, w, h) {
+  const point = petAnchors(kind, level)?.[anchor]
+  if (!point) return null
+  const x = Math.round(point.x + 0.5 - w / 2)
+  const y = anchor === 'head' ? point.y + 1 - h : point.y - Math.floor(h / 2)
+  return { x, y }
+}

@@ -1,19 +1,34 @@
+import { View } from 'react-native'
 import { PET_HEIGHT, PET_WIDTH } from '../../pixel/palette.js'
-import { petSprite } from '../../pixel/petStages.js'
-import { useComposedImage } from '../../pixel/useComposedImage.js'
+import { accessoryOrigin, petSprite } from '../../pixel/petStages.js'
+import { PET_ACCESSORY_SPRITES } from '../../pixel/sprites.js'
+import { usePixelImage, useComposedImage } from '../../pixel/useComposedImage.js'
 import PixelCanvas from './PixelCanvas.js'
+
+// 펫 소품. 펫 단계마다 머리·목 자리에 맞춰 놓는다. 그림이 없거나 알이면 그리지 않는다
+function PetAccessory({ pet, level, accessory, scale }) {
+  const def = PET_ACCESSORY_SPRITES[accessory]
+  const image = usePixelImage(`pet-acc|${accessory}`, def ? [def.source] : [], ([layer]) => layer)
+  if (!def || !image) return null
+  const w = image.width()
+  const h = image.height()
+  const origin = accessoryOrigin(pet, level, def.anchor, w, h)
+  if (!origin) return null
+  return <PixelCanvas image={image} width={w} height={h} scale={scale} style={{ position: 'absolute', left: origin.x * scale, top: origin.y * scale }} />
+}
 
 /**
  * 펫(20×20)을 그린다. 펫은 색을 바꾸지 않고 PNG 색 그대로 그린다.
  *
  * @param {string} props.pet   펫 키. 예: 'PENG', 'HAM', 'OTTER', 'REDPANDA', 'HEDGEHOG', 'CAPY'
  * @param {number} props.level 성장 단계(1 알 ~ 5 성체). 없으면 성체. 단계 그림이 없는 펫은 기본 그림
+ * @param {string} props.accessory 펫 소품 키 (sprites.js의 PET_ACCESSORY_SPRITES). 없으면 소품 없이
  * @param {number} props.scale 배율. 1이면 20×20 크기
  * @param {object} props.style 바깥 View 스타일 (선택)
  */
 const warned = new Set()
 
-export default function PixelPet({ pet, level = 5, scale = 1, style }) {
+export default function PixelPet({ pet, level = 5, accessory = null, scale = 1, style }) {
   const source = petSprite(pet, level)
   if (!source && __DEV__ && !warned.has(pet)) {
     warned.add(pet)
@@ -22,5 +37,12 @@ export default function PixelPet({ pet, level = 5, scale = 1, style }) {
 
   const image = useComposedImage(`pet|${pet}|${level}`, source ? [source] : [], PET_WIDTH, PET_HEIGHT, () => null)
 
-  return <PixelCanvas image={source ? image : null} width={PET_WIDTH} height={PET_HEIGHT} scale={scale} style={style} />
+  const canvas = <PixelCanvas image={source ? image : null} width={PET_WIDTH} height={PET_HEIGHT} scale={scale} style={accessory ? null : style} />
+  if (!accessory) return canvas
+  return (
+    <View style={style}>
+      {canvas}
+      <PetAccessory pet={pet} level={level} accessory={accessory} scale={scale} />
+    </View>
+  )
 }
