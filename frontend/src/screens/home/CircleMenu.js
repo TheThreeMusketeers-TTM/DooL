@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '../../components/AppText.js'
 import PixelIcon from '../../components/icons/PixelIcon.js'
 import { colors } from '../../theme/colors.js'
 
@@ -66,7 +67,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
   item: { alignItems: 'center', gap: 5 },
   pressed: { transform: [{ scale: 0.92 }] },
-  label: { fontSize: 11, fontWeight: '800', color: colors.text2 },
+  label: { fontSize: 11, color: colors.text2 },
   circle: {
     width: 46,
     height: 46,
@@ -94,5 +95,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.coin,
   },
-  countText: { fontSize: 10, fontWeight: '800', color: '#6B4B00' },
+  countText: { fontSize: 10, color: '#6B4B00' },
 })

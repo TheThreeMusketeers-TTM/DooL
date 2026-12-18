@@ -1,4 +1,6 @@
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native'
+import { useState } from 'react'
+import { Alert, Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '../../components/AppText.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import PixelIcon from '../../components/icons/PixelIcon.js'
 import TabBar from '../../components/TabBar.js'
@@ -8,6 +10,8 @@ import TopBar from './TopBar.js'
 import InfoRow from './InfoRow.js'
 import RoomStage from './RoomStage.js'
 import MissionCard from './MissionCard.js'
+import DdayScreen from '../dday/DdayScreen.js'
+import { ddayCount } from '../../utils/dday.js'
 
 // 아직 만들지 않은 화면으로 가는 자리. 화면이 생기면 실제 이동으로 바꾼다.
 function goTo(screenName) {
@@ -15,8 +19,14 @@ function goTo(screenName) {
 }
 
 // 앱을 열면 처음 보이는 홈(기본 방) 화면의 틀
-export default function HomeScreen({ home = HOME_MOCK }) {
+export default function HomeScreen({ initialHome = HOME_MOCK }) {
   const insets = useSafeAreaInsets()
+  const [home, setHome] = useState(initialHome)
+  const [ddayOpen, setDdayOpen] = useState(false)
+
+  // 디데이 화면에서 저장한 값을 홈에 바로 반영한다
+  const applyDdayChange = (changed) => setHome((cur) => ({ ...cur, ...changed }))
+  const defaultTitle = `${home.me.name} ♥ ${home.partner.name}`
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -36,11 +46,10 @@ export default function HomeScreen({ home = HOME_MOCK }) {
       >
         <View style={styles.top}>
           <InfoRow
-            dday={home.dday}
-            myName={home.me.name}
-            partnerName={home.partner.name}
+            dday={ddayCount(home.startedOn)}
+            title={home.ddayTitle || defaultTitle}
             newLetters={home.newLetters}
-            onPressDday={() => goTo('디데이 수정')}
+            onPressDday={() => setDdayOpen(true)}
             onPressLetters={() => goTo('집 앞')}
           />
         </View>
@@ -55,6 +64,15 @@ export default function HomeScreen({ home = HOME_MOCK }) {
       </RoomStage>
 
       <TabBar current="home" onPressTab={(tab) => tab.key !== 'home' && goTo(tab.label)} />
+
+      <DdayScreen
+        visible={ddayOpen}
+        onClose={() => setDdayOpen(false)}
+        startedOn={home.startedOn}
+        title={home.ddayTitle}
+        defaultTitle={defaultTitle}
+        onChange={applyDdayChange}
+      />
     </View>
   )
 }
@@ -79,5 +97,5 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 3,
   },
-  decoText: { fontSize: 12, fontWeight: '800', color: colors.text },
+  decoText: { fontSize: 12, color: colors.text },
 })

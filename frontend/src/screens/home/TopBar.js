@@ -1,4 +1,5 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native'
+import { Image, Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '../../components/AppText.js'
 import LineIcon from '../../components/icons/LineIcon.js'
 import { colors } from '../../theme/colors.js'
 
@@ -61,7 +62,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     borderBottomColor: colors.coinShadow,
   },
-  coinText: { fontSize: 13, fontWeight: '700', color: colors.text },
+  coinText: { fontSize: 13, color: colors.text },
   plus: {
     width: 17,
     height: 17,
@@ -70,7 +71,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  plusText: { fontSize: 13, lineHeight: 15, fontWeight: '700', color: colors.white },
+  plusText: { fontSize: 13, lineHeight: 15, color: colors.white },
   bell: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
   dot: {
     position: 'absolute',

@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { Text } from './AppText.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { colors } from '../theme/colors.js'
 import LineIcon from './icons/LineIcon.js'
@@ -30,7 +31,7 @@ export default function TabBar({ current = 'home', onPressTab }) {
             accessibilityLabel={tab.label}
           >
             <LineIcon name={tab.key} size={22} color={color} />
-            <Text style={[styles.label, { color }, on && styles.labelOn]}>{tab.label}</Text>
+            <Text style={[styles.label, { color }]}>{tab.label}</Text>
           </Pressable>
         )
       })}
@@ -48,6 +49,5 @@ const styles = StyleSheet.create({
     backgroundColor: colors.white,
   },
   tab: { flex: 1, alignItems: 'center', gap: 3 },
-  label: { fontSize: 11, fontWeight: '600' },
-  labelOn: { fontWeight: '700' },
+  label: { fontSize: 11 },
 })

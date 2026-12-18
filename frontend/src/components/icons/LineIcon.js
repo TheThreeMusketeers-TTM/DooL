@@ -1,11 +1,17 @@
 import Svg, { Circle, Path, Rect } from 'react-native-svg'
 
-// 선 아이콘 (알림 종, 하단 탭). 24×24 기준, 색은 color로 받는다.
+// 선 아이콘 (알림 종, 수정 연필, 하단 탭). 24×24 기준, 색은 color로 받는다.
 const ICONS = {
   bell: () => (
     <>
       <Path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
       <Path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
+    </>
+  ),
+  edit: () => (
+    <>
+      <Path d="M12 20h9" />
+      <Path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z" />
     </>
   ),
   home: () => <Path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />,

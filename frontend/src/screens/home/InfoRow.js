@@ -1,16 +1,25 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '../../components/AppText.js'
 import PixelIcon from '../../components/icons/PixelIcon.js'
-import { colors, floatShadow } from '../../theme/colors.js'
+import { colors } from '../../theme/colors.js'
 
-// 디데이(누르면 수정) · 편지함(새 편지 수, 누르면 집 앞)
-export default function InfoRow({ dday, myName, partnerName, newLetters, onPressDday, onPressLetters }) {
+// 디데이(큰 글씨, 아래에 디데이 이름. 누르면 디데이 화면) · 편지함(새 편지 수, 누르면 집 앞)
+export default function InfoRow({ dday, title, newLetters, onPressDday, onPressLetters }) {
   return (
     <View style={styles.row}>
-      <Pressable onPress={onPressDday} style={styles.dday} accessibilityRole="button" accessibilityLabel={`D+${dday}, 사귄 날 수정`}>
-        <Text style={styles.ddayNum}>D+{dday}</Text>
-        <Text style={styles.names}>
-          {myName} <Text style={styles.heart}>♥</Text> {partnerName}
-        </Text>
+      <Pressable
+        onPress={onPressDday}
+        hitSlop={6}
+        style={styles.dday}
+        accessibilityRole="button"
+        accessibilityLabel={`${title} D+${dday}, 디데이와 기념일 보기`}
+      >
+        <Text style={styles.ddayText}>D+{dday}</Text>
+        {!!title && (
+          <Text style={styles.title} numberOfLines={1}>
+            {title}
+          </Text>
+        )}
       </Pressable>
 
       <Pressable onPress={onPressLetters} hitSlop={6} style={styles.letter} accessibilityRole="button" accessibilityLabel={`편지함, 새 편지 ${newLetters}통`}>
@@ -33,19 +42,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
   },
-  dday: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 7,
-    paddingHorizontal: 13,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.94)',
-    ...floatShadow,
+  dday: { alignItems: 'flex-start', gap: 2, flexShrink: 1, marginRight: 12 },
+  ddayText: {
+    fontSize: 32,
+    lineHeight: 36,
+    color: colors.primaryText,
+    textShadowColor: colors.white,
+    textShadowRadius: 3,
+    textShadowOffset: { width: 0, height: 0 },
   },
-  ddayNum: { fontSize: 18, fontWeight: '800', color: colors.primaryText },
-  names: { fontSize: 12, fontWeight: '600', color: colors.muted },
-  heart: { color: colors.heart },
+  title: {
+    marginLeft: 1,
+    fontSize: 13,
+    color: colors.text2,
+    // 방 그림 위에서도 읽히게 흰 번짐
+    textShadowColor: colors.white,
+    textShadowRadius: 4,
+    textShadowOffset: { width: 0, height: 0 },
+  },
   letter: {
     shadowColor: '#3C325A',
     shadowOpacity: 0.18,
@@ -66,5 +80,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeText: { fontSize: 10, fontWeight: '800', color: colors.white },
+  badgeText: { fontSize: 10, color: colors.white },
 })
