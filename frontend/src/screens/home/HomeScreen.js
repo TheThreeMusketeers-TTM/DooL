@@ -14,6 +14,8 @@ import DdayScreen from '../dday/DdayScreen.js'
 import { ddayCount } from '../../utils/dday.js'
 import { MAX_LEVEL } from '../../utils/petGrowth.js'
 import { feedSnack, strokePet } from '../../api/pet.js'
+import ShopScreen from '../shop/ShopScreen.js'
+import CoinScreen from '../shop/CoinScreen.js'
 
 // 아직 만들지 않은 화면으로 가는 자리. 화면이 생기면 실제 이동으로 바꾼다.
 function goTo(screenName) {
@@ -32,7 +34,7 @@ function levelUpText(level) {
  * 펫 쓰다듬기·간식. 결과로 펫 상태를 바꾸고, 방에 보여줄 연출(petEvent)을 정한다.
  * 한 번 누른 처리가 끝나기 전에는 다시 누른 것을 무시한다.
  */
-function usePetCare(pet, setHome) {
+function usePetCare(pet, setHome, openSnackShop) {
   const [petEvent, setPetEvent] = useState(null)
   const busy = useRef(false)
   const seq = useRef(0)
@@ -51,7 +53,7 @@ function usePetCare(pet, setHome) {
       else if (e.code === 'NO_SNACK')
         Alert.alert('간식이 없어요', '미션을 하거나 상점에서 간식을 살 수 있어요.', [
           { text: '닫기', style: 'cancel' },
-          { text: '상점 가기', onPress: () => goTo('상점') },
+          { text: '상점 가기', onPress: openSnackShop },
         ])
       else Alert.alert('잠시 후 다시 시도해 주세요', '펫을 돌보지 못했어요.')
     } finally {
@@ -67,7 +69,13 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
   const insets = useSafeAreaInsets()
   const [home, setHome] = useState(initialHome)
   const [ddayOpen, setDdayOpen] = useState(false)
-  const petCare = usePetCare(home.pet, setHome)
+  const [shopTab, setShopTab] = useState(null) // 열린 상점의 처음 탭. null이면 닫힘
+  const [coinOpen, setCoinOpen] = useState(false)
+  const petCare = usePetCare(home.pet, setHome, () => setShopTab('snack'))
+
+  // 상점 · 코인 충전 결과(코인, 간식 수)를 홈에 반영한다
+  const applyWallet = ({ coins, snacks }) =>
+    setHome((cur) => ({ ...cur, coins, pet: snacks == null ? cur.pet : { ...cur.pet, snacks } }))
 
   // 디데이 화면에서 저장한 값을 홈에 바로 반영한다
   const applyDdayChange = (changed) => setHome((cur) => ({ ...cur, ...changed }))
@@ -78,8 +86,8 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
       <TopBar
         coins={home.coins}
         hasUnread={home.unreadNotifications > 0}
-        onPressCoin={() => goTo('상점')}
-        onPressBuyCoin={() => goTo('코인 구매')}
+        onPressCoin={() => setShopTab('all')}
+        onPressBuyCoin={() => setCoinOpen(true)}
         onPressNotifications={() => goTo('알림')}
       />
 
@@ -119,6 +127,16 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
         defaultTitle={defaultTitle}
         onChange={applyDdayChange}
       />
+
+      <ShopScreen
+        visible={shopTab != null}
+        initialTab={shopTab ?? 'all'}
+        coins={home.coins}
+        snacks={home.pet.snacks}
+        onChange={applyWallet}
+        onClose={() => setShopTab(null)}
+      />
+      <CoinScreen visible={coinOpen} coins={home.coins} onChange={applyWallet} onClose={() => setCoinOpen(false)} />
     </View>
   )
 }
