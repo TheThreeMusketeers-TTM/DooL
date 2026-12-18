@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { PixelRatio, Pressable, StyleSheet, Text, View } from 'react-native'
+import { PixelRatio, Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '../../components/AppText.js'
 import { Canvas, FilterMode, Group, Image, MipmapMode, Rect } from '@shopify/react-native-skia'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
 import { FURNITURE_SPRITES, ROOM_SPRITES } from '../../pixel/sprites.js'
@@ -186,7 +187,7 @@ const styles = StyleSheet.create({
   abs: { position: 'absolute' },
   labelBox: { alignItems: 'center' },
   tag: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
-  tagText: { fontSize: 11, fontWeight: '800' },
+  tagText: { fontSize: 11 },
   me: { backgroundColor: '#FDE8EE' },
   meText: { color: '#C2557A' },
   partner: { backgroundColor: '#E7F0FB' },
@@ -201,7 +202,7 @@ const styles = StyleSheet.create({
   },
   petText: { color: colors.text },
   petLevel: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  level: { fontSize: 10, fontWeight: '800', color: colors.primaryText },
+  level: { fontSize: 10, color: colors.primaryText },
   exp: { width: 36, height: 5, borderRadius: 999, overflow: 'hidden', backgroundColor: colors.primaryLine },
   expFill: { height: '100%', backgroundColor: colors.primary },
 })

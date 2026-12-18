@@ -1,6 +1,7 @@
 // 홈 정보 API(DL-10)가 생기기 전까지 쓰는 고정 데이터
 export const HOME_MOCK = {
-  dday: 412,
+  startedOn: '2025-11-01', // 사귄 날. 디데이는 이 날짜로 계산한다
+  ddayTitle: null, // 디데이 이름 (자유 형식). 비어 있으면 '내 이름 ♥ 상대 이름'
   me: {
     name: '민지',
     character: {

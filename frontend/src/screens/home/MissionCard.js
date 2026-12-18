@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
+import { Text } from '../../components/AppText.js'
 import PixelIcon from '../../components/icons/PixelIcon.js'
 import { colors } from '../../theme/colors.js'
 
@@ -39,9 +40,9 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   texts: { flex: 1, minWidth: 0 },
-  label: { fontSize: 11, fontWeight: '800', color: colors.primaryText },
-  count: { color: colors.muted, fontWeight: '700' },
-  title: { marginTop: 3, fontSize: 14, fontWeight: '800', color: colors.text },
+  label: { fontSize: 11, color: colors.primaryText },
+  count: { color: colors.muted },
+  title: { marginTop: 3, fontSize: 14, color: colors.text },
   button: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 10, backgroundColor: colors.primary },
-  buttonText: { fontSize: 13, fontWeight: '800', color: colors.white },
+  buttonText: { fontSize: 13, color: colors.white },
 })
