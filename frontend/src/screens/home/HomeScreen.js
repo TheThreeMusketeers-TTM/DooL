@@ -12,7 +12,7 @@ import RoomStage from './RoomStage.js'
 import MissionCard from './MissionCard.js'
 import DdayScreen from '../dday/DdayScreen.js'
 import { ddayCount } from '../../utils/dday.js'
-import { MAX_LEVEL, stageName } from '../../utils/petGrowth.js'
+import { MAX_LEVEL } from '../../utils/petGrowth.js'
 import { feedSnack, strokePet } from '../../api/pet.js'
 
 // 아직 만들지 않은 화면으로 가는 자리. 화면이 생기면 실제 이동으로 바꾼다.
@@ -24,8 +24,8 @@ const LEVEL_UP_DELAY_MS = 700 // 쓰다듬기·간식 연출이 끝난 뒤에 �
 
 function levelUpText(level) {
   if (level === 2) return '알이 깼어요!'
-  if (level >= MAX_LEVEL) return `다 컸어요! Lv.${level} ${stageName(level)}`
-  return `쑥 자랐어요! Lv.${level} ${stageName(level)}`
+  if (level >= MAX_LEVEL) return `다 컸어요! Lv.${level}`
+  return `쑥 자랐어요! Lv.${level}`
 }
 
 /**

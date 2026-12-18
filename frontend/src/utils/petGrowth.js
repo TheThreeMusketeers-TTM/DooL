@@ -11,11 +11,8 @@ export const SNACK_EXP = 20 // 간식 하나
 // 알은 쓰다듬기로만 깨우니 약 3일, 아기 약 2주, 어린이 약 1달, 청소년 약 2달 → 성체까지 약 3달 반
 const EXP_TO_NEXT = { 1: 90, 2: 700, 3: 1500, 4: 3000 }
 
-const STAGE_NAMES = { 1: '알', 2: '아기', 3: '어린이', 4: '청소년', 5: '성체' }
-
 const clampLevel = (level) => Math.min(MAX_LEVEL, Math.max(1, Math.floor(level || 1)))
 
-export const stageName = (level) => STAGE_NAMES[clampLevel(level)]
 export const isGrown = (level) => clampLevel(level) >= MAX_LEVEL
 export const expToNext = (level) => EXP_TO_NEXT[clampLevel(level)] ?? 0
 

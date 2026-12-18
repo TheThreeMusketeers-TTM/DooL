@@ -6,7 +6,7 @@ import { PixelCharacter, PixelPet } from '../../components/pixel'
 import { FURNITURE_SPRITES, ROOM_SPRITES } from '../../pixel/sprites.js'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
 import { colors } from '../../theme/colors.js'
-import { expRatio, isGrown, stageName } from '../../utils/petGrowth.js'
+import { expRatio, isGrown } from '../../utils/petGrowth.js'
 import CircleMenu from './CircleMenu.js'
 import { CookieBite, FloatingHearts, PetBubble, usePetMotion } from './PetEffects.js'
 import { ROOM_SPOTS, extendRoom, sceneLayout, shadowRects, sortFurniture } from './roomLayout.js'
@@ -76,7 +76,7 @@ const EXP_MS = 420
 // 알이 깨기 전에는 어떤 펫인지 모르니 이름 대신 '알'로 보여준다
 const petLabel = (pet) => (pet.level <= 1 ? '알' : pet.name)
 
-// 펫 이름 · 레벨과 단계 · 경험치 바. 경험치가 오르면 바가 차오르고, 레벨이 오르면 끝까지 찬 뒤 다시 시작한다.
+// 펫 이름 · 레벨 · 경험치 바. 경험치가 오르면 바가 차오르고, 레벨이 오르면 끝까지 찬 뒤 다시 시작한다.
 function PetLevelTag({ pet }) {
   const grown = isGrown(pet.level)
   const ratio = expRatio(pet)
@@ -95,8 +95,7 @@ function PetLevelTag({ pet }) {
   return (
     <View style={[styles.tag, styles.pet, styles.petLevel]}>
       <Text style={[styles.tagText, styles.petText]}>{petLabel(pet)}</Text>
-      {/* 알은 이름 자리에 이미 '알'이 보이니 단계 이름은 빼고 레벨만 */}
-      <Text style={styles.level}>{pet.level <= 1 ? `Lv.${pet.level}` : `Lv.${pet.level} ${stageName(pet.level)}`}</Text>
+      <Text style={styles.level}>Lv.{pet.level}</Text>
       {grown ? (
         <Text style={styles.grown}>다 컸어요!</Text>
       ) : (
@@ -181,7 +180,7 @@ export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnac
             onPress={() => toggle('pet')}
             style={[styles.abs, at(ROOM_SPOTS.pet.x, ROOM_SPOTS.pet.y)]}
             accessibilityRole="button"
-            accessibilityLabel={pet.level <= 1 ? '펫 알, Lv.1' : `펫 ${pet.name}, Lv.${pet.level} ${stageName(pet.level)}`}
+            accessibilityLabel={`펫 ${petLabel(pet)}, Lv.${pet.level}`}
             accessibilityState={{ expanded: petOpen }}
           >
             <Animated.View style={[styles.petMotion, petMotion]}>
