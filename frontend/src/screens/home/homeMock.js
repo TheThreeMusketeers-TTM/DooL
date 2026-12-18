@@ -16,7 +16,9 @@ export const HOME_MOCK = {
       colors: { hairColor: '#6E4533', outfitColor: '#FFFFFF' },
     },
   },
-  pet: { kind: 'HAM', name: '햄찌', level: 7, exp: 0.64, snacks: 3 }, // exp: 다음 레벨까지 채운 비율(0~1)
+  // level: 1(알)~5(성체), exp: 지금 레벨에서 쌓인 경험치, strokesLeft: 오늘 남은 쓰다듬기 횟수
+  // snacks는 커플이 가진 간식 수 (서버에서는 couples에 있다)
+  pet: { kind: 'HAM', name: '햄찌', level: 2, exp: 670, strokesLeft: 3, snacks: 3 },
   room: {
     background: 'ROOM_WHITE_PLAIN',
     // 기본 방은 가구 없이 시작한다. 배치 예: { item: 'FRAME_PHOTO', x: 62, y: 70, flipped: false, z: 0 }

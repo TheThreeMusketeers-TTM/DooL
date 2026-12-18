@@ -34,7 +34,8 @@ function PopIn({ children }) {
 
 /**
  * 캐릭터·펫 위에 뜨는 동그라미 버튼 묶음. 처음 그려질 때 살짝 올라오며 나타난다.
- * @param {Array<{ key, label, icon, iconWidth, count?, onPress }>} props.items
+ * @param {Array<{ key, label, icon, iconWidth, count?, countLabel?, onPress }>} props.items
+ *   count: 오른쪽 위 숫자 배지. countLabel: 화면 읽기에서 숫자 앞에 붙일 말 (없으면 'N개 남음')
  */
 export default function CircleMenu({ items }) {
   return (
@@ -45,7 +46,13 @@ export default function CircleMenu({ items }) {
             onPress={item.onPress}
             style={({ pressed }) => [styles.item, pressed && styles.pressed]}
             accessibilityRole="button"
-            accessibilityLabel={item.count != null ? `${item.label}, ${item.count}개 남음` : item.label}
+            accessibilityLabel={
+              item.count == null
+                ? item.label
+                : item.countLabel
+                  ? `${item.label}, ${item.countLabel} ${item.count}`
+                  : `${item.label}, ${item.count}개 남음`
+            }
           >
             <Text style={styles.label}>{item.label}</Text>
             <View style={styles.circle}>
