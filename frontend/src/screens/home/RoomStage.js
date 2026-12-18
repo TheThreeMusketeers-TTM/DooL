@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { Animated, Easing, PixelRatio, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { Canvas, FilterMode, Group, Image, MipmapMode, Rect } from '@shopify/react-native-skia'
-import PixelIcon from '../../components/icons/PixelIcon.js'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
 import { FURNITURE_SPRITES, ROOM_SPRITES } from '../../pixel/sprites.js'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
@@ -70,27 +69,12 @@ function NameTag({ text, variant }) {
   )
 }
 
-// 펫 단계별 크기 (임시). 단계별 그림(DL-17)이 생기기 전까지 성체 그림을 줄여서 보여준다. 알은 임시 알 그림
-const STAGE_SIZE = { 2: 0.6, 3: 0.75, 4: 0.88, 5: 1 }
 const PET_SIZE = 20
 
-function PetSprite({ pet, scale }) {
-  const box = { width: PET_SIZE * scale, height: PET_SIZE * scale }
-  if (pet.level <= 1) {
-    return (
-      <View style={box}>
-        <PixelIcon name="egg" width={box.width} />
-      </View>
-    )
-  }
-  return (
-    <View style={[box, styles.petSprite]}>
-      <PixelPet pet={pet.kind} scale={scale * (STAGE_SIZE[pet.level] ?? 1)} />
-    </View>
-  )
-}
-
 const EXP_MS = 420
+
+// 알이 깨기 전에는 어떤 펫인지 모르니 이름 대신 '알'로 보여준다
+const petLabel = (pet) => (pet.level <= 1 ? '알' : pet.name)
 
 // 펫 이름 · 레벨과 단계 · 경험치 바. 경험치가 오르면 바가 차오르고, 레벨이 오르면 끝까지 찬 뒤 다시 시작한다.
 function PetLevelTag({ pet }) {
@@ -110,10 +94,9 @@ function PetLevelTag({ pet }) {
 
   return (
     <View style={[styles.tag, styles.pet, styles.petLevel]}>
-      <Text style={[styles.tagText, styles.petText]}>{pet.name}</Text>
-      <Text style={styles.level}>
-        Lv.{pet.level} {stageName(pet.level)}
-      </Text>
+      <Text style={[styles.tagText, styles.petText]}>{petLabel(pet)}</Text>
+      {/* 알은 이름 자리에 이미 '알'이 보이니 단계 이름은 빼고 레벨만 */}
+      <Text style={styles.level}>{pet.level <= 1 ? `Lv.${pet.level}` : `Lv.${pet.level} ${stageName(pet.level)}`}</Text>
       {grown ? (
         <Text style={styles.grown}>다 컸어요!</Text>
       ) : (
@@ -198,11 +181,11 @@ export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnac
             onPress={() => toggle('pet')}
             style={[styles.abs, at(ROOM_SPOTS.pet.x, ROOM_SPOTS.pet.y)]}
             accessibilityRole="button"
-            accessibilityLabel={`펫 ${pet.name}, Lv.${pet.level} ${stageName(pet.level)}`}
+            accessibilityLabel={pet.level <= 1 ? '펫 알, Lv.1' : `펫 ${pet.name}, Lv.${pet.level} ${stageName(pet.level)}`}
             accessibilityState={{ expanded: petOpen }}
           >
             <Animated.View style={[styles.petMotion, petMotion]}>
-              <PetSprite pet={pet} scale={layout.scale} />
+              <PixelPet pet={pet.kind} level={pet.level} scale={layout.scale} />
             </Animated.View>
           </Pressable>
 
@@ -213,7 +196,7 @@ export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnac
             <NameTag text={home.partner.name} variant="partner" />
           </View>
           <View style={[styles.abs, styles.labelBox, labelAt(ROOM_SPOTS.pet)]} pointerEvents="none">
-            {petOpen ? <PetLevelTag pet={pet} /> : <NameTag text={pet.name} variant="pet" />}
+            {petOpen ? <PetLevelTag pet={pet} /> : <NameTag text={petLabel(pet)} variant="pet" />}
           </View>
 
           {selected === 'me' && (
