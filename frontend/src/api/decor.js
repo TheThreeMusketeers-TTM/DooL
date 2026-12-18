@@ -1,0 +1,93 @@
+import { fetchShopItems } from './shop.js'
+
+// 꾸미기. 착용·방 API(DL-29)가 생기기 전까지는 서버에 보내지 않고 성공한 것처럼 돌려준다.
+// API가 생기면 이 파일의 함수 안만 실제 요청으로 바꾼다 (DL-30).
+
+const FAKE_DELAY_MS = 400
+
+// 캐릭터 꾸미기 세부 종류 → 그리는 레이어. 원피스는 상의(outfit)에 같이 들어간다. 몸은 성별 · 피부색을 고른다
+export const CHARACTER_SLOTS = [
+  { key: 'body', label: '몸', layer: 'body', color: 'skinColor' },
+  { key: 'hair', label: '헤어', layer: 'hair', color: 'hairColor' },
+  { key: 'top', label: '상의', layer: 'outfit', color: 'outfitColor' },
+  { key: 'bottom', label: '하의', layer: 'bottom' },
+  { key: 'shoes', label: '신발', layer: 'shoes' },
+  { key: 'accessory', label: '액세서리', layer: 'accessory' },
+]
+
+export const BODIES = [
+  { key: 'FEMALE', label: '여성' },
+  { key: 'MALE', label: '남성' },
+]
+
+// 몸을 바꿀 때 새 몸에 맞지 않는 옷 대신 입히는 기본 옷 (모두 처음부터 가진 아이템)
+export const BODY_DEFAULTS = {
+  FEMALE: { hair: 'BOB', outfit: 'TEE_FEMALE', bottom: null },
+  MALE: { hair: 'SHORT', outfit: 'TEE_MALE', bottom: 'SHORTS' },
+}
+
+/**
+ * 몸을 바꾼 착용 정보. 새 몸에 맞는 아이템은 그대로 두고, 맞지 않는 아이템은 기본 옷으로 바꾼다.
+ * @param {object} parts 지금 착용
+ * @param {string} body 새 몸
+ * @param {Array} characterItems 가진 캐릭터 아이템 (wear.body로 맞는 몸을 안다)
+ */
+export function changeBody(parts, body, characterItems) {
+  const fitsOf = new Map(characterItems.map((it) => [`${it.wear.layer}|${it.wear.item}`, it.wear.body]))
+  const next = { body }
+  for (const [layer, item] of Object.entries(parts)) {
+    if (layer === 'body' || !item) continue
+    const fits = fitsOf.get(`${layer}|${item}`)
+    next[layer] = fits && fits !== body ? BODY_DEFAULTS[body][layer] ?? null : item
+  }
+  for (const [layer, item] of Object.entries(BODY_DEFAULTS[body])) if (next[layer] === undefined && item) next[layer] = item
+  return next
+}
+
+export const ROOM_SLOTS = [
+  { key: 'wall', label: '벽지' },
+  { key: 'floor', label: '바닥' },
+]
+
+// 기본 방(창문 하나 있는 흰 방)의 벽지·바닥. 누구나 가지고 있다
+export const DEFAULT_WALL = 'WALL_BASIC'
+export const DEFAULT_FLOOR = 'FLOOR_BASIC'
+
+// 고를 수 있는 색 (기준색이 이 색으로 바뀐다)
+export const HAIR_COLORS = ['#2B2A33', '#4A3328', '#794B36', '#A0673F', '#D9A066', '#EAD7A8', '#C9504F', '#8E7FA8']
+export { SKIN_PRESETS as SKIN_COLORS } from '../pixel/palette.js'
+export const OUTFIT_COLORS = ['#FFFFFF', '#F6C3D0', '#FFE08A', '#BFE3C0', '#B9D8F2', '#CFC8EE', '#6B6B7B', '#E98AA6']
+
+/**
+ * 가진 꾸미기 아이템. 상점의 보유 정보에서 꾸밀 수 있는 것만 골라 종류별로 나눈다.
+ * 캐릭터 아이템은 몸 구분 없이 다 주고, 화면에서 지금 몸(wear.body)에 맞는 것만 보여준다.
+ * @param {string} today 'YYYY-MM-DD'
+ * @returns {Promise<{ character: Object<string, Array>, pet: Array, room: Object<string, Array> }>}
+ *   각 아이템: { id, name, preview, wear }
+ */
+export async function fetchWardrobe(today) {
+  // TODO(DL-30): GET /api/decor/wardrobe (보유 아이템 중 꾸미기 아이템)
+  const items = (await fetchShopItems(today)).filter((item) => item.owned && item.wear)
+  const pick = ({ id, name, preview, wear }) => ({ id, name, preview, wear })
+
+  const character = Object.fromEntries(CHARACTER_SLOTS.map((slot) => [slot.key, []]))
+  const room = Object.fromEntries(ROOM_SLOTS.map((slot) => [slot.key, []]))
+  const pet = []
+  for (const item of items) {
+    if (item.tab === 'character') character[item.sub]?.push(pick(item))
+    else if (item.tab === 'pet') pet.push(pick(item))
+    else if (item.tab === 'room' && room[item.sub]) room[item.sub].push(pick(item))
+  }
+  return { character, pet, room }
+}
+
+/**
+ * 꾸미기 저장. 바뀐 값만 넘긴다.
+ * @param {{ character?: { parts, colors }, petAccessory?: string|null, wall?: string, floor?: string }} changes
+ * @returns {Promise<object>} 저장된 값
+ */
+export async function saveDecor(changes) {
+  // TODO(DL-30): PUT /api/decor/me (캐릭터), PUT /api/pets/me/accessory, PUT /api/rooms/me
+  await new Promise((resolve) => setTimeout(resolve, FAKE_DELAY_MS))
+  return { ...changes }
+}
