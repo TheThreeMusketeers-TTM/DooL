@@ -18,9 +18,13 @@ export const HOME_MOCK = {
   },
   // level: 1(알)~5(성체), exp: 지금 레벨에서 쌓인 경험치, strokesLeft: 오늘 남은 쓰다듬기 횟수
   // snacks는 커플이 가진 간식 수 (서버에서는 couples에 있다)
-  pet: { kind: 'HAM', name: '햄찌', level: 2, exp: 670, strokesLeft: 3, snacks: 3 },
+  // accessory: 펫 소품 (꾸미기에서 고른다, 없으면 null)
+  pet: { kind: 'HAM', name: '햄찌', level: 2, exp: 670, strokesLeft: 3, snacks: 3, accessory: null },
   room: {
     background: 'ROOM_WHITE_PLAIN',
+    // 벽지·바닥 (꾸미기에서 고른다). 그림이 생기면(DL-28) 방 그림을 벽·바닥으로 나눠 그린다
+    wall: 'WALL_BASIC',
+    floor: 'FLOOR_BASIC',
     // 기본 방은 가구 없이 시작한다. 배치 예: { item: 'FRAME_PHOTO', x: 62, y: 70, flipped: false, z: 0 }
     // 위치는 방 그림(128×184) 좌표의 왼쪽 위. flipped면 좌우를 뒤집고, z가 클수록 위에 그린다.
     furniture: [],

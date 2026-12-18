@@ -16,6 +16,7 @@ import { MAX_LEVEL } from '../../utils/petGrowth.js'
 import { feedSnack, strokePet } from '../../api/pet.js'
 import ShopScreen from '../shop/ShopScreen.js'
 import CoinScreen from '../shop/CoinScreen.js'
+import DecorScreen from '../decor/DecorScreen.js'
 
 // 아직 만들지 않은 화면으로 가는 자리. 화면이 생기면 실제 이동으로 바꾼다.
 function goTo(screenName) {
@@ -71,11 +72,21 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
   const [ddayOpen, setDdayOpen] = useState(false)
   const [shopTab, setShopTab] = useState(null) // 열린 상점의 처음 탭. null이면 닫힘
   const [coinOpen, setCoinOpen] = useState(false)
+  const [decorOpen, setDecorOpen] = useState(false)
   const petCare = usePetCare(home.pet, setHome, () => setShopTab('snack'))
 
   // 상점 · 코인 충전 결과(코인, 간식 수)를 홈에 반영한다
   const applyWallet = ({ coins, snacks }) =>
     setHome((cur) => ({ ...cur, coins, pet: snacks == null ? cur.pet : { ...cur.pet, snacks } }))
+
+  // 꾸미기에서 저장한 값(바뀐 것만)을 홈에 반영한다
+  const applyDecor = ({ character, petAccessory, wall, floor }) =>
+    setHome((cur) => ({
+      ...cur,
+      me: character ? { ...cur.me, character } : cur.me,
+      pet: petAccessory !== undefined ? { ...cur.pet, accessory: petAccessory } : cur.pet,
+      room: { ...cur.room, ...(wall && { wall }), ...(floor && { floor }) },
+    }))
 
   // 디데이 화면에서 저장한 값을 홈에 바로 반영한다
   const applyDdayChange = (changed) => setHome((cur) => ({ ...cur, ...changed }))
@@ -109,7 +120,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
         </View>
 
         <View style={styles.bottom}>
-          <Pressable onPress={() => goTo('꾸미기')} style={styles.deco} accessibilityRole="button" accessibilityLabel="꾸미기">
+          <Pressable onPress={() => setDecorOpen(true)} style={styles.deco} accessibilityRole="button" accessibilityLabel="꾸미기">
             <PixelIcon name="hanger" width={21} />
             <Text style={styles.decoText}>꾸미기</Text>
           </Pressable>
@@ -135,6 +146,17 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
         snacks={home.pet.snacks}
         onChange={applyWallet}
         onClose={() => setShopTab(null)}
+      />
+      <DecorScreen
+        visible={decorOpen}
+        me={home.me}
+        pet={home.pet}
+        room={home.room}
+        coins={home.coins}
+        snacks={home.pet.snacks}
+        onWalletChange={applyWallet}
+        onSave={applyDecor}
+        onClose={() => setDecorOpen(false)}
       />
       <CoinScreen visible={coinOpen} coins={home.coins} onChange={applyWallet} onClose={() => setCoinOpen(false)} />
     </View>

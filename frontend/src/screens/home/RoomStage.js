@@ -3,7 +3,7 @@ import { Animated, Easing, PixelRatio, Pressable, StyleSheet, View } from 'react
 import { Text } from '../../components/AppText.js'
 import { Canvas, FilterMode, Group, Image, MipmapMode, Rect } from '@shopify/react-native-skia'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
-import { FURNITURE_SPRITES, ROOM_SPRITES } from '../../pixel/sprites.js'
+import { FURNITURE_SPRITES, ROOM_SPRITES, drawableParts } from '../../pixel/sprites.js'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
 import { colors } from '../../theme/colors.js'
 import { expRatio, isGrown } from '../../utils/petGrowth.js'
@@ -168,11 +168,12 @@ export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnac
             accessibilityLabel={`내 캐릭터 ${home.me.name}`}
             accessibilityState={{ expanded: selected === 'me' }}
           >
-            <PixelCharacter {...home.me.character} scale={layout.scale} />
+            <PixelCharacter parts={drawableParts(home.me.character.parts)} colors={home.me.character.colors} scale={layout.scale} />
           </Pressable>
           {/* 상대방 캐릭터는 눌러도 버튼을 띄우지 않는다 (눌리면 열린 버튼만 닫힌다) */}
           <PixelCharacter
-            {...home.partner.character}
+            parts={drawableParts(home.partner.character.parts)}
+            colors={home.partner.character.colors}
             scale={layout.scale}
             style={[styles.abs, at(ROOM_SPOTS.partner.x, ROOM_SPOTS.partner.y)]}
           />
@@ -184,7 +185,7 @@ export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnac
             accessibilityState={{ expanded: petOpen }}
           >
             <Animated.View style={[styles.petMotion, petMotion]}>
-              <PixelPet pet={pet.kind} level={pet.level} scale={layout.scale} />
+              <PixelPet pet={pet.kind} level={pet.level} accessory={pet.accessory} scale={layout.scale} />
             </Animated.View>
           </Pressable>
 
