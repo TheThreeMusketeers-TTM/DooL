@@ -42,7 +42,8 @@ node tools/dot-studio/server.cjs   # http://127.0.0.1:5179
 ## 픽셀 스프라이트 규칙
 
 - 캐릭터 레이어는 24×32, 펫은 20×20, 배경 투명, 1배 크기 PNG
-- 레이어 순서(아래 → 위): `body` → `bottom` → `outfit` → `hair` → `accessory`
+- 레이어 순서(아래 → 위): `body` → `shoes` → `bottom` → `outfit` → `hair` → `accessory`
+- 원피스는 `outfit` 레이어에 `DRESS_`로 시작하는 이름으로 그린다. 원피스를 입으면 하의는 그리지 않는다
 - 사용자가 색을 고르는 부분(머리, 의상 등)은 `palette.js`의 **기준색**으로 칠한다. 런타임에 기준색만 사용자 색으로 바뀐다
 - 파일명은 영문 대문자 · 숫자 · `_`만 쓴다 (예: `hair/LONG_HAIR.png`)
 - 확대할 때는 반드시 nearest(픽셀 그대로) 방식으로 그린다. 부드럽게 보간하면 도트가 뭉개진다

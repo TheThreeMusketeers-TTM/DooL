@@ -12,9 +12,21 @@ export const HEAD_REGION = { x: 0, y: 5, w: 24, h: 16 }
 export const PET_WIDTH = 20
 export const PET_HEIGHT = 20
 
-// 레이어 그리는 순서 (아래 → 위). 몸 → 하의 → 의상 → 헤어 → 액세서리
+// 레이어 그리는 순서 (아래 → 위). 몸 → 신발 → 하의 → 의상 → 헤어 → 액세서리
+// 신발은 바지 밑단 아래로 보이도록 하의보다 먼저 그린다.
 // 액세서리는 머리띠·안경처럼 머리카락 위에 얹는 소품이라 맨 위에 그린다
-export const LAYER_ORDER = ['body', 'bottom', 'outfit', 'hair', 'accessory']
+export const LAYER_ORDER = ['body', 'shoes', 'bottom', 'outfit', 'hair', 'accessory']
+
+// 원피스는 따로 레이어를 두지 않고 의상(outfit) 자리에 그린다. 파일 이름이 DRESS_로 시작하면 원피스이고,
+// 원피스를 입으면 하의는 그리지 않는다 (상의와 원피스는 같은 자리라 동시에 입을 수 없다)
+export const isDress = (outfitKey) => typeof outfitKey === 'string' && outfitKey.startsWith('DRESS_')
+
+/** 실제로 그릴 레이어별 아이템. 원피스를 입었으면 하의를 뺀다 */
+export function visibleParts(parts = {}) {
+  if (!isDress(parts.outfit) || !parts.bottom) return parts
+  const { bottom, ...rest } = parts
+  return rest
+}
 
 // 기준색: { 키: { color: PNG에 칠하는 색, from: 사용자 색 종류, shade: 밝기 보정(숫자 또는 [r,g,b]) } }
 export const KEY_COLORS = {

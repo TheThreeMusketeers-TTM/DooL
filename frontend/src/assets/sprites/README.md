@@ -7,12 +7,13 @@
 |---|---|---|
 | `body/` | `FEMALE.png`(여자), `MALE.png`(남자) | 몸. 피부·얼굴(눈·볼·입)·팔다리. 머리는 민머리, 속옷 차림 |
 | `hair/` | `BOB.png`(여자), `SHORT.png`(남자) | 헤어. 몸마다 머리 모양이 조금 달라서 그 몸에 맞춰 그림 |
-| `outfit/` | `TEE_FEMALE.png`, `TEE_MALE.png` | 의상. 체형이 달라 `<이름>_<성별>.png`로 둠 |
+| `outfit/` | `TEE_FEMALE.png`, `TEE_MALE.png` | 의상. 체형이 달라 `<이름>_<성별>.png`로 둠. 원피스도 여기에 `DRESS_`로 시작하는 이름으로 두고, 입으면 하의를 그리지 않는다 |
 | `bottom/` | `SHORTS.png` | 하의 (남자 반바지). 여자는 긴 티셔츠라 하의 없음 |
+| `shoes/` | (아직 없음) | 신발. 하의보다 먼저 그려서 바지 밑단 아래로 보인다 |
 | `accessory/` | (아직 없음) | 액세서리. 머리카락 위에 얹는 소품 |
 | `pet/` | `PENG`(펭) `HAM`(햄찌) `OTTER`(달수) `REDPANDA`(레디) `HEDGEHOG`(도치) `CAPY`(바라) | 펫. 캐릭터와 따로 그리는 20×20 |
 
-그리는 순서(아래 → 위): `body` → `bottom` → `outfit` → `hair` → `accessory`. 펫은 따로 그립니다.
+그리는 순서(아래 → 위): `body` → `shoes` → `bottom` → `outfit` → `hair` → `accessory`. 펫은 따로 그립니다.
 
 파일명은 영문 대문자·숫자·`_`만 씁니다.
 

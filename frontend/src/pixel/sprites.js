@@ -17,7 +17,16 @@ export const CHARACTER_SPRITES = {
     BOB: require('../assets/sprites/hair/BOB.png'),
     SHORT: require('../assets/sprites/hair/SHORT.png'),
   },
+  shoes: {},
   accessory: {},
+}
+
+/** 그림이 있는 캐릭터 아이템인지 (그림이 아직 없는 아이템은 그리지 않고 넘어가려고) */
+export const hasCharacterSprite = (layer, item) => !!CHARACTER_SPRITES[layer]?.[item]
+
+/** 그림이 있는 아이템만 남긴 착용 정보. 그림이 아직 없는 아이템(상점의 '그림 준비 중')을 입어도 경고 없이 넘어간다 */
+export function drawableParts(parts = {}) {
+  return Object.fromEntries(Object.entries(parts).filter(([layer, item]) => item && hasCharacterSprite(layer, item)))
 }
 
 export const PET_SPRITES = {
@@ -71,6 +80,10 @@ export const PET_STAGE_SPRITES = {
     5: require('../assets/sprites/pet/CAPY.png'),
   },
 }
+
+// 펫 소품. anchor: 'head'(모자처럼 머리 위) | 'neck'(리본·목도리처럼 목). 놓는 자리는 pixel/petStages.js의 accessoryOrigin
+// 그림은 DL-28에서 그린다. 예: RIBBON: { source: require('../assets/sprites/pet_accessory/RIBBON.png'), anchor: 'neck' }
+export const PET_ACCESSORY_SPRITES = {}
 
 // 가구 (방 그림 좌표 기준으로 배치한다)
 export const FURNITURE_SPRITES = {

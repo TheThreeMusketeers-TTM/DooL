@@ -16,7 +16,7 @@ const WEB = path.join(__dirname, 'web');
 const SPRITES = path.join(ROOT, 'frontend', 'src', 'assets', 'sprites');
 const PALETTE_JS = path.join(ROOT, 'frontend', 'src', 'pixel', 'palette.js');
 // 프론트 pixel/palette.js의 LAYER_ORDER와 같은 캐릭터 레이어 + 따로 그리는 펫
-const LAYERS = ['body', 'bottom', 'outfit', 'hair', 'accessory', 'pet'];
+const LAYERS = ['body', 'shoes', 'bottom', 'outfit', 'hair', 'accessory', 'pet'];
 const SIZE = { pet: [20, 20] };   // 나머지는 24×32
 const sizeOf = (layer) => SIZE[layer] || [24, 32];
 

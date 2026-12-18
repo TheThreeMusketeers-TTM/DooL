@@ -18,12 +18,13 @@ import { PixelCharacter, PixelPet } from '../components/pixel'
 
 | props | 내용 |
 |---|---|
-| `parts` | 레이어별 아이템 키. `body` · `bottom` · `outfit` · `hair` · `accessory`. 없는 레이어는 빼거나 `null` |
+| `parts` | 레이어별 아이템 키. `body` · `shoes` · `bottom` · `outfit` · `hair` · `accessory`. 없는 레이어는 빼거나 `null` |
 | `colors` | `{ skinColor, hairColor, outfitColor }` (`#RRGGBB`). 빠진 값은 `palette.js`의 `DEFAULT_COLORS` |
 | `scale` | 배율. 1이면 24×32. 정수를 쓰면 픽셀 크기가 고르게 나온다 |
 | `style` | 바깥 스타일 (선택) |
 
-- 레이어는 `body` → `bottom` → `outfit` → `hair` → `accessory` 순서로 겹친다. `parts`에 쓴 순서는 상관없다
+- 레이어는 `body` → `shoes` → `bottom` → `outfit` → `hair` → `accessory` 순서로 겹친다. `parts`에 쓴 순서는 상관없다
+- 원피스(`outfit`이 `DRESS_`로 시작)를 입으면 `bottom`은 그리지 않는다
 - 스프라이트의 기준색(헤어 마젠타, 의상 노랑, 피부)만 사용자 색으로 바뀌고, 그림자·하이라이트는 자동 계산된다
 - 서버에서 받은 착용 정보를 그대로 `parts`와 `colors`로 나눠 넘기면 된다
 
