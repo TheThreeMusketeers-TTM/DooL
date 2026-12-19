@@ -77,6 +77,9 @@ export function usePixelImage(key, sources, build) {
       return undefined
     }
 
+    // 그릴 그림이 없으면 (아직 그림이 없는 아이템 등) 만들지 않는다
+    if (sources.length === 0) return undefined
+
     let alive = true
     buildImage(key, sources, build)
       .then((next) => alive && setState({ key, image: next }))

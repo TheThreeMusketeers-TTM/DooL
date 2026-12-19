@@ -2,6 +2,8 @@
 // 방 그림은 도트 그림이라 잘리지 않게 통째로 넣고, 도트 하나가 실제 화면 픽셀 정수 개가 되도록 배율을 맞춘다.
 // 방 그림보다 화면이 넓거나 길면, 남는 칸은 방 그림의 줄·칸을 이어 붙여 채운다 (위는 벽, 아래는 바닥, 양옆은 가장자리).
 
+import { addShadeSwap, swapPixels } from '../../pixel/compose.js'
+
 export const ROOM_WIDTH = 128
 export const ROOM_HEIGHT = 184
 
@@ -80,8 +82,8 @@ export function rowPeriod(art, row) {
   return 0
 }
 
-// 바닥 아래쪽 줄은 러그가 가로질러 반복 무늬가 안 보인다. 바닥 무늬는 12줄마다 같으니
-// 양옆을 채울 때는 러그가 없는 위쪽의 같은 무늬 줄을 쓴다.
+// 바닥 무늬는 12줄마다 같다. 반복 무늬가 안 보이는 아래쪽 줄을 양옆으로 채울 때는 위쪽의 같은 무늬 줄을 쓴다.
+// (예전 방 그림은 러그가 바닥을 가로질렀다. 러그는 이제 가구라 방 그림에는 없다)
 const FLOOR_PATTERN_LAST = 150
 const FLOOR_PATTERN_PERIOD = 12
 
@@ -138,6 +140,29 @@ export function extendRoom(art, { cols, rows, artX, artY }) {
   }
 
   return { data: out, width: cols, height: rows }
+}
+
+// 벽·바닥 색 바꾸기. 방 그림에서 벽(윗벽 · 아래 판자 · 걸레받이)과 바닥 나무판에 쓴 색을 기준색 하나에 대한
+// 밝기 비율로 보고, 사용자 색에 같은 비율을 곱한다. 무늬와 명암은 그대로 남고 색만 바뀐다. 창문은 그대로 둔다
+export const DEFAULT_WALL_COLOR = '#FCFCFC'
+export const DEFAULT_FLOOR_COLOR = '#E3C7A2'
+const WALL_SHADES = ['#FCFCFC', '#EFEFEF', '#E3E3E1', '#F5F5F4', '#EBEBEA', '#DEDEDC', '#C6C6C4']
+const FLOOR_SHADES = ['#E3C7A2', '#D2B088', '#C29C70']
+
+/** 기본색이면 null (바꿀 게 없음) */
+export function roomColorTable(wallColor = DEFAULT_WALL_COLOR, floorColor = DEFAULT_FLOOR_COLOR) {
+  const wall = wallColor.toUpperCase() !== DEFAULT_WALL_COLOR
+  const floor = floorColor.toUpperCase() !== DEFAULT_FLOOR_COLOR
+  if (!wall && !floor) return null
+  const table = new Map()
+  if (wall) addShadeSwap(table, WALL_SHADES, DEFAULT_WALL_COLOR, wallColor)
+  if (floor) addShadeSwap(table, FLOOR_SHADES, DEFAULT_FLOOR_COLOR, floorColor)
+  return table
+}
+
+/** 방 그림 픽셀의 벽·바닥 색을 바꾼 새 픽셀 */
+export function recolorRoom(art, wallColor, floorColor) {
+  return swapPixels(art, roomColorTable(wallColor, floorColor))
 }
 
 // 캐릭터·펫 자리 (방 그림 좌표). 캐릭터는 24×32, 펫은 20×20이고 그림 왼쪽 위 기준이다.

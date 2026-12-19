@@ -25,9 +25,13 @@ export const HOME_MOCK = {
     // 벽지·바닥 (꾸미기에서 고른다). 그림이 생기면(DL-28) 방 그림을 벽·바닥으로 나눠 그린다
     wall: 'WALL_BASIC',
     floor: 'FLOOR_BASIC',
+    // 벽·바닥 색 (방 그림의 벽·바닥 색이 이 색으로 바뀐다). 기본은 roomLayout.js의 DEFAULT_WALL_COLOR · DEFAULT_FLOOR_COLOR
+    wallColor: '#FCFCFC',
+    floorColor: '#E3C7A2',
     // 기본 방은 가구 없이 시작한다. 배치 예: { item: 'FRAME_PHOTO', x: 62, y: 70, flipped: false, z: 0 }
     // 위치는 방 그림(128×184) 좌표의 왼쪽 위. flipped면 좌우를 뒤집고, z가 클수록 위에 그린다.
-    furniture: [],
+    // 기본 방에는 동그란 러그가 깔려 있다 (예전에는 방 그림에 그려져 있던 러그. 꾸미기에서 뺄 수 있다)
+    furniture: [{ item: 'RUG_ROUND', x: 16, y: 151, flipped: false, z: 0 }],
   },
   coins: 1240,
   unreadNotifications: 2,

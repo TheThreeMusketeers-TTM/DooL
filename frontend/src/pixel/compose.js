@@ -22,6 +22,33 @@ export function buildNumericSwapTable(colors) {
   return table
 }
 
+/**
+ * 명암 색 묶음을 다른 색으로 칠하는 치환표를 table에 더한다.
+ * shades는 그림에서 한 부분(벽, 화분 등)을 칠한 색들이고 base는 그중 기준이 되는 색이다.
+ * 각 색을 base에 대한 밝기 비율로 보고 color에 같은 비율을 곱하므로, 무늬와 명암은 남고 색만 바뀐다.
+ */
+export function addShadeSwap(table, shades, base, color) {
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+  const from = rgb(base)
+  const to = rgb(color)
+  for (const shade of shades) {
+    const c = rgb(shade)
+    table.set((c[0] << 16) | (c[1] << 8) | c[2], c.map((v, i) => Math.min(255, Math.round((to[i] * v) / Math.max(1, from[i])))))
+  }
+  return table
+}
+
+/** 치환표대로 색을 바꾼 새 픽셀. 표가 비었으면 그대로 */
+export function swapPixels(art, table) {
+  if (!table || table.size === 0) return art
+  const data = new Uint8Array(art.data)
+  for (let i = 0; i < data.length; i += 4) {
+    const to = table.get((data[i] << 16) | (data[i + 1] << 8) | data[i + 2])
+    if (to) [data[i], data[i + 1], data[i + 2]] = to
+  }
+  return { ...art, data }
+}
+
 /** 투명하지 않은 픽셀이 있는 범위. 다 투명하면 null */
 export function alphaBounds(data, width, height) {
   let x0 = width, y0 = height, x1 = -1, y1 = -1
