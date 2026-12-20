@@ -48,7 +48,7 @@ const NEW_DAYS = 14 // 판매 시작 후 며칠까지 '새로 나왔어요'인�
  *  { type: 'icon', name }                    도트 아이콘 (PixelIcon)
  *  { type: 'character', layer, items: { FEMALE, MALE } }  몸마다 그림이 따로 있는 옷 (보는 몸의 그림, 몸을 모르면 여성)
  *  { type: 'petAccessory', item }            펫 소품 그림 (sprites.js의 PET_ACCESSORY_SPRITES)
- *  { type: 'wall' | 'floor', item }          벽지·바닥 무늬 (sprites.js의 WALL_SPRITES · FLOOR_SPRITES를 네모 칸에 반복)
+ *  { type: 'wall' | 'floor', item }          벽지·바닥 무늬 (sprites.js의 WALL_SPRITES · FLOOR_SPRITES를 네모 칸에 반복, 기본 벽지·바닥은 방 그림에서 잘라 보여준다)
  *  { type: 'letter', item }                  편지지 그림 (sprites.js의 LETTER_SPRITES, 줄칸을 줄여서 보여준다)
  *  { type: 'placeholder' }                   그림이 아직 없는 아이템 (Epic 4에서 그린다)
  * snacks: 사면 늘어나는 간식 수. 간식은 여러 번 살 수 있고 보유 표시가 없다
@@ -96,8 +96,8 @@ const CATALOG = [
   { id: 'room-rug', tab: 'room', sub: 'furniture', name: '동그란 러그', price: 0, wear: { furniture: 'RUG_ROUND' }, preview: { type: 'furniture', item: 'RUG_ROUND' }, addedOn: '2026-11-01', sold: 200 },
   { id: 'room-plant', tab: 'room', sub: 'furniture', name: '작은 화분', price: 80, wear: { furniture: 'PLANT_SMALL' }, preview: { type: 'furniture', item: 'PLANT_SMALL' }, addedOn: '2026-12-19', sold: 10 },
 
-  { id: 'room-wall-cream', tab: 'room', sub: 'wall', name: '크림 벽지', price: 400, wear: { wall: 'WALL_CREAM' }, preview: { type: 'wall', item: 'WALL_CREAM' }, addedOn: '2026-12-11', sold: 18 },
-  { id: 'room-floor-wood', tab: 'room', sub: 'floor', name: '나무 바닥', price: 400, wear: { floor: 'FLOOR_WOOD' }, preview: { type: 'floor', item: 'FLOOR_WOOD' }, addedOn: '2026-11-28', sold: 22 },
+  { id: 'room-wall-flower-stripe', tab: 'room', sub: 'wall', name: '꽃 줄무늬 벽지', price: 400, wear: { wall: 'WALL_FLOWER_STRIPE' }, preview: { type: 'wall', item: 'WALL_FLOWER_STRIPE' }, addedOn: '2026-12-11', sold: 18 },
+  { id: 'room-floor-long-plank', tab: 'room', sub: 'floor', name: '긴 널판 바닥', price: 400, wear: { floor: 'FLOOR_LONG_PLANK' }, preview: { type: 'floor', item: 'FLOOR_LONG_PLANK' }, addedOn: '2026-11-28', sold: 22 },
 
   { id: 'snack-1', tab: 'snack', name: '간식 1개', price: 30, snacks: 1, preview: { type: 'icon', name: 'cookie' }, addedOn: '2026-11-01', sold: 300 },
   { id: 'snack-5', tab: 'snack', name: '간식 5개', price: 130, snacks: 5, preview: { type: 'icon', name: 'cookie' }, addedOn: '2026-11-01', sold: 210 },
@@ -116,7 +116,7 @@ const owned = new Set([
   'dress-sky', 'shoes-sneakers', 'acc-hairpin', 'pet-ribbon', 'pet-beanie', 'pet-scarf',
   'hair-long', 'hair-bun', 'hair-curly', 'outfit-hoodie', 'outfit-shirt', 'outfit-knit', 'bottom-pants', 'bottom-skirt',
   'shoes-loafers', 'shoes-boots', 'acc-glasses', 'acc-ribbon',
-  'room-wall-cream', 'room-floor-wood',
+  'room-wall-flower-stripe', 'room-floor-long-plank',
   'room-plant', 'room-bed', 'room-sofa', 'room-desk', 'room-plant-tall', 'room-clock', 'room-cushion',
 ])
 

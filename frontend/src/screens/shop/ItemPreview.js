@@ -4,7 +4,7 @@ import PixelIcon from '../../components/icons/PixelIcon.js'
 import PixelPart from '../../components/pixel/PixelPart.js'
 import PixelSprite, { FittedImage } from '../../components/pixel/PixelSprite.js'
 import { stretchLetter } from '../../pixel/letterPaper.js'
-import { FLOOR_SPRITES, FURNITURE_SPRITES, LETTER_SPRITES, WALL_SPRITES, petAccessorySource } from '../../pixel/sprites.js'
+import { FLOOR_SPRITES, FURNITURE_SPRITES, LETTER_SPRITES, ROOM_SPRITES, WALL_SPRITES, petAccessorySource } from '../../pixel/sprites.js'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
 import { colors } from '../../theme/colors.js'
 
@@ -25,6 +25,9 @@ export default function ItemPreview({ preview, size, colors, body }) {
   if (preview.type === 'petAccessory') {
     const source = petAccessorySource(preview.item, 5)
     if (source) return <PixelSprite cacheKey={`pet-acc|${preview.item}|5`} source={source} size={size} />
+  }
+  if (BASIC_TILES[preview.item]) {
+    return <BasicTileThumb item={preview.item} size={size} />
   }
   const tile = preview.type === 'wall' ? WALL_SPRITES[preview.item] : preview.type === 'floor' ? FLOOR_SPRITES[preview.item] : null
   if (tile) {
@@ -66,6 +69,21 @@ function repeatTile(tile, w, h) {
 
 function TileThumb({ item, source, size }) {
   const image = usePixelImage(`tile-thumb|${item}`, [source], ([tile]) => repeatTile(tile, TILE_THUMB, TILE_THUMB))
+  return <FittedImage image={image} size={size} />
+}
+
+// 기본 벽지·바닥은 따로 그린 무늬가 없어서, 기본 방 그림에서 창문 없는 오른쪽 벽 · 바닥을 한 칸 잘라 보여준다
+const BASIC_TILES = { WALL_BASIC: { x: 96, y: 0 }, FLOOR_BASIC: { x: 96, y: 134 } }
+
+function cropArt(art, x0, y0, w, h) {
+  const data = new Uint8Array(w * h * 4)
+  for (let y = 0; y < h; y++) data.set(art.data.subarray(((y0 + y) * art.width + x0) * 4, ((y0 + y) * art.width + x0 + w) * 4), y * w * 4)
+  return { data, width: w, height: h }
+}
+
+function BasicTileThumb({ item, size }) {
+  const { x, y } = BASIC_TILES[item]
+  const image = usePixelImage(`tile-thumb|${item}`, [ROOM_SPRITES.ROOM_WHITE_PLAIN], ([art]) => cropArt(art, x, y, TILE_THUMB, TILE_THUMB))
   return <FittedImage image={image} size={size} />
 }
 

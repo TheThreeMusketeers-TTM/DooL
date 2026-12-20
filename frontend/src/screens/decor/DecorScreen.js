@@ -445,7 +445,7 @@ export default function DecorScreen({ visible, me, partner, pet, room, coins, sn
           onCustom={() => setPickerFor(colorKey)}
         />
         <View style={styles.grid}>
-          <OptionCard width={cardWidth} label="기본" selected={draft[slot.key] === base} onPress={() => setDraft((d) => ({ ...d, [slot.key]: base }))} />
+          <OptionCard width={cardWidth} label="기본" preview={{ type: slot.key, item: base }} selected={draft[slot.key] === base} onPress={() => setDraft((d) => ({ ...d, [slot.key]: base }))} />
           {owned.map((it) => (
             <OptionCard
               key={it.id}
