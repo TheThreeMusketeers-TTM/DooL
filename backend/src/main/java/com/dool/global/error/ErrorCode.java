@@ -19,6 +19,10 @@ public enum ErrorCode {
     // 회원
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원 정보를 찾을 수 없어요"),
 
+    // 캐릭터
+    ITEM_NOT_AVAILABLE(HttpStatus.FORBIDDEN, "가지고 있지 않은 아이템이에요"),
+    PARTNER_NOT_CONNECTED(HttpStatus.NOT_FOUND, "아직 연결된 상대가 없어요"),
+
     // 커플 연결
     INVITE_CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 초대 코드예요. 코드를 다시 확인해 주세요"),
     INVITE_CODE_EXPIRED(HttpStatus.BAD_REQUEST, "만료된 초대 코드예요. 상대에게 새 코드를 받아 주세요"),
