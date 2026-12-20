@@ -61,6 +61,7 @@ Claude는 Linear 커넥터로 이슈를 읽고 만들 수 있다. 작업을 시�
 - 라벨은 **Type 1개 + Area 1개**
   - Type: `Feature` / `Bug` / `Refactor` / `Chore` / `Docs` / `Test`
   - Area: `Frontend` / `Backend` / `Infra`
+- **Assignee(담당자)를 꼭 지정한다.** Linear에서 지정하면 동기화된 깃허브 이슈에도 같은 사람이 붙는다. 누가 맡을지 모르면 만들기 전에 물어본다
 - 이슈 본문은 팀 양식(작업 목표 / 상세 작업 내용 체크리스트 / 제약 사항 / 관련 문서)을 따른다
 
 ### 브랜치
@@ -79,6 +80,7 @@ Claude는 Linear 커넥터로 이슈를 읽고 만들 수 있다. 작업을 시�
 - 대상 브랜치는 `dev`
 - 제목: `[DL-<이슈번호>] 설명` (예: `[DL-12] 인벤토리 슬롯 UI 구현`)
 - **Assignee는 PR을 올리는 사람**으로 지정한다 (`gh pr create ... --assignee @me`)
+- **라벨은 연결된 Linear 이슈와 같은 Type 1개 + Area 1개**를 단다 (`gh pr create ... --label Feature,Frontend`)
 - 본문은 `.github/pull_request_template.md`를 채운다
 - 본문 첫 줄은 `Closes #<깃허브 이슈 번호>`. `DL-<번호>`가 아니라 **깃허브 이슈 번호**를 쓴다
   - Linear 이슈마다 깃허브 이슈가 동기화돼 있다. 번호는 Linear 이슈의 첨부(attachments)에 있는 깃허브 이슈 링크에서 찾는다 (예: DL-5 ↔ #2)
