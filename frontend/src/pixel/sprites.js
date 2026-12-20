@@ -161,6 +161,13 @@ export const FURNITURE_SIZE = {
   CUSHION: [16, 8],
 }
 
+// 편지지 (96×128, 머리·줄칸·꼬리 규칙은 pixel/letterPaper.js). ink: 그 편지지에 어울리는 글씨 색
+export const LETTER_SPRITES = {
+  BASIC: { source: require('../assets/sprites/letter/BASIC.png'), ink: '#4A4A55' },
+  HEART: { source: require('../assets/sprites/letter/HEART.png'), ink: '#A0485E' },
+  SNOW: { source: require('../assets/sprites/letter/SNOW.png'), ink: '#3E5F86' },
+}
+
 // 벽지·바닥 무늬 타일 (방 그림의 윗벽·바닥에 반복해서 깐다. 규칙은 screens/home/roomLayout.js의 decorateRoom)
 // 벽지: 가로 32칸 이하 · 세로 20의 약수, 바닥: 가로 32칸 이하 · 세로 12의 약수. 기본 벽지·바닥(WALL_BASIC · FLOOR_BASIC)은 방 그림 그대로라 없다
 export const WALL_SPRITES = {

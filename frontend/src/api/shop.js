@@ -49,6 +49,7 @@ const NEW_DAYS = 14 // 판매 시작 후 며칠까지 '새로 나왔어요'인�
  *  { type: 'character', layer, items: { FEMALE, MALE } }  몸마다 그림이 따로 있는 옷 (보는 몸의 그림, 몸을 모르면 여성)
  *  { type: 'petAccessory', item }            펫 소품 그림 (sprites.js의 PET_ACCESSORY_SPRITES)
  *  { type: 'wall' | 'floor', item }          벽지·바닥 무늬 (sprites.js의 WALL_SPRITES · FLOOR_SPRITES를 네모 칸에 반복)
+ *  { type: 'letter', item }                  편지지 그림 (sprites.js의 LETTER_SPRITES, 줄칸을 줄여서 보여준다)
  *  { type: 'placeholder' }                   그림이 아직 없는 아이템 (Epic 4에서 그린다)
  * snacks: 사면 늘어나는 간식 수. 간식은 여러 번 살 수 있고 보유 표시가 없다
  * wear: 꾸미기에서 입히는 값 (DL-26). 캐릭터 { layer, item, body? } (body가 있으면 그 몸에만 맞는다),
@@ -102,9 +103,9 @@ const CATALOG = [
   { id: 'snack-5', tab: 'snack', name: '간식 5개', price: 130, snacks: 5, preview: { type: 'icon', name: 'cookie' }, addedOn: '2026-11-01', sold: 210 },
   { id: 'snack-12', tab: 'snack', name: '간식 12개', price: 290, snacks: 12, preview: { type: 'icon', name: 'cookie' }, addedOn: '2026-12-10', sold: 60 },
 
-  { id: 'letter-basic', tab: 'letter', name: '기본 편지지', price: 0, preview: { type: 'icon', name: 'mail' }, addedOn: '2026-11-01', sold: 150 },
-  { id: 'letter-heart', tab: 'letter', name: '하트 편지지', price: 100, preview: { type: 'placeholder' }, addedOn: '2026-12-14', sold: 15 },
-  { id: 'letter-snow', tab: 'letter', name: '눈 오는 날 편지지', price: 120, preview: { type: 'placeholder' }, addedOn: '2026-12-16', sold: 8 },
+  { id: 'letter-basic', tab: 'letter', name: '기본 편지지', price: 0, preview: { type: 'letter', item: 'BASIC' }, addedOn: '2026-11-01', sold: 150 },
+  { id: 'letter-heart', tab: 'letter', name: '하트 편지지', price: 100, preview: { type: 'letter', item: 'HEART' }, addedOn: '2026-12-14', sold: 15 },
+  { id: 'letter-snow', tab: 'letter', name: '눈 오는 날 편지지', price: 120, preview: { type: 'letter', item: 'SNOW' }, addedOn: '2026-12-16', sold: 8 },
 ]
 
 // 처음부터 가진 아이템 (기본 캐릭터 옷 · 기본 편지지). 서버에서는 보유 표에서 가져온다

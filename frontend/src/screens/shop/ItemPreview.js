@@ -3,7 +3,8 @@ import { Text } from '../../components/AppText.js'
 import PixelIcon from '../../components/icons/PixelIcon.js'
 import PixelPart from '../../components/pixel/PixelPart.js'
 import PixelSprite, { FittedImage } from '../../components/pixel/PixelSprite.js'
-import { FLOOR_SPRITES, FURNITURE_SPRITES, WALL_SPRITES, petAccessorySource } from '../../pixel/sprites.js'
+import { stretchLetter } from '../../pixel/letterPaper.js'
+import { FLOOR_SPRITES, FURNITURE_SPRITES, LETTER_SPRITES, WALL_SPRITES, petAccessorySource } from '../../pixel/sprites.js'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
 import { colors } from '../../theme/colors.js'
 
@@ -29,6 +30,9 @@ export default function ItemPreview({ preview, size, colors, body }) {
   if (tile) {
     return <TileThumb item={preview.item} source={tile} size={size} />
   }
+  if (preview.type === 'letter' && LETTER_SPRITES[preview.item]) {
+    return <LetterThumb item={preview.item} size={size} />
+  }
   if (preview.type === 'icon') {
     return (
       <View style={[styles.box, { width: size, height: size }]}>
@@ -42,6 +46,9 @@ export default function ItemPreview({ preview, size, colors, body }) {
     </View>
   )
 }
+
+// 편지지는 세로로 길어서 줄칸을 두 줄로 줄여 머리·꼬리 꾸밈이 잘 보이게 한다
+const LETTER_THUMB_LINES = 2
 
 // 벽지·바닥 무늬는 타일을 이 칸 수만큼 반복해서 보여준다
 const TILE_THUMB = 32
@@ -59,6 +66,11 @@ function repeatTile(tile, w, h) {
 
 function TileThumb({ item, source, size }) {
   const image = usePixelImage(`tile-thumb|${item}`, [source], ([tile]) => repeatTile(tile, TILE_THUMB, TILE_THUMB))
+  return <FittedImage image={image} size={size} />
+}
+
+function LetterThumb({ item, size }) {
+  const image = usePixelImage(`letter-thumb|${item}`, [LETTER_SPRITES[item].source], ([art]) => stretchLetter(art, LETTER_THUMB_LINES))
   return <FittedImage image={image} size={size} />
 }
 
