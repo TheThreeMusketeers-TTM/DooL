@@ -1,20 +1,25 @@
 import { View } from 'react-native'
 import { PET_HEIGHT, PET_WIDTH } from '../../pixel/palette.js'
+import { accessoryOffset } from '../../pixel/petAccessoryOffsets.js'
 import { accessoryOrigin, petSprite } from '../../pixel/petStages.js'
-import { PET_ACCESSORY_SPRITES } from '../../pixel/sprites.js'
+import { PET_ACCESSORY_SPRITES, petAccessorySource } from '../../pixel/sprites.js'
 import { usePixelImage, useComposedImage } from '../../pixel/useComposedImage.js'
 import PixelCanvas from './PixelCanvas.js'
 
-// 펫 소품. 펫 단계마다 머리·목 자리에 맞춰 놓는다. 그림이 없거나 알이면 그리지 않는다
+// 펫 소품. 펫 단계에 맞는 크기의 그림을 그 단계의 머리·목 자리에 놓고, 소품·펫·단계별 보정값만큼 옮긴다. 그림이 없거나 알이면 그리지 않는다
 function PetAccessory({ pet, level, accessory, scale }) {
   const def = PET_ACCESSORY_SPRITES[accessory]
-  const image = usePixelImage(`pet-acc|${accessory}`, def ? [def.source] : [], ([layer]) => layer)
+  const source = petAccessorySource(accessory, level)
+  const image = usePixelImage(`pet-acc|${accessory}|${level}`, source ? [source] : [], ([layer]) => layer)
   if (!def || !image) return null
   const w = image.width()
   const h = image.height()
   const origin = accessoryOrigin(pet, level, def.anchor, w, h)
   if (!origin) return null
-  return <PixelCanvas image={image} width={w} height={h} scale={scale} style={{ position: 'absolute', left: origin.x * scale, top: origin.y * scale }} />
+  const offset = accessoryOffset(accessory, pet, level)
+  const x = origin.x + offset.x
+  const y = origin.y + offset.y
+  return <PixelCanvas image={image} width={w} height={h} scale={scale} style={{ position: 'absolute', left: x * scale, top: y * scale }} />
 }
 
 /**

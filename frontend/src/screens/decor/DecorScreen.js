@@ -234,7 +234,7 @@ export default function DecorScreen({ visible, me, partner, pet, room, coins, sn
       return (
         <>
           <PixelPet pet={pet.kind} level={pet.level} accessory={draft.petAccessory} scale={7} />
-          <Text style={styles.previewNote}>{egg ? '알이 깨면 소품을 씌울 수 있어요' : acc ? `${acc.name} (그림 준비 중)` : '소품 없음'}</Text>
+          <Text style={styles.previewNote}>{egg ? '알이 깨면 소품을 씌울 수 있어요' : acc ? acc.name : '소품 없음'}</Text>
         </>
       )
     }

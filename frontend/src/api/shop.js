@@ -47,6 +47,7 @@ const NEW_DAYS = 14 // 판매 시작 후 며칠까지 '새로 나왔어요'인�
  *  { type: 'furniture', item }               가구 그림
  *  { type: 'icon', name }                    도트 아이콘 (PixelIcon)
  *  { type: 'character', layer, items: { FEMALE, MALE } }  몸마다 그림이 따로 있는 옷 (보는 몸의 그림, 몸을 모르면 여성)
+ *  { type: 'petAccessory', item }            펫 소품 그림 (sprites.js의 PET_ACCESSORY_SPRITES)
  *  { type: 'placeholder' }                   그림이 아직 없는 아이템 (Epic 4에서 그린다)
  * snacks: 사면 늘어나는 간식 수. 간식은 여러 번 살 수 있고 보유 표시가 없다
  * wear: 꾸미기에서 입히는 값 (DL-26). 캐릭터 { layer, item, body? } (body가 있으면 그 몸에만 맞는다),
@@ -74,9 +75,9 @@ const CATALOG = [
   { id: 'acc-glasses', tab: 'character', sub: 'accessory', name: '동그란 안경', price: 120, wear: { layer: 'accessory', item: 'GLASSES' }, preview: { type: 'character', layer: 'accessory', item: 'GLASSES' }, addedOn: '2026-12-19', sold: 0 },
   { id: 'acc-ribbon', tab: 'character', sub: 'accessory', name: '리본 머리띠', price: 120, wear: { layer: 'accessory', item: 'RIBBON_BOW' }, preview: { type: 'character', layer: 'accessory', item: 'RIBBON_BOW' }, addedOn: '2026-12-19', sold: 0 },
 
-  { id: 'pet-ribbon', tab: 'pet', name: '리본', price: 150, wear: { petAccessory: 'RIBBON' }, preview: { type: 'placeholder' }, addedOn: '2026-12-12', sold: 30 },
-  { id: 'pet-beanie', tab: 'pet', name: '털모자', price: 200, wear: { petAccessory: 'BEANIE' }, preview: { type: 'placeholder' }, addedOn: '2026-11-20', sold: 55 },
-  { id: 'pet-scarf', tab: 'pet', name: '목도리', price: 180, wear: { petAccessory: 'SCARF' }, preview: { type: 'placeholder' }, addedOn: '2026-11-20', sold: 25 },
+  { id: 'pet-ribbon', tab: 'pet', name: '리본', price: 150, wear: { petAccessory: 'RIBBON' }, preview: { type: 'petAccessory', item: 'RIBBON' }, addedOn: '2026-12-12', sold: 30 },
+  { id: 'pet-beanie', tab: 'pet', name: '털모자', price: 200, wear: { petAccessory: 'BEANIE' }, preview: { type: 'petAccessory', item: 'BEANIE' }, addedOn: '2026-11-20', sold: 55 },
+  { id: 'pet-scarf', tab: 'pet', name: '목도리', price: 180, wear: { petAccessory: 'SCARF' }, preview: { type: 'petAccessory', item: 'SCARF' }, addedOn: '2026-11-20', sold: 25 },
 
   { id: 'room-garland', tab: 'room', sub: 'furniture', name: '가랜드', price: 250, wear: { furniture: 'GARLAND' }, preview: { type: 'furniture', item: 'GARLAND' }, addedOn: '2026-12-15', sold: 35 },
   { id: 'room-frame-photo', tab: 'room', sub: 'furniture', name: '사진 액자', price: 180, wear: { furniture: 'FRAME_PHOTO' }, preview: { type: 'furniture', item: 'FRAME_PHOTO' }, addedOn: '2026-11-10', sold: 70 },

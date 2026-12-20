@@ -3,7 +3,7 @@ import { Text } from '../../components/AppText.js'
 import PixelIcon from '../../components/icons/PixelIcon.js'
 import PixelPart from '../../components/pixel/PixelPart.js'
 import PixelSprite from '../../components/pixel/PixelSprite.js'
-import { FURNITURE_SPRITES } from '../../pixel/sprites.js'
+import { FURNITURE_SPRITES, petAccessorySource } from '../../pixel/sprites.js'
 import { colors } from '../../theme/colors.js'
 
 /**
@@ -19,6 +19,10 @@ export default function ItemPreview({ preview, size, colors, body }) {
   }
   if (preview.type === 'furniture') {
     return <PixelSprite cacheKey={`furniture|${preview.item}`} source={FURNITURE_SPRITES[preview.item]} size={size} />
+  }
+  if (preview.type === 'petAccessory') {
+    const source = petAccessorySource(preview.item, 5)
+    if (source) return <PixelSprite cacheKey={`pet-acc|${preview.item}|5`} source={source} size={size} />
   }
   if (preview.type === 'icon') {
     return (

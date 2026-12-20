@@ -102,8 +102,30 @@ export const PET_STAGE_SPRITES = {
 }
 
 // 펫 소품. anchor: 'head'(모자처럼 머리 위) | 'neck'(리본·목도리처럼 목). 놓는 자리는 pixel/petStages.js의 accessoryOrigin
-// 그림은 DL-28에서 그린다. 예: RIBBON: { source: require('../assets/sprites/pet_accessory/RIBBON.png'), anchor: 'neck' }
-export const PET_ACCESSORY_SPRITES = {}
+// 그림은 소품 크기만큼만 그리고, 펫이 자라는 만큼 단계마다 따로 그린다 (파일 이름은 펫처럼 5단계는 이름만, 2~4단계는 _2 · _3 · _4)
+// anchor: 씌우는 자리 (head 머리 위 / neck 목). 단계별 자리는 petStages.js의 ANCHORS
+// 소품마다·펫마다·단계마다 조금씩 옮기는 값은 petAccessoryOffsets.js
+export const PET_ACCESSORY_SPRITES = {
+  RIBBON: {
+    anchor: 'head',
+    stages: { 2: require('../assets/sprites/pet_accessory/RIBBON_2.png'), 3: require('../assets/sprites/pet_accessory/RIBBON_3.png'), 4: require('../assets/sprites/pet_accessory/RIBBON_4.png'), 5: require('../assets/sprites/pet_accessory/RIBBON.png') },
+  },
+  BEANIE: {
+    anchor: 'head',
+    stages: { 2: require('../assets/sprites/pet_accessory/BEANIE_2.png'), 3: require('../assets/sprites/pet_accessory/BEANIE_3.png'), 4: require('../assets/sprites/pet_accessory/BEANIE_4.png'), 5: require('../assets/sprites/pet_accessory/BEANIE.png') },
+  },
+  SCARF: {
+    anchor: 'neck',
+    stages: { 2: require('../assets/sprites/pet_accessory/SCARF_2.png'), 3: require('../assets/sprites/pet_accessory/SCARF_3.png'), 4: require('../assets/sprites/pet_accessory/SCARF_4.png'), 5: require('../assets/sprites/pet_accessory/SCARF.png') },
+  },
+}
+
+/** 펫 단계에 맞는 소품 그림. 그 단계 그림이 없으면 5단계 그림 */
+export function petAccessorySource(key, level = 5) {
+  const def = PET_ACCESSORY_SPRITES[key]
+  if (!def) return null
+  return def.stages[level] ?? def.stages[5] ?? null
+}
 
 // 가구 (방 그림 좌표 기준으로 배치한다)
 export const FURNITURE_SPRITES = {
