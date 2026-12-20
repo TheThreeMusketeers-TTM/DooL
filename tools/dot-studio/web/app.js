@@ -7,11 +7,27 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const CELL = 32;
 
-// 위 탭 순서. 캐릭터 레이어 다섯 개 다음에 펫을 따로 둔다
-const TABS = ['body', 'hair', 'outfit', 'bottom', 'shoes', 'accessory', 'pet'];
-const LAYER_LABEL = { body: '몸', hair: '헤어', outfit: '의상', bottom: '하의', shoes: '신발', accessory: '액세서리', pet: '펫' };
-// 레이어마다 캔버스 크기 (펫만 20×20)
-const sizeOf = (layer) => (layer === 'pet' ? [PET_WIDTH, PET_HEIGHT] : [CW, CH]);
+// 위 탭 순서. 캐릭터 레이어 다음에 펫과 펫 소품을 따로 둔다
+const TABS = ['body', 'hair', 'outfit', 'bottom', 'shoes', 'accessory', 'pet', 'pet_accessory', 'furniture', 'wall', 'floor', 'letter'];
+const LAYER_LABEL = { body: '몸', hair: '헤어', outfit: '의상', bottom: '하의', shoes: '신발', accessory: '액세서리', pet: '펫', pet_accessory: '펫 소품', furniture: '가구', wall: '벽지', floor: '바닥', letter: '편지지' };
+// 캐릭터 레이어 (기준색을 쓰고, 다른 레이어를 겹쳐 본다)
+const isCharLayer = (layer) => LAYER_ORDER.includes(layer);
+// 가구·벽지·바닥·편지지는 캐릭터·펫과 상관없이 혼자 그린다
+const isRoomLayer = (layer) => ['furniture', 'wall', 'floor', 'letter'].includes(layer);
+// 그림마다 크기가 다른 레이어 (크기 바꾸기 칸이 보인다)
+const isFreeSize = (layer) => ['furniture', 'wall', 'floor'].includes(layer);
+// 벽지·바닥 타일 세로 길이 규칙 (앱 screens/home/roomLayout.js의 decorateRoom)
+const TILE_PERIOD = { wall: 20, floor: 12 };
+// 펫·펫 소품은 캐릭터와 따로 그린다
+const isPetLayer = (layer) => layer === 'pet' || layer === 'pet_accessory';
+// 레이어마다 캔버스 크기 (펫 20×20, 펫 소품은 16×10 칸에 그리고 저장할 때 그림 범위만 잘린다)
+const PET_ACC_SIZE = [16, 10];
+// 가구는 그림마다 크기가 달라서 파일 크기를 따르고 (새 그림은 32×32), 편지지는 96×128
+const LAYER_SIZE = { pet: [PET_WIDTH, PET_HEIGHT], pet_accessory: PET_ACC_SIZE, furniture: [32, 32], wall: [8, 20], floor: [32, 12], letter: [96, 128] };
+const sizeOf = (layer) => LAYER_SIZE[layer] || [CW, CH];
+const spriteSize = (layer, name) => S.sizes[`${layer}/${name}`] || sizeOf(layer);
+// 편지지 줄칸 규칙 (frontend/src/pixel/letterPaper.js와 같은 값)
+const LETTER = { top: 28, band: 8, bottom: 100, textX: 9, textRight: 87 };
 let [W, H] = sizeOf('body');
 // 목록에 같이 보여 줄 이름 (파일명은 영문)
 const NICK = {
@@ -41,7 +57,8 @@ const FIXED_COLORS = [
 
 // ---------- 상태 ----------
 const S = {
-  sprites: {}, layer: 'body', name: null,
+  sprites: {}, sizes: {}, layer: 'body', name: null,   // sizes: 크기가 그림마다 다른 레이어의 그림 크기 ('furniture/BED' -> [w, h])
+  room: null,   // 가구 미리보기에 까는 방 그림 (Image)
   grid: blank(), saved: null,
   tool: 'pen', mirror: false, others: true, showGrid: true,
   color: KEY_COLORS.SKIN.color, recent: [],
@@ -51,6 +68,8 @@ const S = {
   clip: null,   // 복사한 칸 { x, y, g } (스프라이트·레이어를 바꿔도 유지)
   others_cache: {},   // `${layer}/${name}` -> grid
   // 미리보기에 겹칠 기본 스프라이트 (편집하면 그 스프라이트로 바뀜)
+  petAnchors: { anchors: {}, accessory: {}, offsets: {} },   // 펫 단계별 머리·목 자리, 소품마다 씌우는 자리 (서버가 앱 코드에서 읽어 줌)
+  accAnchor: 'neck',   // 지금 그리는 펫 소품을 씌우는 자리 (앱에 등록된 소품이면 그 값)
   pv: { body: 'FEMALE', outfit: 'TEE_FEMALE', hair: 'BOB', pet: 'PENG',
         skinColor: '#FFD6B0', hairColor: '#794B36', outfitColor: '#FFFFFF' },
 };
@@ -117,7 +136,7 @@ fetch('/api/ping');
 async function loadGrid(layer, name) {
   const key = `${layer}/${name}`;
   if (S.others_cache[key]) return S.others_cache[key];
-  const [w, h] = sizeOf(layer);
+  const [w, h] = spriteSize(layer, name);
   const g = await pngUrlToGrid(`/api/sprite/${layer}/${name}?t=${Date.now()}`, w, h).catch(() => blank(w, h));
   S.others_cache[key] = g;
   return g;
@@ -139,7 +158,7 @@ function drawPaint() {
   pctx.clearRect(0, 0, paint.width, paint.height);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) drawCell(pctx, x, y, (x + y) % 2 ? '#e9ebf0' : '#dfe2e8');
   // 다른 레이어: 실제 색으로 아래/위에 깔아서 맥락을 보여줌 (펫은 혼자 그림)
-  if (S.others && S.layer !== 'pet') {
+  if (S.others && isCharLayer(S.layer)) {
     const table = buildSwapTable(S.pv);
     const swap = (c) => { const n = parseInt(c.slice(1), 16); const k = `${n >> 16},${(n >> 8) & 255},${n & 255}`; const s = table.get(k); return s ? `rgb(${s[0]},${s[1]},${s[2]})` : c; };
     for (const layer of LAYER_ORDER) {
@@ -159,6 +178,15 @@ function drawPaint() {
     for (let y = 1; y < H; y++) pctx.fillRect(0, y * CELL - 1, W * CELL, 2);
     pctx.fillStyle = 'rgba(45,91,255,.25)';
     pctx.fillRect(W / 2 * CELL - 1, 0, 2, H * CELL);
+  }
+  // 편지지: 머리·꼬리 경계와, 늘릴 때 반복되는 첫 줄칸 묶음, 글씨 자리를 표시
+  if (S.layer === 'letter') {
+    pctx.fillStyle = 'rgba(45,91,255,.10)';
+    pctx.fillRect(0, LETTER.top * CELL, W * CELL, LETTER.band * CELL);
+    pctx.fillStyle = 'rgba(45,91,255,.6)';
+    for (const y of [LETTER.top, LETTER.bottom]) pctx.fillRect(0, y * CELL - 2, W * CELL, 4);
+    pctx.fillStyle = 'rgba(255,120,60,.45)';
+    for (const x of [LETTER.textX, LETTER.textRight]) pctx.fillRect(x * CELL - 1, LETTER.top * CELL, 2, (LETTER.bottom - LETTER.top) * CELL);
   }
   if (S.sel) {
     const { x, y, w, h } = S.sel;
@@ -181,13 +209,13 @@ function applyZoom(animate = true) {
 }
 function fitZoom() {
   const r = area.getBoundingClientRect();
-  S.zoom = Math.max(6, Math.floor(Math.min((r.height - 90) / H, (r.width - 120) / W)));
+  S.zoom = Math.max(2, Math.floor(Math.min((r.height - 90) / H, (r.width - 120) / W)));   // 편지지처럼 큰 그림도 한 화면에 들어오게
   S.pan = { x: 0, y: 0 };
   applyZoom();
 }
 function setZoom(z, cx, cy) {
   const old = S.zoom;
-  S.zoom = Math.max(6, Math.min(56, z));
+  S.zoom = Math.max(2, Math.min(56, z));
   if (cx !== undefined) {
     const r = area.getBoundingClientRect();
     const ox = cx - (r.left + r.width / 2) - S.pan.x, oy = cy - (r.top + r.height / 2) - S.pan.y;
@@ -452,7 +480,7 @@ function renderLayerTabs() {
   const box = $('#layerTabs'); box.innerHTML = '';
   for (const layer of TABS) {
     const b = document.createElement('button'); b.textContent = LAYER_LABEL[layer] || layer; b.classList.toggle('on', layer === S.layer);
-    if (layer === 'pet') b.classList.add('pet');
+    if (isPetLayer(layer)) b.classList.add('pet');
     b.onclick = () => selectLayer(layer);
     box.appendChild(b);
   }
@@ -462,20 +490,56 @@ function renderList() {
   const ul = $('#sprites'); ul.innerHTML = '';
   for (const name of S.sprites[S.layer] || []) {
     const li = document.createElement('li'); li.classList.toggle('on', name === S.name); li.dataset.name = name;
-    const c = document.createElement('canvas'); c.width = W; c.height = H;
-    c.style.width = W + 'px'; c.style.height = H + 'px';
+    const c = document.createElement('canvas');
+    const [tw, th] = spriteSize(S.layer, name); sizeThumb(c, tw, th);
     const label = document.createElement('span'); label.textContent = nameLabel(S.layer, name);
     const del = document.createElement('button'); del.className = 'del'; del.textContent = '삭제'; del.title = '파일 삭제';
     del.onclick = (e) => { e.stopPropagation(); removeSprite(name); };
     li.append(c, label, del);
     li.onclick = () => selectSprite(name);
     ul.appendChild(li);
-    loadGrid(S.layer, name).then((g) => c.getContext('2d').putImageData(new ImageData(gridToRGBA(g), W, H), 0, 0));
+    loadGrid(S.layer, name).then((g) => { sizeThumb(c, g[0].length, g.length); c.getContext('2d').putImageData(new ImageData(gridToRGBA(g), g[0].length, g.length), 0, 0); });
   }
 }
 function renderListThumb() {
   const li = $(`#sprites li[data-name="${S.name}"]`); if (!li) return;
-  li.querySelector('canvas').getContext('2d').putImageData(new ImageData(gridToRGBA(S.grid), W, H), 0, 0);
+  const c = li.querySelector('canvas'); sizeThumb(c, W, H);
+  c.getContext('2d').putImageData(new ImageData(gridToRGBA(S.grid), W, H), 0, 0);
+}
+// 목록 그림: 실제 크기로 그리고, 큰 그림(가구·편지지)은 화면에서만 48칸 안으로 줄인다
+function sizeThumb(c, w, h) {
+  if (c.width !== w) c.width = w;
+  if (c.height !== h) c.height = h;
+  const k = Math.min(1, 48 / Math.max(w, h));
+  c.style.width = Math.round(w * k) + 'px'; c.style.height = Math.round(h * k) + 'px';
+}
+// 그림 칸 크기를 바꾼다 (가구는 그림마다 크기가 다르다)
+function setCanvasSize(w, h) {
+  $('#sizeW').value = w; $('#sizeH').value = h;
+  if (w === W && h === H) return;
+  [W, H] = [w, h];
+  paint.width = W * CELL; paint.height = H * CELL;
+  fitZoom();
+}
+// 가구 크기 바꾸기: 아래·가운데를 기준으로 늘리거나 줄인다 (가구는 바닥에 서 있으니까). 되돌리기 기록은 지운다
+function resizeSprite() {
+  if (!S.name || !isFreeSize(S.layer)) return;
+  const w = Number($('#sizeW').value), h = Number($('#sizeH').value);
+  if (!(w >= 1 && h >= 1 && w <= 128 && h <= 184)) { toast('크기는 1×1부터 128×184까지예요', 'err'); return; }
+  const period = TILE_PERIOD[S.layer];
+  if (period && (w > 32 || period % h)) { toast(`${LAYER_LABEL[S.layer]} 무늬는 가로 32칸 이하, 세로는 ${period}의 약수(${[1, 2, 3, 4, 5, 6, 10, 12, 20].filter((n) => period % n === 0).join('·')})로 그려요`, 'err', 4000); return; }
+  if (w === W && h === H) return;
+  const dx = Math.floor((w - W) / 2), dy = h - H;
+  const cut = S.grid.some((row, y) => row.some((c, x) => c && (x + dx < 0 || x + dx >= w || y + dy < 0 || y + dy >= h)));
+  if (cut && !window.confirm('줄이면 바깥 그림이 잘려요. 바꿀까요?')) return;
+  const g = blank(w, h);
+  S.grid.forEach((row, y) => row.forEach((c, x) => { if (c && x + dx >= 0 && x + dx < w && y + dy >= 0 && y + dy < h) g[y + dy][x + dx] = c; }));
+  S.sel = null; S.undo = []; S.redo = [];
+  setCanvasSize(w, h);
+  S.grid = g;
+  changed();
+  updateUndoButtons();
+  toast(S.layer === 'furniture' ? `${w}×${h}로 바꿨어요. 저장하면 앱의 가구 크기도 같이 고쳐져요` : `${w}×${h}로 바꿨어요`);
 }
 function renderStatus() {
   const el = $('#status');
@@ -490,7 +554,18 @@ async function selectLayer(layer) {
   [W, H] = sizeOf(layer);
   paint.width = W * CELL; paint.height = H * CELL;
   S.grid = blank();
-  $('#keySec').hidden = layer === 'pet';   // 펫은 사용자 색이 없어서 기준색을 안 씀
+  $('#keySec').hidden = !isCharLayer(layer);   // 펫·펫 소품·가구·편지지는 사용자 색이 없어서 기준색을 안 씀
+  $('#accAnchorRow').hidden = layer !== 'pet_accessory';
+  $('#sizeRow').hidden = !isFreeSize(layer);
+  $('#pvLayerSelects').hidden = isRoomLayer(layer);
+  $$('.pv-char').forEach((el) => { el.hidden = !isCharLayer(layer); });
+  $('#pvNote').hidden = !isRoomLayer(layer);
+  $('#pvNote').textContent = {
+    furniture: '앱에서 처음 놓는 자리(방 가운데)에 놓아 봐요. 색을 바꿀 수 있는 부분은 frontend/src/pixel/furnitureColors.js에 등록해요',
+    wall: '방 윗벽에 반복해서 깔아 봐요 (창문은 그대로). 가로 32칸 이하, 세로는 20의 약수로 그려요',
+    floor: '방 바닥에 반복해서 깔아 봐요. 가로 32칸 이하, 세로는 12의 약수로 그려요',
+    letter: '줄칸이 9줄일 때 모습이에요. 파란 칸(첫 줄칸 묶음)은 편지가 길어지면 반복되고, 주황 선 사이에 글씨가 들어가요',
+  }[layer] || '';
   renderLayerTabs(); renderList(); renderKeys(); renderUsed(); renderStatus(); updateUndoButtons();
   const first = (S.sprites[layer] || [])[0];
   if (first) await selectSprite(first); else drawPaint();
@@ -505,9 +580,11 @@ async function selectSprite(name) {
   S.name = name; S.sel = null;
   delete S.others_cache[`${S.layer}/${name}`];
   S.grid = clone(await loadGrid(S.layer, name));
+  setCanvasSize(S.grid[0].length, S.grid.length);
   S.saved = clone(S.grid); S.undo = []; S.redo = [];
-  // 미리보기도 지금 편집하는 스프라이트로 맞춘다
-  S.pv[S.layer] = name; syncPvSelects();
+  // 미리보기도 지금 편집하는 스프라이트로 맞춘다 (펫 소품·가구·편지지는 미리보기 고르는 칸이 따로 없다)
+  if (isCharLayer(S.layer) || S.layer === 'pet') { S.pv[S.layer] = name; syncPvSelects(); }
+  else if (S.layer === 'pet_accessory') { S.accAnchor = S.petAnchors.accessory[accBase(name)] || S.accAnchor; $('#accAnchor').value = S.accAnchor; }
   renderList(); renderUsed(); renderStatus(); updateUndoButtons(); drawPaint(); drawPreview();
 }
 async function confirmDiscard() {
@@ -518,10 +595,11 @@ async function confirmDiscard() {
 async function save() {
   if (!S.name) return;
   try {
-    const r = await api(`/api/sprite/${S.layer}/${S.name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rgba: b64(new Uint8Array(gridToRGBA(S.grid).buffer)) }) });
+    const r = await api(`/api/sprite/${S.layer}/${S.name}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ rgba: b64(new Uint8Array(gridToRGBA(S.grid).buffer)), w: W, h: H }) });
     S.saved = clone(S.grid);
+    S.sizes[`${S.layer}/${S.name}`] = [W, H];
     renderStatus();
-    toast(`저장했어요 → ${r.file}`, 'ok');
+    toast(`저장했어요 → ${r.file}${r.sizeSynced ? ' (앱의 가구 크기도 고침)' : ''}`, 'ok');
   } catch (e) { toast('저장 실패: ' + e.message, 'err', 4000); }
 }
 async function addSprite() {
@@ -533,6 +611,7 @@ async function addSprite() {
   const start = S.name ? clone(S.grid) : blank();
   S.sprites[S.layer] = [...(S.sprites[S.layer] || []), name].sort();
   S.others_cache[`${S.layer}/${name}`] = start;
+  S.sizes[`${S.layer}/${name}`] = [start[0].length, start.length];
   S.name = null;
   await selectSprite(name);
   S.saved = null;   // 아직 파일 없음
@@ -567,9 +646,112 @@ function swapGrid(g, table) {
   }
   return out;
 }
-// 캐릭터 탭이면 캐릭터 합성, 펫 탭이면 펫만 크게
+// 펫 소품 탭: 고른 펫 종의 2~5단계에 지금 소품을 씌워 2×2로 보여준다. 놓는 자리는 앱의 accessoryOrigin과 같은 규칙
+// head: 소품 맨 아래 줄이 머리 꼭대기 줄에 한 줄 겹침, neck: 소품 맨 위 줄을 목 줄에 맞춤, 가로는 몸 가운데
+function accOrigin(kind, level, anchor, w, h) {
+  const p = S.petAnchors.anchors[kind]?.[level]?.[anchor];
+  if (!p) return null;
+  return { x: Math.round(p.x + 0.5 - w / 2), y: anchor === 'head' ? p.y + 1 - h : p.y };
+}
+// 그림 범위만 (저장하면 이렇게 잘린다)
+function cropGrid(g) {
+  let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1;
+  g.forEach((row, y) => row.forEach((c, x) => { if (c) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }));
+  return x1 < 0 ? null : g.slice(y0, y1 + 1).map((row) => row.slice(x0, x1 + 1));
+}
+// 소품 파일 이름 → 이름 · 단계 (RIBBON_3 → RIBBON, 3 / RIBBON → RIBBON, 5)
+const accBase = (name) => String(name).replace(/_[2-4]$/, '');
+const accLevel = (name) => Number(String(name).match(/_([2-4])$/)?.[1] || 5);
+const petKind = () => String(S.pv.pet || 'HAM').replace(/_\d$/, '');
+let anchorsDirty = false;
+function drawAccessoryPreview() {
+  const kind = petKind();
+  const base = accBase(S.name || ''), editing = accLevel(S.name || '');
+  const scale = 4, cell = 22 * scale;
+  ;[2, 3, 4, 5].forEach((level, i) => {
+    const name = level === 5 ? kind : `${kind}_${level}`;
+    const g = S.others_cache[`pet/${name}`];
+    if (!g) { loadGrid('pet', name).then(drawPreview); return; }
+    // 지금 그리는 단계는 편집 중인 그림, 다른 단계는 같은 소품의 그 단계 파일 (없으면 비움)
+    const accName = level === 5 ? base : `${base}_${level}`;
+    let src = level === editing ? S.grid : S.others_cache[`pet_accessory/${accName}`];
+    if (!src && base && (S.sprites.pet_accessory || []).includes(accName)) { loadGrid('pet_accessory', accName).then(drawPreview); src = null; }
+    const acc = src && cropGrid(src);
+    if (level === editing) { pvx.fillStyle = 'rgba(45,91,255,.12)'; pvx.fillRect((i % 2) * (cell + 8), Math.floor(i / 2) * (cell + 24) + 4, cell + 8, cell + 12); }
+    const ox = (i % 2) * (cell + 8) + 4, oy = Math.floor(i / 2) * (cell + 24) + 8;
+    const put = (grid, x, y) => { const w = grid[0].length, h = grid.length; off.width = w; off.height = h; offx.putImageData(new ImageData(gridToRGBA(grid), w, h), 0, 0); pvx.drawImage(off, x, y, w * scale, h * scale); };
+    put(g, ox + scale, oy + 3 * scale);
+    const o = acc && accOrigin(kind, level, S.accAnchor, acc[0].length, acc.length);
+    // 이 소품·이 펫·이 단계만 더 옮기는 칸 수 (앱의 petAccessoryOffsets.js)
+    const d = S.petAnchors.offsets?.[base]?.[kind]?.[level] || { x: 0, y: 0 };
+    if (o) put(acc, ox + scale + (o.x + d.x) * scale, oy + 3 * scale + (o.y + d.y) * scale);
+    pvx.fillStyle = '#8a8f99'; pvx.font = '11px sans-serif'; pvx.fillText(`${level}단계`, ox + 2, oy + cell + 8);
+  });
+}
+// 가구 탭: 방 그림 가운데(앱에서 처음 놓는 자리)에 지금 가구를 놓아 본다
+function drawFurniturePreview() {
+  if (!S.room) return;
+  const rw = S.room.width, rh = S.room.height;
+  const scale = Math.min(pv.width / rw, pv.height / rh);
+  const ox = (pv.width - rw * scale) / 2, oy = (pv.height - rh * scale) / 2;
+  pvx.drawImage(S.room, ox, oy, rw * scale, rh * scale);
+  if (!S.name) return;
+  off.width = W; off.height = H;
+  offx.putImageData(new ImageData(gridToRGBA(S.grid), W, H), 0, 0);
+  const x = Math.round((rw - W) / 2), y = Math.round((rh - H) / 2);
+  pvx.drawImage(off, ox + x * scale, oy + y * scale, W * scale, H * scale);
+}
+// 벽지·바닥 탭: 방 그림의 윗벽(오른쪽 위 구석과 이어진 벽 색 칸) 또는 바닥(134줄부터)에 지금 타일을 반복해서 깐다
+const ROOM_WALL = ['#fcfcfc', '#efefef'], ROOM_FLOOR = ['#e3c7a2', '#d2b088', '#c29c70'];
+let roomGrid = null;   // 방 그림 칸 색 (처음 한 번 읽는다)
+function roomCells() {
+  if (roomGrid || !S.room) return roomGrid;
+  const c = document.createElement('canvas'); c.width = S.room.width; c.height = S.room.height;
+  const cx = c.getContext('2d'); cx.drawImage(S.room, 0, 0);
+  roomGrid = rgbaToGrid(cx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+  return roomGrid;
+}
+function drawTilePreview() {
+  const room = roomCells();
+  if (!room || !S.name) return;
+  const rw = room[0].length, rh = room.length, out = room.map((r) => [...r]);
+  if (S.layer === 'wall') {
+    const seen = new Set(), stack = [[rw - 1, 0]];
+    while (stack.length) {
+      const [x, y] = stack.pop(), k = y * rw + x;
+      if (x < 0 || y < 0 || x >= rw || y >= 110 || seen.has(k) || !ROOM_WALL.includes(room[y][x])) continue;
+      seen.add(k); out[y][x] = S.grid[y % H][x % W] || room[y][x];
+      stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+    }
+  } else {
+    for (let y = 134; y < rh; y++) for (let x = 0; x < rw; x++) if (ROOM_FLOOR.includes(room[y][x])) out[y][x] = S.grid[(y - 134) % H][x % W] || room[y][x];
+  }
+  const scale = Math.min(pv.width / rw, pv.height / rh);
+  off.width = rw; off.height = rh;
+  offx.putImageData(new ImageData(gridToRGBA(out), rw, rh), 0, 0);
+  pvx.drawImage(off, (pv.width - rw * scale) / 2, (pv.height - rh * scale) / 2, rw * scale, rh * scale);
+}
+// 편지지 탭: 줄칸마다 글씨가 들어간 모습 (글씨는 막대로 흉내 낸다)
+function drawLetterPreview() {
+  if (!S.name) return;
+  const scale = Math.min(pv.width / W, pv.height / H);
+  const ox = (pv.width - W * scale) / 2, oy = (pv.height - H * scale) / 2;
+  off.width = W; off.height = H;
+  offx.putImageData(new ImageData(gridToRGBA(S.grid), W, H), 0, 0);
+  pvx.drawImage(off, ox, oy, W * scale, H * scale);
+  pvx.fillStyle = 'rgba(70,60,80,.75)';
+  for (let k = 0; LETTER.top + (k + 1) * LETTER.band <= LETTER.bottom; k++) {
+    const len = (LETTER.textRight - LETTER.textX) * (k === 8 ? 0.45 : 0.75 + 0.25 * Math.sin(k * 1.7));
+    pvx.fillRect(ox + LETTER.textX * scale, oy + (LETTER.top + k * LETTER.band + 2) * scale, len * scale, 4 * scale);
+  }
+}
+// 캐릭터 탭이면 캐릭터 합성, 펫 탭이면 펫만 크게, 펫 소품 탭이면 펫 단계별로 씌운 모습, 가구·편지지는 위 함수
 function drawPreview() {
   pvx.clearRect(0, 0, pv.width, pv.height);
+  if (S.layer === 'pet_accessory') { drawAccessoryPreview(); return; }
+  if (S.layer === 'furniture') { drawFurniturePreview(); return; }
+  if (S.layer === 'letter') { drawLetterPreview(); return; }
+  if (S.layer === 'wall' || S.layer === 'floor') { drawTilePreview(); return; }
   const table = buildSwapTable(S.pv);
   const bob = pvFrame % 2;
   const layers = S.layer === 'pet' ? ['pet'] : LAYER_ORDER;
@@ -615,7 +797,26 @@ $('#zIn').onclick = () => setZoom(Math.round(S.zoom * 1.25));
 $('#zOut').onclick = () => setZoom(Math.round(S.zoom / 1.25));
 $('#zFit').onclick = fitZoom;
 $('#btnSave').onclick = save;
+$('#accAnchor').addEventListener('change', (e) => { S.accAnchor = e.target.value; drawPreview(); });
+// 자리 옮기기: 지금 소품을, 고른 펫의 파란 칸 단계(지금 그리는 그림의 단계)에서만 한 칸씩 옮긴다
+function nudgeAnchor(dx, dy) {
+  const kind = petKind(), level = accLevel(S.name || ''), base = accBase(S.name || '');
+  if (!base) return;
+  const all = S.petAnchors.offsets;
+  const o = ((all[base] ??= {})[kind] ??= {})[level] ??= { x: 0, y: 0 };
+  o.x += dx; o.y += dy; anchorsDirty = true;
+  $('#accAnchorPos').textContent = `${base} · ${kind} ${level}단계: x ${o.x >= 0 ? '+' : ''}${o.x}, y ${o.y >= 0 ? '+' : ''}${o.y}`;
+  drawPreview();
+}
+$$('[data-anchor-move]').forEach((b) => b.addEventListener('click', () => { const [dx, dy] = b.dataset.anchorMove.split(',').map(Number); nudgeAnchor(dx, dy); }));
+$('#accAnchorSave').addEventListener('click', async () => {
+  try {
+    const r = await api('/api/accessory-offsets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(S.petAnchors.offsets) });
+    anchorsDirty = false; toast(`자리를 저장했어요 → ${r.file}`, 'ok');
+  } catch (e) { toast('자리 저장 실패: ' + e.message, 'err', 4000); }
+});
 $('#btnNew').onclick = addSprite;
+$('#btnSize').onclick = resizeSprite;
 $('#newName').addEventListener('keydown', (e) => { if (e.key === 'Enter') addSprite(); });
 $('#colorInput').addEventListener('input', (e) => pickColor(e.target.value));
 $('#hexInput').addEventListener('change', (e) => { const v = e.target.value.trim(); if (/^#?[0-9a-fA-F]{6}$/.test(v)) pickColor(v.startsWith('#') ? v : '#' + v); });
@@ -649,11 +850,14 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => { if (e.key === ' ') spaceDown = false; });
 window.addEventListener('resize', fitZoom);
-window.addEventListener('beforeunload', (e) => { if (isDirty()) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', (e) => { if (isDirty() || anchorsDirty) { e.preventDefault(); e.returnValue = ''; } });
 
 // ---------- 시작 ----------
 (async () => {
   S.sprites = await api('/api/sprites');
+  S.sizes = await api('/api/sprite-sizes').catch(() => ({}));
+  const room = new Image(); room.onload = () => { S.room = room; drawPreview(); }; room.src = '/api/room';
+  S.petAnchors = await api('/api/pet-anchors').catch(() => S.petAnchors);
   renderSwatches($('#fixedColors'), FIXED_COLORS);
   renderSwatches($('#recentColors'), []);
   syncPvSelects();

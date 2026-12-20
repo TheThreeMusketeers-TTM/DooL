@@ -24,6 +24,12 @@
       <input id="newName" placeholder="새 이름 (예: LONG_HAIR)" spellcheck="false">
       <button class="btn small" id="btnNew">추가</button>
     </div>
+    <div class="size-row" id="sizeRow" hidden>
+      <label>가로 <input id="sizeW" type="number" min="1" max="128"></label>
+      <label>세로 <input id="sizeH" type="number" min="1" max="184"></label>
+      <button class="btn small" id="btnSize">크기 바꾸기</button>
+      <small>아래·가운데를 기준으로 늘리거나 줄여요</small>
+    </div>
     <p class="side-note">파일명은 영문 대문자·숫자·_.<code>frontend/src/assets/sprites/</code>에 저장됩니다.</p>
   </aside>
 
@@ -80,9 +86,15 @@
       <div class="pv-controls">
         <!-- 레이어마다 고르는 칸은 app.js가 LAYER_ORDER대로 만든다 -->
         <div id="pvLayerSelects" class="pv-layers"></div>
-        <label>피부색 <input type="color" id="pvSkinColor" value="#FFD6B0"></label>
-        <label>머리색 <input type="color" id="pvHairColor" value="#794B36"></label>
-        <label>의상색 <input type="color" id="pvOutfitColor" value="#FFFFFF"></label>
+        <div id="accAnchorRow" class="acc-anchor" hidden>
+          <label>소품 자리 <select id="accAnchor"><option value="head">머리 위</option><option value="neck">목</option></select></label>
+          <div>이 펫·파란 칸 단계만 옮기기 <button data-anchor-move="0,-1">↑</button><button data-anchor-move="0,1">↓</button><button data-anchor-move="-1,0">←</button><button data-anchor-move="1,0">→</button> <button id="accAnchorSave">자리 저장</button></div>
+          <small id="accAnchorPos">소품마다·펫마다·단계마다 따로 저장돼요</small>
+        </div>
+        <small id="pvNote" class="pv-note" hidden></small>
+        <label class="pv-char">피부색 <input type="color" id="pvSkinColor" value="#FFD6B0"></label>
+        <label class="pv-char">머리색 <input type="color" id="pvHairColor" value="#794B36"></label>
+        <label class="pv-char">의상색 <input type="color" id="pvOutfitColor" value="#FFFFFF"></label>
       </div>
     </div>
   </aside>

@@ -116,3 +116,14 @@ code { background: #eef0f3; padding: 1px 5px; border-radius: 5px; font-size: 12p
 .toast.out { opacity: 0; transition: opacity .25s; }
 @keyframes up { from { transform: translateY(10px); opacity: 0; } }
 [hidden] { display: none !important; }
+.acc-anchor { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px; padding: 8px; border-radius: 8px; background: #eef2ff; }
+.acc-anchor[hidden] { display: none; }
+.acc-anchor button { font: inherit; min-width: 28px; margin-right: 3px; padding: 3px 7px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+.acc-anchor small { font-weight: 400; }
+/* 가구 크기 바꾸기 */
+.size-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 12px; }
+.size-row[hidden] { display: none; }
+.size-row input { width: 52px; font: inherit; padding: 3px 5px; border: 1px solid var(--line); border-radius: 6px; }
+.size-row small { flex-basis: 100%; color: #8a8f99; }
+.pv-note { grid-column: 1 / -1; color: #6b7080; line-height: 1.5; }
+.pv-note[hidden], .pv-controls [hidden] { display: none; }
