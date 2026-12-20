@@ -8,3 +8,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+
+jwt:
+  secret: dool-test-secret-key-for-unit-tests-0123456789
+  access-token-validity-seconds: 3600

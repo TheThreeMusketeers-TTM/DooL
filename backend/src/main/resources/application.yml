@@ -23,6 +23,11 @@ spring:
 server:
   port: ${PORT:8080}
 
+# 로그인 토큰(JWT). JWT_SECRET은 32자 이상. 기본값은 로컬 개발 전용이라 배포할 때는 반드시 환경 변수로 넣는다
+jwt:
+  secret: ${JWT_SECRET:dool-local-dev-only-secret-key-0123456789}
+  access-token-validity-seconds: ${JWT_ACCESS_TTL:604800}
+
 management:
   endpoints:
     web:

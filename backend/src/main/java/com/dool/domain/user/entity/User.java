@@ -1,0 +1,108 @@
+package com.dool.domain.user.entity;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
+import jakarta.persistence.Table;
+import jakarta.persistence.UniqueConstraint;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+/**
+ * 회원. 가입할 때 만들어지고, 캐릭터(성별·머리·피부색·닉네임)는 캐릭터 만들기 화면에서 채운다.
+ */
+@Entity
+@Table(
+        name = "users",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_users_provider_provider_id",
+                columnNames = {"provider", "provider_id"}))
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class User {
+
+    private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    /** 이메일 가입이면 필수, 소셜 가입은 비어 있을 수 있다 */
+    @Column(unique = true, length = 100)
+    private String email;
+
+    /** 암호화한 비밀번호. 이메일 가입만 쓴다 */
+    @Column(length = 100)
+    private String password;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private Provider provider;
+
+    /** 소셜 로그인 서비스가 주는 사용자 고유 번호 (DL-32에서 사용) */
+    @Column(name = "provider_id", length = 100)
+    private String providerId;
+
+    /** 캐릭터 만들기 전에는 비어 있다. 최대 8자 */
+    @Column(length = 8)
+    private String nickname;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private Gender gender;
+
+    /** 고른 머리 (hair 레이어 이름) */
+    @Column(length = 50)
+    private String hair;
+
+    /** 고른 피부색 (body 레이어 색 이름) */
+    @Column(length = 50)
+    private String skin;
+
+    /** 커플 연결 전에 입력한 사귄 날. 비어 있을 수 있다 (DL-38에서 사용) */
+    private LocalDate startDate;
+
+    @Column(nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    private User(String email, String password, Provider provider, String providerId) {
+        this.email = email;
+        this.password = password;
+        this.provider = provider;
+        this.providerId = providerId;
+    }
+
+    /** 이메일 가입 회원 */
+    public static User ofEmail(String email, String encodedPassword) {
+        return new User(email, encodedPassword, Provider.EMAIL, null);
+    }
+
+    /** 소셜 가입 회원 */
+    public static User ofSocial(Provider provider, String providerId, String email) {
+        if (provider == Provider.EMAIL) {
+            throw new IllegalArgumentException("소셜 가입에는 EMAIL을 쓸 수 없다");
+        }
+        return new User(email, null, provider, providerId);
+    }
+
+    /** 캐릭터 만들기를 마쳤는지 (닉네임과 성별이 있으면 마친 것으로 본다) */
+    public boolean hasCharacter() {
+        return nickname != null && gender != null;
+    }
+
+    @PrePersist
+    void onCreate() {
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now(SEOUL);
+        }
+    }
+}
