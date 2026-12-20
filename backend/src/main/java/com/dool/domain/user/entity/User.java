@@ -94,6 +94,11 @@ public class User {
         this.gender = gender;
     }
 
+    /** 커플 연결 전에 사귄 날을 저장한다. null이면 비운다. 미래 날짜인지는 서비스에서 먼저 검사한다 */
+    public void changeStartDate(LocalDate startDate) {
+        this.startDate = startDate;
+    }
+
     /** 캐릭터 만들기를 마쳤는지 (닉네임과 성별이 있으면 마친 것으로 본다) */
     public boolean hasCharacter() {
         return nickname != null && gender != null;
