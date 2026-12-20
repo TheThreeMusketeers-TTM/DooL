@@ -3,14 +3,15 @@ import { Animated, Easing, PixelRatio, Pressable, StyleSheet, View } from 'react
 import { Text } from '../../components/AppText.js'
 import { Canvas, FilterMode, Group, Image, MipmapMode, Rect } from '@shopify/react-native-skia'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
-import { FURNITURE_SPRITES, ROOM_SPRITES, drawableParts } from '../../pixel/sprites.js'
+import { FURNITURE_SPRITES, drawableParts } from '../../pixel/sprites.js'
 import { paintFurniture } from '../../pixel/furnitureColors.js'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
 import { colors } from '../../theme/colors.js'
 import { expRatio, isGrown } from '../../utils/petGrowth.js'
 import CircleMenu from './CircleMenu.js'
 import { CookieBite, FloatingHearts, PetBubble, usePetMotion } from './PetEffects.js'
-import { ROOM_SPOTS, extendRoom, recolorRoom, sceneLayout, shadowRects, sortFurniture } from './roomLayout.js'
+import { ROOM_SPOTS, sceneLayout, shadowRects, sortFurniture } from './roomLayout.js'
+import { useRoomImage } from './useRoomImage.js'
 
 const NEAREST = { filter: FilterMode.Nearest, mipmap: MipmapMode.None }
 const SHADOW_COLOR = 'rgba(80, 60, 70, 0.16)'
@@ -37,12 +38,7 @@ function Furniture({ item, x, y, flipped, color, scale }) {
 // 방 배경 · 가구 · 그림자 (한 캔버스에 그린다)
 function RoomCanvas({ room, layout }) {
   const { scale, cols, rows, artX, artY } = layout
-  const source = ROOM_SPRITES[room.background]
-  const background = usePixelImage(
-    `room|${room.background}|${cols}x${rows}|${room.wallColor ?? ''}|${room.floorColor ?? ''}`,
-    source ? [source] : [],
-    ([art]) => extendRoom(recolorRoom(art, room.wallColor, room.floorColor), layout),
-  )
+  const background = useRoomImage(room, layout)
 
   // 가구·그림자 좌표는 방 그림 기준이라 방 그림이 놓인 자리만큼 옮겨서 그린다
   return (

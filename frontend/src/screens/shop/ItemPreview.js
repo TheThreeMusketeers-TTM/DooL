@@ -2,8 +2,9 @@ import { StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import PixelIcon from '../../components/icons/PixelIcon.js'
 import PixelPart from '../../components/pixel/PixelPart.js'
-import PixelSprite from '../../components/pixel/PixelSprite.js'
-import { FURNITURE_SPRITES, petAccessorySource } from '../../pixel/sprites.js'
+import PixelSprite, { FittedImage } from '../../components/pixel/PixelSprite.js'
+import { FLOOR_SPRITES, FURNITURE_SPRITES, WALL_SPRITES, petAccessorySource } from '../../pixel/sprites.js'
+import { usePixelImage } from '../../pixel/useComposedImage.js'
 import { colors } from '../../theme/colors.js'
 
 /**
@@ -24,6 +25,10 @@ export default function ItemPreview({ preview, size, colors, body }) {
     const source = petAccessorySource(preview.item, 5)
     if (source) return <PixelSprite cacheKey={`pet-acc|${preview.item}|5`} source={source} size={size} />
   }
+  const tile = preview.type === 'wall' ? WALL_SPRITES[preview.item] : preview.type === 'floor' ? FLOOR_SPRITES[preview.item] : null
+  if (tile) {
+    return <TileThumb item={preview.item} source={tile} size={size} />
+  }
   if (preview.type === 'icon') {
     return (
       <View style={[styles.box, { width: size, height: size }]}>
@@ -36,6 +41,25 @@ export default function ItemPreview({ preview, size, colors, body }) {
       <Text style={styles.placeholderText}>그림{'\n'}준비 중</Text>
     </View>
   )
+}
+
+// 벽지·바닥 무늬는 타일을 이 칸 수만큼 반복해서 보여준다
+const TILE_THUMB = 32
+
+function repeatTile(tile, w, h) {
+  const data = new Uint8Array(w * h * 4)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const s = ((y % tile.height) * tile.width + (x % tile.width)) * 4
+      data.set(tile.data.subarray(s, s + 4), (y * w + x) * 4)
+    }
+  }
+  return { data, width: w, height: h }
+}
+
+function TileThumb({ item, source, size }) {
+  const image = usePixelImage(`tile-thumb|${item}`, [source], ([tile]) => repeatTile(tile, TILE_THUMB, TILE_THUMB))
+  return <FittedImage image={image} size={size} />
 }
 
 const styles = StyleSheet.create({

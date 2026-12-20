@@ -161,6 +161,15 @@ export const FURNITURE_SIZE = {
   CUSHION: [16, 8],
 }
 
+// 벽지·바닥 무늬 타일 (방 그림의 윗벽·바닥에 반복해서 깐다. 규칙은 screens/home/roomLayout.js의 decorateRoom)
+// 벽지: 가로 32칸 이하 · 세로 20의 약수, 바닥: 가로 32칸 이하 · 세로 12의 약수. 기본 벽지·바닥(WALL_BASIC · FLOOR_BASIC)은 방 그림 그대로라 없다
+export const WALL_SPRITES = {
+  WALL_CREAM: require('../assets/sprites/wall/WALL_CREAM.png'),
+}
+export const FLOOR_SPRITES = {
+  FLOOR_WOOD: require('../assets/sprites/floor/FLOOR_WOOD.png'),
+}
+
 // 방 배경 (128×184)
 export const ROOM_SPRITES = {
   ROOM_WHITE_PLAIN: require('../assets/rooms/ROOM_WHITE_PLAIN.png'),

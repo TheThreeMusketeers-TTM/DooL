@@ -3,11 +3,12 @@ import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-nativ
 import { Canvas, FilterMode, Image, MipmapMode } from '@shopify/react-native-skia'
 import { Text } from '../../components/AppText.js'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
-import { FURNITURE_SPRITES, ROOM_SPRITES, drawableParts } from '../../pixel/sprites.js'
+import { FURNITURE_SPRITES, drawableParts } from '../../pixel/sprites.js'
 import { paintFurniture } from '../../pixel/furnitureColors.js'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
 import { colors } from '../../theme/colors.js'
-import { ROOM_HEIGHT, ROOM_SPOTS, ROOM_WIDTH, recolorRoom } from '../home/roomLayout.js'
+import { ROOM_HEIGHT, ROOM_SPOTS, ROOM_WIDTH } from '../home/roomLayout.js'
+import { useRoomImage } from '../home/useRoomImage.js'
 import { ROOM_CENTER_X, ROOM_CENTER_Y, furnitureEdges, ordered, snapToCenter } from './furniture.js'
 
 const NEAREST = { filter: FilterMode.Nearest, mipmap: MipmapMode.None }
@@ -110,13 +111,10 @@ function MenuButton({ label, onPress, disabled }) {
  * @param {Array} props.furniture [{ item, x, y, flipped, z }]
  * @param {string|null} props.selected 선택한 가구 item
  */
-export default function RoomEditor({ background, wallColor, floorColor, furniture, me, partner, pet, scale, selected, onSelect, onMove, onFlip, onShift, onRemove }) {
+export default function RoomEditor({ background, wall, floor, wallColor, floorColor, furniture, me, partner, pet, scale, selected, onSelect, onMove, onFlip, onShift, onRemove }) {
   const [dragging, setDragging] = useState(false)
   const [guide, setGuide] = useState({ x: false, y: false }) // 방 가운데 선 (세로 x · 가로 y)
-  const roomSource = ROOM_SPRITES[background]
-  const room = usePixelImage(`room|${background}|${wallColor ?? ''}|${floorColor ?? ''}`, roomSource ? [roomSource] : [], ([art]) =>
-    recolorRoom(art, wallColor, floorColor),
-  )
+  const room = useRoomImage({ background, wall, floor, wallColor, floorColor })
   const width = ROOM_WIDTH * scale
   const height = ROOM_HEIGHT * scale
   const list = ordered(furniture)

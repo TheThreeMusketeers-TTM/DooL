@@ -244,6 +244,8 @@ export default function DecorScreen({ visible, me, partner, pet, room, coins, sn
       <>
         <RoomEditor
           background={room.background}
+          wall={draft.wall}
+          floor={draft.floor}
           wallColor={draft.wallColor}
           floorColor={draft.floorColor}
           furniture={draft.furniture}

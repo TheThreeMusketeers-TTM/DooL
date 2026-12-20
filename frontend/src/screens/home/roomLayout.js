@@ -9,7 +9,9 @@ export const ROOM_HEIGHT = 184
 
 // 방 그림 안의 좌표 (방 그림 왼쪽 위가 0,0)
 export const FLOOR_Y = 166 // 캐릭터 발이 닿는 줄
-const WALL_SAMPLE_ROW = 30 // 위쪽을 채울 때 반복할 벽 줄
+// 위쪽을 채울 때 반복할 벽 줄 (20~39줄). 벽지 무늬가 세로 20줄마다 반복되므로 20줄을 통째로 돌려 쓴다
+const WALL_SAMPLE_FROM = 20
+export const WALL_PATTERN_PERIOD = 20
 const MAX_FLOOR_BELOW = 40 // 방 그림 아래로 이어 붙일 바닥 줄 최대 개수
 
 // 바닥 나무판 무늬는 12줄마다 반복된다. 방 그림 아래 k번째 줄에 쓸 방 그림의 줄 번호
@@ -121,7 +123,7 @@ export function extendRoom(art, { cols, rows, artX, artY }) {
   for (let y = 0; y < rows; y++) {
     const ay = y - artY
     let srcRow
-    if (ay < 0) srcRow = WALL_SAMPLE_ROW
+    if (ay < 0) srcRow = WALL_SAMPLE_FROM + (((ay % WALL_PATTERN_PERIOD) + WALL_PATTERN_PERIOD) % WALL_PATTERN_PERIOD)
     else if (ay < ROOM_HEIGHT) srcRow = ay
     else srcRow = floorRow(ay - ROOM_HEIGHT)
     const side = sideRow(art, srcRow, periods)
@@ -163,6 +165,87 @@ export function roomColorTable(wallColor = DEFAULT_WALL_COLOR, floorColor = DEFA
 /** 방 그림 픽셀의 벽·바닥 색을 바꾼 새 픽셀 */
 export function recolorRoom(art, wallColor, floorColor) {
   return swapPixels(art, roomColorTable(wallColor, floorColor))
+}
+
+// 벽지·바닥 무늬. 무늬 그림(타일)을 방 그림의 윗벽과 바닥에 반복해서 깐다.
+// 윗벽: 0~109줄에서 벽 색(WALL_FILL)으로 칠한 칸 중 오른쪽 위 구석과 이어진 칸 (창문 틀이 같은 흰색이라 색만으로는 못 고른다)
+// 바닥: 134줄부터 바닥 색(FLOOR_SHADES)으로 칠한 칸 (133줄은 걸레받이 그림자라 둔다)
+// 무늬는 윗벽은 0줄, 바닥은 134줄을 기준으로 반복한다. 방 그림을 화면에 맞춰 늘릴 때(extendRoom) 무늬가 이어지도록
+// 벽지 타일 세로는 20의 약수, 바닥 타일 세로는 12의 약수, 가로는 둘 다 32칸 이하로 그린다.
+// 타일 색도 기본 벽·바닥 색에 대한 비율로 보고 사용자 색을 곱한다 (무늬는 남고 색만 바뀐다)
+const WALL_BOTTOM = 110
+const FLOOR_TOP = 134
+const WALL_FILL = ['#FCFCFC', '#EFEFEF']
+
+const key = (data, i) => (data[i] << 16) | (data[i + 1] << 8) | data[i + 2]
+const hexKey = (hex) => parseInt(hex.slice(1), 16)
+
+// 윗벽 칸 표시 (방 그림 칸 수만큼, 1 = 벽지를 바를 칸)
+function wallMask(art) {
+  const fill = new Set(WALL_FILL.map(hexKey))
+  const mask = new Uint8Array(art.width * art.height)
+  const stack = [art.width - 1] // 오른쪽 위 구석
+  while (stack.length) {
+    const p = stack.pop()
+    if (mask[p]) continue
+    const x = p % art.width
+    const y = (p - x) / art.width
+    if (y >= WALL_BOTTOM || !fill.has(key(art.data, p * 4))) continue
+    mask[p] = 1
+    if (x > 0) stack.push(p - 1)
+    if (x < art.width - 1) stack.push(p + 1)
+    if (y > 0) stack.push(p - art.width)
+    stack.push(p + art.width)
+  }
+  return mask
+}
+
+// 타일 색을 사용자 색에 맞춘 새 타일 (기본 색이면 그대로)
+function tintTile(tile, base, color) {
+  if (!color || color.toUpperCase() === base) return tile
+  const shades = new Set()
+  for (let i = 0; i < tile.data.length; i += 4) if (tile.data[i + 3]) shades.add('#' + key(tile.data, i).toString(16).padStart(6, '0'))
+  return swapPixels(tile, addShadeSwap(new Map(), [...shades], base, color))
+}
+
+function copyTile(out, i, tile, tx, ty) {
+  const s = (ty * tile.width + tx) * 4
+  out[i] = tile.data[s]
+  out[i + 1] = tile.data[s + 1]
+  out[i + 2] = tile.data[s + 2]
+  out[i + 3] = 255
+}
+
+/**
+ * 방 그림에 벽·바닥 색과 벽지·바닥 무늬를 입힌 새 픽셀. 무늬가 없으면 색만 바꾼다
+ * @param {{ data, width, height }} art 방 그림 (128×184)
+ * @param {{ wallColor?, floorColor?, wallTile?, floorTile? }} options 타일은 무늬 그림 픽셀 ({ data, width, height })
+ */
+export function decorateRoom(art, { wallColor, floorColor, wallTile, floorTile } = {}) {
+  const colored = recolorRoom(art, wallColor, floorColor)
+  if (!wallTile && !floorTile) return colored
+
+  const data = new Uint8Array(colored.data)
+  if (wallTile) {
+    const tile = tintTile(wallTile, DEFAULT_WALL_COLOR, wallColor)
+    const mask = wallMask(art)
+    for (let p = 0; p < mask.length; p++) {
+      if (!mask[p]) continue
+      const x = p % art.width
+      copyTile(data, p * 4, tile, x % tile.width, ((p - x) / art.width) % tile.height)
+    }
+  }
+  if (floorTile) {
+    const tile = tintTile(floorTile, DEFAULT_FLOOR_COLOR, floorColor)
+    const floor = new Set(FLOOR_SHADES.map(hexKey))
+    for (let y = FLOOR_TOP; y < art.height; y++) {
+      for (let x = 0; x < art.width; x++) {
+        const i = (y * art.width + x) * 4
+        if (floor.has(key(art.data, i))) copyTile(data, i, tile, x % tile.width, (y - FLOOR_TOP) % tile.height)
+      }
+    }
+  }
+  return { ...colored, data }
 }
 
 // 캐릭터·펫 자리 (방 그림 좌표). 캐릭터는 24×32, 펫은 20×20이고 그림 왼쪽 위 기준이다.
