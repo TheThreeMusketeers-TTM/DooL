@@ -18,7 +18,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * 회원. 가입할 때 만들어지고, 캐릭터(성별·머리·피부색·닉네임)는 캐릭터 만들기 화면에서 채운다.
+ * 회원. 가입할 때 만들어지고, 닉네임과 성별은 캐릭터 만들기 화면에서 채운다.
  */
 @Entity
 @Table(
@@ -60,14 +60,6 @@ public class User {
     @Column(length = 10)
     private Gender gender;
 
-    /** 고른 머리 (hair 레이어 이름) */
-    @Column(length = 50)
-    private String hair;
-
-    /** 고른 피부색 (body 레이어 색 이름) */
-    @Column(length = 50)
-    private String skin;
-
     /** 커플 연결 전에 입력한 사귄 날. 비어 있을 수 있다 (DL-38에서 사용) */
     private LocalDate startDate;
 
@@ -92,6 +84,14 @@ public class User {
             throw new IllegalArgumentException("소셜 가입에는 EMAIL을 쓸 수 없다");
         }
         return new User(email, null, provider, providerId);
+    }
+
+    /** 닉네임이 null이면 그대로 둔다. 머리·피부색·옷은 user_equips가 갖는다 */
+    public void updateCharacter(String nickname, Gender gender) {
+        if (nickname != null) {
+            this.nickname = nickname;
+        }
+        this.gender = gender;
     }
 
     /** 캐릭터 만들기를 마쳤는지 (닉네임과 성별이 있으면 마친 것으로 본다) */
