@@ -6,6 +6,7 @@ import { PixelCharacter, PixelPet } from '../../components/pixel'
 import { FLAT_FURNITURE, FURNITURE_SIZE, FURNITURE_SPRITES, drawableParts } from '../../pixel/sprites.js'
 import { paintFurniture } from '../../pixel/furnitureColors.js'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
+import { useRepaintingCanvasRef } from '../../components/pixel/repaint.js'
 import { colors } from '../../theme/colors.js'
 import { ROOM_HEIGHT, ROOM_SPOTS, ROOM_WIDTH, splitFurniture } from '../home/roomLayout.js'
 import { useRoomImage } from '../home/useRoomImage.js'
@@ -26,6 +27,7 @@ export function useFurnitureImage(item, color) {
 // 끄는 동안 가구가 방 가운데에 붙으면 onGuide({ x, y })로 가운데 선을 띄운다 (바뀔 때만 불러서 다시 그리기를 줄인다)
 function FurniturePiece({ f, scale, selected, onSelect, onMove, onDragging, onGuide }) {
   const image = useFurnitureImage(f.item, f.color)
+  const canvasRef = useRepaintingCanvasRef()
   const pan = useRef(new Animated.ValueXY()).current
   const latest = useRef(null)
   latest.current = { f, scale, onSelect, onMove, onDragging, onGuide, w: image?.width() ?? 0, h: image?.height() ?? 0 }
@@ -87,7 +89,7 @@ function FurniturePiece({ f, scale, selected, onSelect, onMove, onDragging, onGu
     >
       {/* 뒤집기는 감싼 View에 건다. 캔버스에 transform을 붙였다 뗐다 하면 오류가 나서, 값은 늘 배열로 둔다 */}
       <View style={{ width: w, height: h, transform: [{ scaleX: f.flipped ? -1 : 1 }] }}>
-        <Canvas style={{ width: w, height: h }}>
+        <Canvas ref={canvasRef} style={{ width: w, height: h }}>
           <Image image={image} x={0} y={0} width={w} height={h} fit="fill" sampling={NEAREST} />
         </Canvas>
       </View>
@@ -115,6 +117,7 @@ export default function RoomEditor({ background, wall, floor, wallColor, floorCo
   const [dragging, setDragging] = useState(false)
   const [guide, setGuide] = useState({ x: false, y: false }) // 방 가운데 선 (세로 x · 가로 y)
   const room = useRoomImage({ background, wall, floor, wallColor, floorColor })
+  const roomRef = useRepaintingCanvasRef()
   const width = ROOM_WIDTH * scale
   const height = ROOM_HEIGHT * scale
   const list = ordered(furniture)
@@ -146,7 +149,7 @@ export default function RoomEditor({ background, wall, floor, wallColor, floorCo
   return (
     <View style={{ width, height }}>
       <Pressable style={StyleSheet.absoluteFill} onPress={() => onSelect(null)} accessibilityLabel="선택 풀기">
-        <Canvas style={{ width, height }}>
+        <Canvas ref={roomRef} style={{ width, height }}>
           {room && <Image image={room} x={0} y={0} width={width} height={height} fit="fill" sampling={NEAREST} />}
         </Canvas>
       </Pressable>

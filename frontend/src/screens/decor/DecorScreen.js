@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ActivityIndicator, Alert, Modal, PixelRatio, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -19,6 +19,7 @@ import {
   saveDecor,
 } from '../../api/decor.js'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
+import { RepaintContext } from '../../components/pixel/repaint.js'
 import { DEFAULT_COLORS, isDress } from '../../pixel/palette.js'
 import { FURNITURE_SIZE, drawableParts } from '../../pixel/sprites.js'
 import { colors } from '../../theme/colors.js'
@@ -122,6 +123,19 @@ export default function DecorScreen({ visible, me, partner, pet, room, coins, sn
   const [tab, setTab] = useState('character')
   const [charSlot, setCharSlot] = useState('body')
   const [roomSlot, setRoomSlot] = useState('furniture')
+  // 탭·세부 칸을 바꾸면 미리보기 높이가 바뀌고 숨겨 둔 미리보기가 다시 보인다. 그때 Skia가 화면을 누르기 전까지
+  // 다시 그리지 않아 비어 보여서, 바뀐 자리가 잡힌 뒤에 도트 캔버스를 모두 다시 그리게 한다 (components/pixel/repaint.js)
+  const [repaint, setRepaint] = useState(0)
+  useEffect(() => {
+    let second = 0
+    const first = requestAnimationFrame(() => {
+      second = requestAnimationFrame(() => setRepaint((n) => n + 1))
+    })
+    return () => {
+      cancelAnimationFrame(first)
+      cancelAnimationFrame(second)
+    }
+  }, [tab, charSlot, roomSlot])
   const [wardrobe, setWardrobe] = useState(null)
   const [failed, setFailed] = useState(false)
   const [initial, setInitial] = useState(null)
@@ -468,60 +482,62 @@ export default function DecorScreen({ visible, me, partner, pet, room, coins, sn
 
   return (
     <Modal visible={visible} animationType="slide" onShow={onShow} onRequestClose={close}>
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
-        <View style={styles.header}>
-          <Pressable onPress={close} hitSlop={10} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="뒤로">
-            <Text style={styles.backText}>‹</Text>
-          </Pressable>
-          <Text style={styles.headerTitle}>꾸미기</Text>
-          <Pressable onPress={save} disabled={!dirty || saving} hitSlop={10} style={styles.saveButton} accessibilityRole="button" accessibilityLabel="저장">
-            {saving ? <ActivityIndicator size="small" color={colors.primary} /> : <Text style={[styles.saveText, !dirty && styles.saveOff]}>저장</Text>}
-          </Pressable>
+      <RepaintContext.Provider value={repaint}>
+        <View style={[styles.screen, { paddingTop: insets.top }]}>
+          <View style={styles.header}>
+            <Pressable onPress={close} hitSlop={10} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="뒤로">
+              <Text style={styles.backText}>‹</Text>
+            </Pressable>
+            <Text style={styles.headerTitle}>꾸미기</Text>
+            <Pressable onPress={save} disabled={!dirty || saving} hitSlop={10} style={styles.saveButton} accessibilityRole="button" accessibilityLabel="저장">
+              {saving ? <ActivityIndicator size="small" color={colors.primary} /> : <Text style={[styles.saveText, !dirty && styles.saveOff]}>저장</Text>}
+            </Pressable>
+          </View>
+
+          <View style={[styles.preview, { height: previewHeight }]}>
+            {TABS.map((t) => (
+              <View key={t.key} style={[styles.previewLayer, t.key !== tab && styles.previewHidden]} pointerEvents={t.key === tab ? 'box-none' : 'none'}>
+                {renderPreview(t.key)}
+              </View>
+            ))}
+          </View>
+
+          <View style={styles.tabs} accessibilityRole="tablist">
+            {TABS.map((t) => {
+              const on = t.key === tab
+              return (
+                <Pressable key={t.key} onPress={() => setTab(t.key)} style={[styles.tab, on && styles.tabOn]} accessibilityRole="tab" accessibilityState={{ selected: on }}>
+                  <Text style={[styles.tabText, on && styles.tabTextOn]}>{t.label}</Text>
+                </Pressable>
+              )
+            })}
+          </View>
+
+          <ScrollView contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}>{renderList()}</ScrollView>
         </View>
 
-        <View style={[styles.preview, { height: previewHeight }]}>
-          {TABS.map((t) => (
-            <View key={t.key} style={[styles.previewLayer, t.key !== tab && styles.previewHidden]} pointerEvents={t.key === tab ? 'box-none' : 'none'}>
-              {renderPreview(t.key)}
-            </View>
-          ))}
-        </View>
-
-        <View style={styles.tabs} accessibilityRole="tablist">
-          {TABS.map((t) => {
-            const on = t.key === tab
-            return (
-              <Pressable key={t.key} onPress={() => setTab(t.key)} style={[styles.tab, on && styles.tabOn]} accessibilityRole="tab" accessibilityState={{ selected: on }}>
-                <Text style={[styles.tabText, on && styles.tabTextOn]}>{t.label}</Text>
-              </Pressable>
-            )
-          })}
-        </View>
-
-        <ScrollView contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}>{renderList()}</ScrollView>
-      </View>
-
-      <ColorPickerSheet
-        visible={pickerFor != null}
-        title={{ skinColor: '피부색', hairColor: '머리 색', outfitColor: '옷 색', wallColor: '벽 색', floorColor: '바닥 색', furnitureColor: '가구 색' }[pickerFor] ?? ''}
-        value={pickerFor && draft ? colorOf(pickerFor) : '#FFFFFF'}
-        onPick={(c) => {
-          setColor(pickerFor, c)
-          setPickerFor(null)
-        }}
-        onClose={() => setPickerFor(null)}
-      />
-      <ShopScreen
-        visible={shopTab != null}
-        initialTab={shopTab ?? 'all'}
-        coins={coins}
-        snacks={snacks}
-        onChange={onWalletChange}
-        onClose={() => {
-          setShopTab(null)
-          load() // 상점에서 산 아이템을 바로 고를 수 있게
-        }}
-      />
+        <ColorPickerSheet
+          visible={pickerFor != null}
+          title={{ skinColor: '피부색', hairColor: '머리 색', outfitColor: '옷 색', wallColor: '벽 색', floorColor: '바닥 색', furnitureColor: '가구 색' }[pickerFor] ?? ''}
+          value={pickerFor && draft ? colorOf(pickerFor) : '#FFFFFF'}
+          onPick={(c) => {
+            setColor(pickerFor, c)
+            setPickerFor(null)
+          }}
+          onClose={() => setPickerFor(null)}
+        />
+        <ShopScreen
+          visible={shopTab != null}
+          initialTab={shopTab ?? 'all'}
+          coins={coins}
+          snacks={snacks}
+          onChange={onWalletChange}
+          onClose={() => {
+            setShopTab(null)
+            load() // 상점에서 산 아이템을 바로 고를 수 있게
+          }}
+        />
+      </RepaintContext.Provider>
     </Modal>
   )
 }
