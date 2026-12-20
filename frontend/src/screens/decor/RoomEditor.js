@@ -3,11 +3,11 @@ import { Animated, PanResponder, Pressable, StyleSheet, View } from 'react-nativ
 import { Canvas, FilterMode, Image, MipmapMode } from '@shopify/react-native-skia'
 import { Text } from '../../components/AppText.js'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
-import { FURNITURE_SPRITES, drawableParts } from '../../pixel/sprites.js'
+import { FLAT_FURNITURE, FURNITURE_SIZE, FURNITURE_SPRITES, drawableParts } from '../../pixel/sprites.js'
 import { paintFurniture } from '../../pixel/furnitureColors.js'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
 import { colors } from '../../theme/colors.js'
-import { ROOM_HEIGHT, ROOM_SPOTS, ROOM_WIDTH } from '../home/roomLayout.js'
+import { ROOM_HEIGHT, ROOM_SPOTS, ROOM_WIDTH, splitFurniture } from '../home/roomLayout.js'
 import { useRoomImage } from '../home/useRoomImage.js'
 import { ROOM_CENTER_X, ROOM_CENTER_Y, furnitureEdges, ordered, snapToCenter } from './furniture.js'
 
@@ -106,7 +106,7 @@ function MenuButton({ label, onPress, disabled }) {
 
 /**
  * 꾸미기 방 탭의 방. 가구를 끌어서 옮기고, 누르면 선택 표시와 메뉴(뒤집기 · 앞으로 · 뒤로 · 빼기)가 뜬다.
- * 캐릭터와 펫은 서 있는 자리를 알 수 있게 흐리게 보여주고, 가구는 언제나 그 뒤에 그린다.
+ * 캐릭터와 펫은 서 있는 자리를 알 수 있게 흐리게 보여준다. 가구는 홈 화면처럼 캐릭터 발 줄보다 아래로 내려오면 캐릭터 앞에 그린다 (splitFurniture).
  * @param {number} props.scale 도트 하나의 dp 크기
  * @param {Array} props.furniture [{ item, x, y, flipped, z }]
  * @param {string|null} props.selected 선택한 가구 item
@@ -118,6 +118,10 @@ export default function RoomEditor({ background, wall, floor, wallColor, floorCo
   const width = ROOM_WIDTH * scale
   const height = ROOM_HEIGHT * scale
   const list = ordered(furniture)
+  const { back, front } = splitFurniture(list, (item) => FURNITURE_SIZE[item]?.[1] ?? 0, FLAT_FURNITURE)
+  const piece = (f) => (
+    <FurniturePiece key={f.item} f={f} scale={scale} selected={f.item === selected} onSelect={onSelect} onMove={onMove} onDragging={setDragging} onGuide={setGuide} />
+  )
   const sel = list.find((f) => f.item === selected)
   const selImage = useFurnitureImage(sel?.item, sel?.color)
 
@@ -147,16 +151,16 @@ export default function RoomEditor({ background, wall, floor, wallColor, floorCo
         </Canvas>
       </Pressable>
 
-      {list.map((f) => (
-        <FurniturePiece key={f.item} f={f} scale={scale} selected={f.item === selected} onSelect={onSelect} onMove={onMove} onDragging={setDragging} onGuide={setGuide} />
-      ))}
+      {back.map(piece)}
 
-      {/* 캐릭터·펫 자리. 가구를 가리지만 눌리지는 않는다 */}
+      {/* 캐릭터·펫 자리. 뒤 가구를 가리지만 눌리지는 않는다 */}
       <View style={styles.ghosts} pointerEvents="none">
         <PixelCharacter parts={drawableParts(me.character.parts)} colors={me.character.colors} scale={scale} style={spot(ROOM_SPOTS.me)} />
         <PixelCharacter parts={drawableParts(partner.character.parts)} colors={partner.character.colors} scale={scale} style={spot(ROOM_SPOTS.partner)} />
         <PixelPet pet={pet.kind} level={pet.level} accessory={pet.accessory} scale={scale} style={spot(ROOM_SPOTS.pet)} />
       </View>
+
+      {front.map(piece)}
 
       {guide.x && <View style={[styles.guideV, { left: ROOM_CENTER_X * scale - 0.5, height }]} pointerEvents="none" />}
       {guide.y && <View style={[styles.guideH, { top: ROOM_CENTER_Y * scale - 0.5, width }]} pointerEvents="none" />}

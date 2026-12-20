@@ -161,6 +161,9 @@ export const FURNITURE_SIZE = {
   CUSHION: [16, 8],
 }
 
+// 바닥에 까는 가구. 캐릭터보다 아래로 내려와도 언제나 캐릭터 뒤에 그린다 (screens/home/roomLayout.js의 splitFurniture)
+export const FLAT_FURNITURE = new Set(['RUG_ROUND'])
+
 // 편지지 (96×128, 머리·줄칸·꼬리 규칙은 pixel/letterPaper.js). ink: 그 편지지에 어울리는 글씨 색
 export const LETTER_SPRITES = {
   BASIC: { source: require('../assets/sprites/letter/BASIC.png'), ink: '#4A4A55' },

@@ -281,3 +281,22 @@ export function shadowRects({ x, y, w }) {
 export function sortFurniture(items) {
   return [...items].sort((a, b) => (a.z ?? 0) - (b.z ?? 0) || a.y - b.y)
 }
+
+/**
+ * 가구를 캐릭터 뒤에 그릴 것과 앞에 그릴 것으로 나눈다. 둘 다 겹침 순서(sortFurniture)대로다.
+ * 가구 아래 끝이 캐릭터 발 줄(FLOOR_Y)보다 아래로 내려오면 캐릭터보다 앞에 있는 가구로 보고 앞에 그린다.
+ * 벽에 거는 가구나 캐릭터 뒤쪽 바닥에 놓은 가구는 뒤에 그린다. 러그처럼 바닥에 까는 가구(flat)는 언제나 뒤에 그린다.
+ * @param {Array} items 놓인 가구 [{ item, x, y, z }]
+ * @param {(item: string) => number} heightOf 가구 그림 세로 칸 수
+ * @param {Set<string>} [flat] 바닥에 까는 가구 이름
+ * @returns {{ back: Array, front: Array }}
+ */
+export function splitFurniture(items, heightOf, flat = new Set()) {
+  const back = []
+  const front = []
+  for (const f of sortFurniture(items)) {
+    if (!flat.has(f.item) && f.y + heightOf(f.item) > FLOOR_Y) front.push(f)
+    else back.push(f)
+  }
+  return { back, front }
+}

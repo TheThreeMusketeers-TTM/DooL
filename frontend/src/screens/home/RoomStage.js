@@ -3,14 +3,14 @@ import { Animated, Easing, PixelRatio, Pressable, StyleSheet, View } from 'react
 import { Text } from '../../components/AppText.js'
 import { Canvas, FilterMode, Group, Image, MipmapMode, Rect } from '@shopify/react-native-skia'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
-import { FURNITURE_SPRITES, drawableParts } from '../../pixel/sprites.js'
+import { FLAT_FURNITURE, FURNITURE_SIZE, FURNITURE_SPRITES, drawableParts } from '../../pixel/sprites.js'
 import { paintFurniture } from '../../pixel/furnitureColors.js'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
 import { colors } from '../../theme/colors.js'
 import { expRatio, isGrown } from '../../utils/petGrowth.js'
 import CircleMenu from './CircleMenu.js'
 import { CookieBite, FloatingHearts, PetBubble, usePetMotion } from './PetEffects.js'
-import { ROOM_SPOTS, sceneLayout, shadowRects, sortFurniture } from './roomLayout.js'
+import { ROOM_SPOTS, sceneLayout, shadowRects, splitFurniture } from './roomLayout.js'
 import { useRoomImage } from './useRoomImage.js'
 
 const NEAREST = { filter: FilterMode.Nearest, mipmap: MipmapMode.None }
@@ -35,7 +35,11 @@ function Furniture({ item, x, y, flipped, color, scale }) {
   )
 }
 
-// 방 배경 · 가구 · 그림자 (한 캔버스에 그린다)
+// 캐릭터보다 앞·뒤에 그릴 가구
+const furnitureHeight = (item) => FURNITURE_SIZE[item]?.[1] ?? 0
+const splitRoomFurniture = (room) => splitFurniture(room.furniture ?? [], furnitureHeight, FLAT_FURNITURE)
+
+// 방 배경 · 캐릭터 뒤 가구 · 그림자 (한 캔버스에 그린다)
 function RoomCanvas({ room, layout }) {
   const { scale, cols, rows, artX, artY } = layout
   const background = useRoomImage(room, layout)
@@ -47,7 +51,7 @@ function RoomCanvas({ room, layout }) {
         <Image image={background} x={0} y={0} width={cols * scale} height={rows * scale} fit="fill" sampling={NEAREST} />
       )}
       <Group transform={[{ translateX: artX * scale }, { translateY: artY * scale }]}>
-        {sortFurniture(room.furniture ?? []).map((f, i) => (
+        {splitRoomFurniture(room).back.map((f, i) => (
           <Furniture key={`${f.item}-${i}`} {...f} scale={scale} />
         ))}
         {Object.values(ROOM_SPOTS).flatMap((spot, i) =>
@@ -57,6 +61,22 @@ function RoomCanvas({ room, layout }) {
         )}
       </Group>
     </Canvas>
+  )
+}
+
+// 캐릭터보다 앞에 놓은 가구. 캐릭터·펫 위에 겹쳐 그리고, 누르기는 아래(캐릭터·펫)로 넘긴다
+function FrontFurniture({ room, layout }) {
+  const { scale, cols, rows, artX, artY } = layout
+  return (
+    <View style={[styles.abs, { left: layout.left, top: layout.top }]} pointerEvents="none">
+      <Canvas style={{ width: cols * scale, height: rows * scale }}>
+        <Group transform={[{ translateX: artX * scale }, { translateY: artY * scale }]}>
+          {splitRoomFurniture(room).front.map((f, i) => (
+            <Furniture key={`${f.item}-${i}`} {...f} scale={scale} />
+          ))}
+        </Group>
+      </Canvas>
+    </View>
   )
 }
 
@@ -187,6 +207,7 @@ export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnac
               <PixelPet pet={pet.kind} level={pet.level} accessory={pet.accessory} scale={layout.scale} />
             </Animated.View>
           </Pressable>
+          <FrontFurniture room={home.room} layout={layout} />
 
           <View style={[styles.abs, styles.labelBox, labelAt(ROOM_SPOTS.me)]} pointerEvents="none">
             <NameTag text={`${home.me.name} · 나`} variant="me" />
