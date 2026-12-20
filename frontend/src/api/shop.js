@@ -84,6 +84,12 @@ const CATALOG = [
   { id: 'room-frame-heart', tab: 'room', sub: 'furniture', name: '하트 액자', price: 150, wear: { furniture: 'FRAME_HEART' }, preview: { type: 'furniture', item: 'FRAME_HEART' }, addedOn: '2026-11-10', sold: 95 },
   { id: 'room-shelf', tab: 'room', sub: 'furniture', name: '책 선반', price: 300, wear: { furniture: 'SHELF_BOOKS' }, preview: { type: 'furniture', item: 'SHELF_BOOKS' }, addedOn: '2026-11-10', sold: 45 },
   { id: 'room-lamp', tab: 'room', sub: 'furniture', name: '스탠드 조명', price: 350, wear: { furniture: 'FLOOR_LAMP' }, preview: { type: 'furniture', item: 'FLOOR_LAMP' }, addedOn: '2026-12-08', sold: 20 },
+  { id: 'room-bed', tab: 'room', sub: 'furniture', name: '침대', price: 500, wear: { furniture: 'BED' }, preview: { type: 'furniture', item: 'BED' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'room-sofa', tab: 'room', sub: 'furniture', name: '소파', price: 450, wear: { furniture: 'SOFA' }, preview: { type: 'furniture', item: 'SOFA' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'room-desk', tab: 'room', sub: 'furniture', name: '책상과 의자', price: 400, wear: { furniture: 'DESK' }, preview: { type: 'furniture', item: 'DESK' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'room-plant-tall', tab: 'room', sub: 'furniture', name: '큰 화분', price: 200, wear: { furniture: 'PLANT_TALL' }, preview: { type: 'furniture', item: 'PLANT_TALL' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'room-clock', tab: 'room', sub: 'furniture', name: '벽시계', price: 150, wear: { furniture: 'CLOCK' }, preview: { type: 'furniture', item: 'CLOCK' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'room-cushion', tab: 'room', sub: 'furniture', name: '방석', price: 100, wear: { furniture: 'CUSHION' }, preview: { type: 'furniture', item: 'CUSHION' }, addedOn: '2026-12-19', sold: 0 },
 
   { id: 'room-rug', tab: 'room', sub: 'furniture', name: '동그란 러그', price: 0, wear: { furniture: 'RUG_ROUND' }, preview: { type: 'furniture', item: 'RUG_ROUND' }, addedOn: '2026-11-01', sold: 200 },
   { id: 'room-plant', tab: 'room', sub: 'furniture', name: '작은 화분', price: 80, wear: { furniture: 'PLANT_SMALL' }, preview: { type: 'furniture', item: 'PLANT_SMALL' }, addedOn: '2026-12-19', sold: 10 },
