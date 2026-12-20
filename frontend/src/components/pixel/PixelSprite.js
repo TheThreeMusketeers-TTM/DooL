@@ -1,5 +1,6 @@
 import { Canvas, FilterMode, Image, MipmapMode } from '@shopify/react-native-skia'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
+import { useRepaintingCanvasRef } from './repaint.js'
 
 const NEAREST = { filter: FilterMode.Nearest, mipmap: MipmapMode.None }
 
@@ -21,7 +22,8 @@ export default function PixelSprite({ cacheKey, source, size }) {
  * 목록 안에서 다음 화면 갱신(누르기 등) 전까지 안 그려지는 일이 있어서다.
  */
 export function FittedImage({ image, size }) {
-  if (!image) return <Canvas style={{ width: size, height: size }} />
+  const ref = useRepaintingCanvasRef()
+  if (!image) return <Canvas ref={ref} style={{ width: size, height: size }} />
 
   const w = image.width()
   const h = image.height()
@@ -31,7 +33,7 @@ export function FittedImage({ image, size }) {
   const dh = h * scale
 
   return (
-    <Canvas style={{ width: size, height: size }}>
+    <Canvas ref={ref} style={{ width: size, height: size }}>
       <Image image={image} x={(size - dw) / 2} y={(size - dh) / 2} width={dw} height={dh} fit="fill" sampling={NEAREST} />
     </Canvas>
   )

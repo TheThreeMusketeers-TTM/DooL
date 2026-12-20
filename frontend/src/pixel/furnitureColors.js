@@ -14,6 +14,12 @@ export const FURNITURE_PAINT = {
   FRAME_HEART: { part: '액자 틀', base: '#A07A55', shades: WOOD },
   FRAME_PHOTO: { part: '액자 틀', base: '#A07A55', shades: WOOD },
   SHELF_BOOKS: { part: '선반', base: '#A07A55', shades: WOOD },
+  BED: { part: '이불', base: '#9DB8D9', shades: ['#B9D0EA', '#9DB8D9', '#7E9CC2'] },
+  SOFA: { part: '소파 천', base: '#E9737F', shades: ['#F7B2B9', '#E9737F', '#C9435C'] },
+  DESK: { part: '책상', base: '#A07A55', shades: ['#BE9670', ...WOOD] },
+  PLANT_TALL: { part: '화분', base: '#E8916B', shades: ['#E8916B', '#C9704E'] },
+  CLOCK: { part: '시계 틀', base: '#7D5C3E', shades: ['#7D5C3E'] },
+  CUSHION: { part: '방석', base: '#FFD166', shades: ['#FFE39E', '#FFD166', '#E0A94A'] },
 }
 
 // 가구 색으로 고를 수 있는 색

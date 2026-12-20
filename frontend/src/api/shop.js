@@ -46,6 +46,10 @@ const NEW_DAYS = 14 // 판매 시작 후 며칠까지 '새로 나왔어요'인�
  *  { type: 'character', layer, item, body } 캐릭터 몸에 입혀서 보여준다
  *  { type: 'furniture', item }               가구 그림
  *  { type: 'icon', name }                    도트 아이콘 (PixelIcon)
+ *  { type: 'character', layer, items: { FEMALE, MALE } }  몸마다 그림이 따로 있는 옷 (보는 몸의 그림, 몸을 모르면 여성)
+ *  { type: 'petAccessory', item }            펫 소품 그림 (sprites.js의 PET_ACCESSORY_SPRITES)
+ *  { type: 'wall' | 'floor', item }          벽지·바닥 무늬 (sprites.js의 WALL_SPRITES · FLOOR_SPRITES를 네모 칸에 반복, 기본 벽지·바닥은 방 그림에서 잘라 보여준다)
+ *  { type: 'letter', item }                  편지지 그림 (sprites.js의 LETTER_SPRITES, 줄칸을 줄여서 보여준다)
  *  { type: 'placeholder' }                   그림이 아직 없는 아이템 (Epic 4에서 그린다)
  * snacks: 사면 늘어나는 간식 수. 간식은 여러 번 살 수 있고 보유 표시가 없다
  * wear: 꾸미기에서 입히는 값 (DL-26). 캐릭터 { layer, item, body? } (body가 있으면 그 몸에만 맞는다),
@@ -54,43 +58,67 @@ const NEW_DAYS = 14 // 판매 시작 후 며칠까지 '새로 나왔어요'인�
 const CATALOG = [
   { id: 'hair-bob', tab: 'character', sub: 'hair', name: '단발머리', price: 0, wear: { layer: 'hair', item: 'BOB', body: 'FEMALE' }, preview: { type: 'character', layer: 'hair', item: 'BOB', body: 'FEMALE' }, addedOn: '2026-11-01', sold: 120 },
   { id: 'hair-short', tab: 'character', sub: 'hair', name: '짧은 머리', price: 0, wear: { layer: 'hair', item: 'SHORT', body: 'MALE' }, preview: { type: 'character', layer: 'hair', item: 'SHORT', body: 'MALE' }, addedOn: '2026-11-01', sold: 110 },
-  { id: 'outfit-tee-f', tab: 'character', sub: 'top', name: '기본 티셔츠', price: 0, wear: { layer: 'outfit', item: 'TEE_FEMALE', body: 'FEMALE' }, preview: { type: 'character', layer: 'outfit', item: 'TEE_FEMALE', body: 'FEMALE' }, addedOn: '2026-11-01', sold: 90 },
-  { id: 'outfit-tee-m', tab: 'character', sub: 'top', name: '기본 티셔츠 (남)', price: 0, wear: { layer: 'outfit', item: 'TEE_MALE', body: 'MALE' }, preview: { type: 'character', layer: 'outfit', item: 'TEE_MALE', body: 'MALE' }, addedOn: '2026-11-01', sold: 85 },
+  { id: 'outfit-tee', tab: 'character', sub: 'top', name: '기본 티셔츠', price: 0, wear: { layer: 'outfit', items: { FEMALE: 'TEE_FEMALE', MALE: 'TEE_MALE' } }, preview: { type: 'character', layer: 'outfit', items: { FEMALE: 'TEE_FEMALE', MALE: 'TEE_MALE' } }, addedOn: '2026-11-01', sold: 90 },
   { id: 'bottom-shorts', tab: 'character', sub: 'bottom', name: '기본 반바지', price: 0, wear: { layer: 'bottom', item: 'SHORTS', body: 'MALE' }, preview: { type: 'character', layer: 'bottom', item: 'SHORTS', body: 'MALE' }, addedOn: '2026-12-10', sold: 40 },
 
-  { id: 'dress-sky', tab: 'character', sub: 'top', name: '하늘 원피스', price: 280, wear: { layer: 'outfit', item: 'DRESS_SKY', body: 'FEMALE' }, preview: { type: 'placeholder' }, addedOn: '2026-12-17', sold: 12 },
-  { id: 'shoes-sneakers', tab: 'character', sub: 'shoes', name: '운동화', price: 160, wear: { layer: 'shoes', item: 'SNEAKERS' }, preview: { type: 'placeholder' }, addedOn: '2026-12-05', sold: 33 },
-  { id: 'acc-hairpin', tab: 'character', sub: 'accessory', name: '하트 머리핀', price: 90, wear: { layer: 'accessory', item: 'HAIRPIN_HEART' }, preview: { type: 'placeholder' }, addedOn: '2026-11-25', sold: 64 },
+  { id: 'dress-sky', tab: 'character', sub: 'top', name: '민소매 원피스', price: 280, wear: { layer: 'outfit', item: 'DRESS_SKY', body: 'FEMALE' }, preview: { type: 'character', layer: 'outfit', item: 'DRESS_SKY', body: 'FEMALE' }, addedOn: '2026-12-17', sold: 12 },
+  { id: 'shoes-sneakers', tab: 'character', sub: 'shoes', name: '운동화', price: 160, wear: { layer: 'shoes', item: 'SNEAKERS' }, preview: { type: 'character', layer: 'shoes', item: 'SNEAKERS' }, addedOn: '2026-12-05', sold: 33 },
+  { id: 'acc-hairpin', tab: 'character', sub: 'accessory', name: '하트 머리핀', price: 90, wear: { layer: 'accessory', item: 'HAIRPIN_HEART' }, preview: { type: 'character', layer: 'accessory', item: 'HAIRPIN_HEART' }, addedOn: '2026-11-25', sold: 64 },
+  { id: 'hair-long', tab: 'character', sub: 'hair', name: '긴 생머리', price: 220, wear: { layer: 'hair', item: 'LONG' }, preview: { type: 'character', layer: 'hair', item: 'LONG' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'hair-bun', tab: 'character', sub: 'hair', name: '똥머리', price: 220, wear: { layer: 'hair', item: 'BUN' }, preview: { type: 'character', layer: 'hair', item: 'BUN' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'hair-curly', tab: 'character', sub: 'hair', name: '곱슬 파마', price: 220, wear: { layer: 'hair', item: 'CURLY' }, preview: { type: 'character', layer: 'hair', item: 'CURLY' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'outfit-hoodie', tab: 'character', sub: 'top', name: '후드티', price: 260, wear: { layer: 'outfit', items: { FEMALE: 'HOODIE_FEMALE', MALE: 'HOODIE_MALE' } }, preview: { type: 'character', layer: 'outfit', items: { FEMALE: 'HOODIE_FEMALE', MALE: 'HOODIE_MALE' } }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'outfit-shirt', tab: 'character', sub: 'top', name: '셔츠', price: 240, wear: { layer: 'outfit', items: { FEMALE: 'SHIRT_FEMALE', MALE: 'SHIRT_MALE' } }, preview: { type: 'character', layer: 'outfit', items: { FEMALE: 'SHIRT_FEMALE', MALE: 'SHIRT_MALE' } }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'outfit-knit', tab: 'character', sub: 'top', name: '니트', price: 260, wear: { layer: 'outfit', items: { FEMALE: 'KNIT_FEMALE', MALE: 'KNIT_MALE' } }, preview: { type: 'character', layer: 'outfit', items: { FEMALE: 'KNIT_FEMALE', MALE: 'KNIT_MALE' } }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'bottom-pants', tab: 'character', sub: 'bottom', name: '청바지', price: 220, wear: { layer: 'bottom', item: 'PANTS' }, preview: { type: 'character', layer: 'bottom', item: 'PANTS' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'bottom-skirt', tab: 'character', sub: 'bottom', name: '체크 치마', price: 220, wear: { layer: 'bottom', item: 'SKIRT' }, preview: { type: 'character', layer: 'bottom', item: 'SKIRT' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'shoes-loafers', tab: 'character', sub: 'shoes', name: '구두', price: 180, wear: { layer: 'shoes', item: 'LOAFERS' }, preview: { type: 'character', layer: 'shoes', item: 'LOAFERS' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'shoes-boots', tab: 'character', sub: 'shoes', name: '장화', price: 200, wear: { layer: 'shoes', item: 'BOOTS' }, preview: { type: 'character', layer: 'shoes', item: 'BOOTS' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'acc-glasses', tab: 'character', sub: 'accessory', name: '동그란 안경', price: 120, wear: { layer: 'accessory', item: 'GLASSES' }, preview: { type: 'character', layer: 'accessory', item: 'GLASSES' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'acc-ribbon', tab: 'character', sub: 'accessory', name: '리본 머리띠', price: 120, wear: { layer: 'accessory', item: 'RIBBON_BOW' }, preview: { type: 'character', layer: 'accessory', item: 'RIBBON_BOW' }, addedOn: '2026-12-19', sold: 0 },
 
-  { id: 'pet-ribbon', tab: 'pet', name: '리본', price: 150, wear: { petAccessory: 'RIBBON' }, preview: { type: 'placeholder' }, addedOn: '2026-12-12', sold: 30 },
-  { id: 'pet-beanie', tab: 'pet', name: '털모자', price: 200, wear: { petAccessory: 'BEANIE' }, preview: { type: 'placeholder' }, addedOn: '2026-11-20', sold: 55 },
-  { id: 'pet-scarf', tab: 'pet', name: '목도리', price: 180, wear: { petAccessory: 'SCARF' }, preview: { type: 'placeholder' }, addedOn: '2026-11-20', sold: 25 },
+  { id: 'pet-ribbon', tab: 'pet', name: '리본', price: 150, wear: { petAccessory: 'RIBBON' }, preview: { type: 'petAccessory', item: 'RIBBON' }, addedOn: '2026-12-12', sold: 30 },
+  { id: 'pet-beanie', tab: 'pet', name: '털모자', price: 200, wear: { petAccessory: 'BEANIE' }, preview: { type: 'petAccessory', item: 'BEANIE' }, addedOn: '2026-11-20', sold: 55 },
+  { id: 'pet-scarf', tab: 'pet', name: '목도리', price: 180, wear: { petAccessory: 'SCARF' }, preview: { type: 'petAccessory', item: 'SCARF' }, addedOn: '2026-11-20', sold: 25 },
 
   { id: 'room-garland', tab: 'room', sub: 'furniture', name: '가랜드', price: 250, wear: { furniture: 'GARLAND' }, preview: { type: 'furniture', item: 'GARLAND' }, addedOn: '2026-12-15', sold: 35 },
   { id: 'room-frame-photo', tab: 'room', sub: 'furniture', name: '사진 액자', price: 180, wear: { furniture: 'FRAME_PHOTO' }, preview: { type: 'furniture', item: 'FRAME_PHOTO' }, addedOn: '2026-11-10', sold: 70 },
   { id: 'room-frame-heart', tab: 'room', sub: 'furniture', name: '하트 액자', price: 150, wear: { furniture: 'FRAME_HEART' }, preview: { type: 'furniture', item: 'FRAME_HEART' }, addedOn: '2026-11-10', sold: 95 },
   { id: 'room-shelf', tab: 'room', sub: 'furniture', name: '책 선반', price: 300, wear: { furniture: 'SHELF_BOOKS' }, preview: { type: 'furniture', item: 'SHELF_BOOKS' }, addedOn: '2026-11-10', sold: 45 },
   { id: 'room-lamp', tab: 'room', sub: 'furniture', name: '스탠드 조명', price: 350, wear: { furniture: 'FLOOR_LAMP' }, preview: { type: 'furniture', item: 'FLOOR_LAMP' }, addedOn: '2026-12-08', sold: 20 },
+  { id: 'room-bed', tab: 'room', sub: 'furniture', name: '침대', price: 500, wear: { furniture: 'BED' }, preview: { type: 'furniture', item: 'BED' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'room-sofa', tab: 'room', sub: 'furniture', name: '소파', price: 450, wear: { furniture: 'SOFA' }, preview: { type: 'furniture', item: 'SOFA' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'room-desk', tab: 'room', sub: 'furniture', name: '책상과 의자', price: 400, wear: { furniture: 'DESK' }, preview: { type: 'furniture', item: 'DESK' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'room-plant-tall', tab: 'room', sub: 'furniture', name: '큰 화분', price: 200, wear: { furniture: 'PLANT_TALL' }, preview: { type: 'furniture', item: 'PLANT_TALL' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'room-clock', tab: 'room', sub: 'furniture', name: '벽시계', price: 150, wear: { furniture: 'CLOCK' }, preview: { type: 'furniture', item: 'CLOCK' }, addedOn: '2026-12-19', sold: 0 },
+  { id: 'room-cushion', tab: 'room', sub: 'furniture', name: '방석', price: 100, wear: { furniture: 'CUSHION' }, preview: { type: 'furniture', item: 'CUSHION' }, addedOn: '2026-12-19', sold: 0 },
 
   { id: 'room-rug', tab: 'room', sub: 'furniture', name: '동그란 러그', price: 0, wear: { furniture: 'RUG_ROUND' }, preview: { type: 'furniture', item: 'RUG_ROUND' }, addedOn: '2026-11-01', sold: 200 },
   { id: 'room-plant', tab: 'room', sub: 'furniture', name: '작은 화분', price: 80, wear: { furniture: 'PLANT_SMALL' }, preview: { type: 'furniture', item: 'PLANT_SMALL' }, addedOn: '2026-12-19', sold: 10 },
 
-  { id: 'room-wall-cream', tab: 'room', sub: 'wall', name: '크림 벽지', price: 400, wear: { wall: 'WALL_CREAM' }, preview: { type: 'placeholder' }, addedOn: '2026-12-11', sold: 18 },
-  { id: 'room-floor-wood', tab: 'room', sub: 'floor', name: '나무 바닥', price: 400, wear: { floor: 'FLOOR_WOOD' }, preview: { type: 'placeholder' }, addedOn: '2026-11-28', sold: 22 },
+  { id: 'room-wall-flower-stripe', tab: 'room', sub: 'wall', name: '꽃 줄무늬 벽지', price: 400, wear: { wall: 'WALL_FLOWER_STRIPE' }, preview: { type: 'wall', item: 'WALL_FLOWER_STRIPE' }, addedOn: '2026-12-11', sold: 18 },
+  { id: 'room-floor-long-plank', tab: 'room', sub: 'floor', name: '긴 널판 바닥', price: 400, wear: { floor: 'FLOOR_LONG_PLANK' }, preview: { type: 'floor', item: 'FLOOR_LONG_PLANK' }, addedOn: '2026-11-28', sold: 22 },
 
   { id: 'snack-1', tab: 'snack', name: '간식 1개', price: 30, snacks: 1, preview: { type: 'icon', name: 'cookie' }, addedOn: '2026-11-01', sold: 300 },
   { id: 'snack-5', tab: 'snack', name: '간식 5개', price: 130, snacks: 5, preview: { type: 'icon', name: 'cookie' }, addedOn: '2026-11-01', sold: 210 },
   { id: 'snack-12', tab: 'snack', name: '간식 12개', price: 290, snacks: 12, preview: { type: 'icon', name: 'cookie' }, addedOn: '2026-12-10', sold: 60 },
 
-  { id: 'letter-basic', tab: 'letter', name: '기본 편지지', price: 0, preview: { type: 'icon', name: 'mail' }, addedOn: '2026-11-01', sold: 150 },
-  { id: 'letter-heart', tab: 'letter', name: '하트 편지지', price: 100, preview: { type: 'placeholder' }, addedOn: '2026-12-14', sold: 15 },
-  { id: 'letter-snow', tab: 'letter', name: '눈 오는 날 편지지', price: 120, preview: { type: 'placeholder' }, addedOn: '2026-12-16', sold: 8 },
+  { id: 'letter-basic', tab: 'letter', name: '기본 편지지', price: 0, preview: { type: 'letter', item: 'BASIC' }, addedOn: '2026-11-01', sold: 150 },
+  { id: 'letter-heart', tab: 'letter', name: '하트 편지지', price: 100, preview: { type: 'letter', item: 'HEART' }, addedOn: '2026-12-14', sold: 15 },
+  { id: 'letter-snow', tab: 'letter', name: '눈 오는 날 편지지', price: 120, preview: { type: 'letter', item: 'SNOW' }, addedOn: '2026-12-16', sold: 8 },
 ]
 
 // 처음부터 가진 아이템 (기본 캐릭터 옷 · 기본 편지지). 서버에서는 보유 표에서 가져온다
 // 동그란 러그는 기본 방에 깔려 있는 가구라 처음부터 준다.
-// 작은 화분은 가구 배치를 바로 해볼 수 있게 처음부터 준다 (서버 연결 때 기본 보유 여부를 다시 정한다)
-const owned = new Set(['hair-bob', 'hair-short', 'outfit-tee-f', 'outfit-tee-m', 'bottom-shorts', 'room-rug', 'room-plant', 'letter-basic'])
+const owned = new Set([
+  'hair-bob', 'hair-short', 'outfit-tee', 'bottom-shorts', 'room-rug', 'letter-basic',
+  // TODO(DL-30): 그림 시안을 꾸미기에서 바로 입혀 보려고 처음부터 준다. 서버를 붙일 때 뺀다
+  'dress-sky', 'shoes-sneakers', 'acc-hairpin', 'pet-ribbon', 'pet-beanie', 'pet-scarf',
+  'hair-long', 'hair-bun', 'hair-curly', 'outfit-hoodie', 'outfit-shirt', 'outfit-knit', 'bottom-pants', 'bottom-skirt',
+  'shoes-loafers', 'shoes-boots', 'acc-glasses', 'acc-ribbon',
+  'room-wall-flower-stripe', 'room-floor-long-plank',
+  'room-plant', 'room-bed', 'room-sofa', 'room-desk', 'room-plant-tall', 'room-clock', 'room-cushion',
+])
 
 function daysSince(date, today) {
   return Math.floor((Date.parse(today) - Date.parse(date)) / 86400000)
