@@ -8,13 +8,24 @@ import org.springframework.http.HttpStatus;
 @RequiredArgsConstructor
 public enum ErrorCode {
 
+    // 공통
+    INVALID_INPUT(HttpStatus.BAD_REQUEST, "입력값을 확인해 주세요"),
+
     // 로그인 토큰
     UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "로그인이 필요해요"),
     INVALID_TOKEN(HttpStatus.UNAUTHORIZED, "로그인 정보가 올바르지 않아요"),
     EXPIRED_TOKEN(HttpStatus.UNAUTHORIZED, "로그인이 만료됐어요. 다시 로그인해 주세요"),
 
     // 회원
-    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원 정보를 찾을 수 없어요");
+    USER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원 정보를 찾을 수 없어요"),
+
+    // 커플 연결
+    INVITE_CODE_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 초대 코드예요. 코드를 다시 확인해 주세요"),
+    INVITE_CODE_EXPIRED(HttpStatus.BAD_REQUEST, "만료된 초대 코드예요. 상대에게 새 코드를 받아 주세요"),
+    INVITE_CODE_ALREADY_USED(HttpStatus.CONFLICT, "이미 사용된 초대 코드예요"),
+    CANNOT_CONNECT_SELF(HttpStatus.BAD_REQUEST, "내 코드로는 연결할 수 없어요"),
+    ALREADY_COUPLED(HttpStatus.CONFLICT, "이미 커플로 연결돼 있어요"),
+    PARTNER_ALREADY_COUPLED(HttpStatus.CONFLICT, "상대가 이미 다른 사람과 연결돼 있어요");
 
     private final HttpStatus status;
     private final String message;

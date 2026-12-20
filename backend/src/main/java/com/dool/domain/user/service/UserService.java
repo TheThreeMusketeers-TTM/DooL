@@ -1,5 +1,6 @@
 package com.dool.domain.user.service;
 
+import com.dool.domain.couple.repository.CoupleRepository;
 import com.dool.domain.user.dto.UserMeResponse;
 import com.dool.domain.user.entity.User;
 import com.dool.domain.user.repository.UserRepository;
@@ -15,12 +16,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final CoupleRepository coupleRepository;
 
     public UserMeResponse getMe(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
-        // 커플 연결 여부는 커플 테이블이 생기면 채운다: [Issue 9-1] DL-37
-        boolean connected = false;
+        boolean connected = coupleRepository.existsByMember(userId);
         return UserMeResponse.of(user, connected);
     }
 }
