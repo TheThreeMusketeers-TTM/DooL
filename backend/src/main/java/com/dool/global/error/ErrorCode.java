@@ -25,7 +25,11 @@ public enum ErrorCode {
     INVITE_CODE_ALREADY_USED(HttpStatus.CONFLICT, "이미 사용된 초대 코드예요"),
     CANNOT_CONNECT_SELF(HttpStatus.BAD_REQUEST, "내 코드로는 연결할 수 없어요"),
     ALREADY_COUPLED(HttpStatus.CONFLICT, "이미 커플로 연결돼 있어요"),
-    PARTNER_ALREADY_COUPLED(HttpStatus.CONFLICT, "상대가 이미 다른 사람과 연결돼 있어요");
+    PARTNER_ALREADY_COUPLED(HttpStatus.CONFLICT, "상대가 이미 다른 사람과 연결돼 있어요"),
+
+    // 디데이
+    NOT_COUPLED(HttpStatus.NOT_FOUND, "아직 커플로 연결되지 않았어요"),
+    START_DATE_IN_FUTURE(HttpStatus.BAD_REQUEST, "사귄 날은 오늘보다 뒤일 수 없어요");
 
     private final HttpStatus status;
     private final String message;

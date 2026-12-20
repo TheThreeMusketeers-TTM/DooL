@@ -11,10 +11,11 @@ public record CoupleStatusResponse(
         boolean connected,
         Long coupleId,
         LocalDate startDate,
+        String ddayTitle,
         PartnerResponse partner) {
 
     public static CoupleStatusResponse notConnected() {
-        return new CoupleStatusResponse(false, null, null, null);
+        return new CoupleStatusResponse(false, null, null, null, null);
     }
 
     public static CoupleStatusResponse of(Couple couple, Long myUserId) {
@@ -22,6 +23,7 @@ public record CoupleStatusResponse(
                 true,
                 couple.getId(),
                 couple.getStartDate(),
+                couple.getDdayTitle(),
                 PartnerResponse.of(couple.partnerOf(myUserId)));
     }
 }

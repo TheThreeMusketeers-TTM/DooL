@@ -1,10 +1,13 @@
 package com.dool.domain.couple.service;
 
 import com.dool.domain.couple.dto.CoupleStatusResponse;
+import com.dool.domain.couple.dto.DdayResponse;
 import com.dool.domain.couple.dto.InviteCodeResponse;
+import com.dool.domain.couple.dto.UpdateDdayRequest;
 import com.dool.domain.couple.entity.Couple;
 import com.dool.domain.couple.entity.InviteCode;
 import com.dool.domain.couple.event.CoupleConnectedEvent;
+import com.dool.domain.couple.event.StartDateChangedEvent;
 import com.dool.domain.couple.repository.CoupleRepository;
 import com.dool.domain.couple.repository.InviteCodeRepository;
 import com.dool.domain.user.entity.User;
@@ -12,6 +15,7 @@ import com.dool.domain.user.repository.UserRepository;
 import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
@@ -86,6 +90,34 @@ public class CoupleService {
         return coupleRepository.findByMember(userId)
                 .map(couple -> CoupleStatusResponse.of(couple, userId))
                 .orElseGet(CoupleStatusResponse::notConnected);
+    }
+
+    /**
+     * 사귄 날과 디데이 이름을 고친다. 보낸 것만 바꾸고, 두 사람 중 누구나 할 수 있다.
+     * 사귄 날은 오늘(한국 시간)보다 뒤인 날짜를 막고, 바뀌면 {@link StartDateChangedEvent}로 알려서
+     * 상대 알림(Epic 7)이 받을 수 있게 한다.
+     */
+    @Transactional
+    public DdayResponse updateDday(Long userId, UpdateDdayRequest request) {
+        if (request.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        LocalDate today = LocalDate.now(clock);
+        LocalDate startDate = request.startDate();
+        if (startDate != null && startDate.isAfter(today)) {
+            throw new BusinessException(ErrorCode.START_DATE_IN_FUTURE);
+        }
+        Couple couple = coupleRepository.findByMember(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_COUPLED));
+        if (request.ddayTitle() != null) {
+            couple.changeDdayTitle(request.ddayTitle());
+        }
+        if (startDate != null) {
+            couple.changeStartDate(startDate);
+            eventPublisher.publishEvent(new StartDateChangedEvent(
+                    couple.getId(), userId, couple.partnerOf(userId).getId(), startDate));
+        }
+        return DdayResponse.of(couple, today);
     }
 
     private User findUser(Long userId) {

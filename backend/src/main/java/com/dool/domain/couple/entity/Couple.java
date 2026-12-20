@@ -41,6 +41,10 @@ public class Couple {
     /** 사귄 날. 비어 있을 수 있다. 연결 후 수정은 디데이 수정 API(DL-11) 담당 */
     private LocalDate startDate;
 
+    /** 디데이 이름. 비어 있으면 앱이 "내 이름 ♥ 상대 이름"을 보여준다. 최대 20자 */
+    @Column(length = 20)
+    private String ddayTitle;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -58,6 +62,17 @@ public class Couple {
     public static Couple connect(User owner, User joiner, LocalDateTime now) {
         LocalDate startDate = owner.getStartDate() != null ? owner.getStartDate() : joiner.getStartDate();
         return new Couple(owner, joiner, startDate, now);
+    }
+
+    /** 사귄 날을 바꾼다. 오늘보다 뒤인 날짜인지는 서비스에서 먼저 검사한다 */
+    public void changeStartDate(LocalDate startDate) {
+        this.startDate = startDate;
+    }
+
+    /** 디데이 이름을 바꾼다. 공백뿐이면 지워서 기본 이름으로 돌아간다 */
+    public void changeDdayTitle(String title) {
+        String trimmed = title == null ? "" : title.trim();
+        this.ddayTitle = trimmed.isEmpty() ? null : trimmed;
     }
 
     /** 나와 짝인 사람 */
