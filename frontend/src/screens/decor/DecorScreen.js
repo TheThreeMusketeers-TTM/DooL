@@ -14,6 +14,7 @@ import {
   WALL_COLORS,
   FLOOR_COLORS,
   changeBody,
+  wearItemFor,
   fetchWardrobe,
   saveDecor,
 } from '../../api/decor.js'
@@ -332,8 +333,8 @@ export default function DecorScreen({ visible, me, partner, pet, room, coins, sn
         )
       }
 
-      // 지금 몸에 맞는 아이템만 (몸 구분이 없는 아이템은 누구나)
-      const owned = wardrobe.character[slot.key].filter((it) => !it.wear.body || it.wear.body === body)
+      // 지금 몸에 맞는 아이템만 (몸 구분이 없는 아이템은 누구나, 몸마다 그림이 있는 옷은 그 몸의 그림으로)
+      const owned = wardrobe.character[slot.key].filter((it) => wearItemFor(it.wear, body))
       const current = draft.parts[slot.layer] ?? null
       return (
         <>
@@ -353,8 +354,8 @@ export default function DecorScreen({ visible, me, partner, pet, room, coins, sn
                   preview={it.preview}
                   colors={draft.colors}
                   body={body}
-                  selected={current === it.wear.item}
-                  onPress={() => setPart(slot.layer, it.wear.item)}
+                  selected={current === wearItemFor(it.wear, body)}
+                  onPress={() => setPart(slot.layer, wearItemFor(it.wear, body))}
                 />
               ))}
             </View>

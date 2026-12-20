@@ -8,17 +8,37 @@ export const CHARACTER_SPRITES = {
   },
   bottom: {
     SHORTS: require('../assets/sprites/bottom/SHORTS.png'),
+    PANTS: require('../assets/sprites/bottom/PANTS.png'),
+    SKIRT: require('../assets/sprites/bottom/SKIRT.png'),
   },
   outfit: {
     TEE_FEMALE: require('../assets/sprites/outfit/TEE_FEMALE.png'),
     TEE_MALE: require('../assets/sprites/outfit/TEE_MALE.png'),
+    DRESS_SKY: require('../assets/sprites/outfit/DRESS_SKY.png'),
+    HOODIE_FEMALE: require('../assets/sprites/outfit/HOODIE_FEMALE.png'),
+    HOODIE_MALE: require('../assets/sprites/outfit/HOODIE_MALE.png'),
+    SHIRT_FEMALE: require('../assets/sprites/outfit/SHIRT_FEMALE.png'),
+    SHIRT_MALE: require('../assets/sprites/outfit/SHIRT_MALE.png'),
+    KNIT_FEMALE: require('../assets/sprites/outfit/KNIT_FEMALE.png'),
+    KNIT_MALE: require('../assets/sprites/outfit/KNIT_MALE.png'),
   },
   hair: {
     BOB: require('../assets/sprites/hair/BOB.png'),
     SHORT: require('../assets/sprites/hair/SHORT.png'),
+    LONG: require('../assets/sprites/hair/LONG.png'),
+    BUN: require('../assets/sprites/hair/BUN.png'),
+    CURLY: require('../assets/sprites/hair/CURLY.png'),
   },
-  shoes: {},
-  accessory: {},
+  shoes: {
+    SNEAKERS: require('../assets/sprites/shoes/SNEAKERS.png'),
+    LOAFERS: require('../assets/sprites/shoes/LOAFERS.png'),
+    BOOTS: require('../assets/sprites/shoes/BOOTS.png'),
+  },
+  accessory: {
+    HAIRPIN_HEART: require('../assets/sprites/accessory/HAIRPIN_HEART.png'),
+    GLASSES: require('../assets/sprites/accessory/GLASSES.png'),
+    RIBBON_BOW: require('../assets/sprites/accessory/RIBBON_BOW.png'),
+  },
 }
 
 /** 그림이 있는 캐릭터 아이템인지 (그림이 아직 없는 아이템은 그리지 않고 넘어가려고) */

@@ -27,18 +27,34 @@ export const BODY_DEFAULTS = {
 }
 
 /**
- * 몸을 바꾼 착용 정보. 새 몸에 맞는 아이템은 그대로 두고, 맞지 않는 아이템은 기본 옷으로 바꾼다.
+ * 이 아이템을 그 몸에 입힐 때의 그림 키. 몸에 맞지 않으면 null.
+ * wear.items가 있으면 몸마다 그림이 따로 있는 옷이라 그 몸의 그림을 쓴다 (상품 하나로 남녀 둘 다 입는다).
+ * wear.body가 있으면 그 몸 전용, 둘 다 없으면 누구나 입는다.
+ */
+export function wearItemFor(wear, body) {
+  if (wear.items) return wear.items[body] ?? null
+  if (wear.body && wear.body !== body) return null
+  return wear.item
+}
+
+/**
+ * 몸을 바꾼 착용 정보. 새 몸에 맞는 아이템은 그대로 두고, 몸마다 그림이 있는 옷은 새 몸의 그림으로,
+ * 맞지 않는 아이템은 기본 옷으로 바꾼다.
  * @param {object} parts 지금 착용
  * @param {string} body 새 몸
- * @param {Array} characterItems 가진 캐릭터 아이템 (wear.body로 맞는 몸을 안다)
+ * @param {Array} characterItems 가진 캐릭터 아이템 (wear로 맞는 몸을 안다)
  */
 export function changeBody(parts, body, characterItems) {
-  const fitsOf = new Map(characterItems.map((it) => [`${it.wear.layer}|${it.wear.item}`, it.wear.body]))
+  // 그림 키 → 그 그림을 가진 아이템의 wear
+  const wearOf = new Map()
+  for (const { wear } of characterItems) {
+    for (const item of wear.items ? Object.values(wear.items) : [wear.item]) wearOf.set(`${wear.layer}|${item}`, wear)
+  }
   const next = { body }
   for (const [layer, item] of Object.entries(parts)) {
     if (layer === 'body' || !item) continue
-    const fits = fitsOf.get(`${layer}|${item}`)
-    next[layer] = fits && fits !== body ? BODY_DEFAULTS[body][layer] ?? null : item
+    const wear = wearOf.get(`${layer}|${item}`)
+    next[layer] = wear ? wearItemFor(wear, body) ?? BODY_DEFAULTS[body][layer] ?? null : item
   }
   for (const [layer, item] of Object.entries(BODY_DEFAULTS[body])) if (next[layer] === undefined && item) next[layer] = item
   return next
@@ -64,7 +80,7 @@ export const OUTFIT_COLORS = ['#FFFFFF', '#F6C3D0', '#FFE08A', '#BFE3C0', '#B9D8
 
 /**
  * 가진 꾸미기 아이템. 상점의 보유 정보에서 꾸밀 수 있는 것만 골라 종류별로 나눈다.
- * 캐릭터 아이템은 몸 구분 없이 다 주고, 화면에서 지금 몸(wear.body)에 맞는 것만 보여준다.
+ * 캐릭터 아이템은 몸 구분 없이 다 주고, 화면에서 지금 몸에 맞는 것만 보여준다 (wearItemFor).
  * @param {string} today 'YYYY-MM-DD'
  * @returns {Promise<{ character: Object<string, Array>, pet: Array, room: Object<string, Array> }>}
  *   각 아이템: { id, name, preview, wear }
