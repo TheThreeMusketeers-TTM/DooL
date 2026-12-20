@@ -2,12 +2,15 @@ package com.dool.domain.couple.controller;
 
 import com.dool.domain.couple.dto.ConnectRequest;
 import com.dool.domain.couple.dto.CoupleStatusResponse;
+import com.dool.domain.couple.dto.DdayResponse;
 import com.dool.domain.couple.dto.InviteCodeResponse;
+import com.dool.domain.couple.dto.UpdateDdayRequest;
 import com.dool.domain.couple.service.CoupleService;
 import com.dool.global.auth.LoginUserId;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -36,5 +39,11 @@ public class CoupleController {
     @GetMapping("/me")
     public CoupleStatusResponse getMyStatus(@LoginUserId Long userId) {
         return coupleService.getMyStatus(userId);
+    }
+
+    /** 디데이 수정. 사귄 날과 이름 중 보낸 것만 바꾸고, 두 사람 중 누구나 할 수 있다. 바뀐 디데이를 돌려준다 */
+    @PatchMapping("/me")
+    public DdayResponse updateDday(@LoginUserId Long userId, @Valid @RequestBody UpdateDdayRequest request) {
+        return coupleService.updateDday(userId, request);
     }
 }
