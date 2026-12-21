@@ -2,6 +2,10 @@
 // 날짜는 모두 'YYYY-MM-DD' 문자열(한국 시간 기준)로 다룬다.
 
 export const WEEKDAY_LABELS = ['일', '월', '화', '수', '목', '금', '토']
+export const EVENT_TITLE_MAX = 30
+export const EVENT_MEMO_MAX = 80
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const pad2 = (n) => String(n).padStart(2, '0')
@@ -198,4 +202,38 @@ export function buildWeekBars(weekCells, events, maxLanes = 3) {
   }
 
   return { bars, overflowByCol, countByCol }
+}
+
+export function isValidDateString(dateStr) {
+  if (typeof dateStr !== 'string' || !DATE_PATTERN.test(dateStr)) return false
+  const { year, month, day } = parseDateString(dateStr)
+  if (month < 1 || month > 12) return false
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate()
+  return day >= 1 && day <= lastDay
+}
+
+/**
+ * 일정 등록·수정 입력값 유효성 검사.
+ * 필수값(제목, 시작일) 누락이나 종료일 역전을 잡아 안내 문구를 돌려준다.
+ */
+export function validateEventInput({ title, eventDate, endDate }) {
+  const trimmedTitle = String(title ?? '').trim()
+  if (!trimmedTitle) {
+    return { valid: false, field: 'title', message: '일정 제목을 입력해 주세요.' }
+  }
+  if (trimmedTitle.length > EVENT_TITLE_MAX) {
+    return { valid: false, field: 'title', message: `일정 제목은 ${EVENT_TITLE_MAX}자까지 입력할 수 있어요.` }
+  }
+  if (!isValidDateString(eventDate)) {
+    return { valid: false, field: 'eventDate', message: '날짜를 선택해 주세요.' }
+  }
+  if (endDate) {
+    if (!isValidDateString(endDate)) {
+      return { valid: false, field: 'endDate', message: '종료 날짜 형식이 올바르지 않아요.' }
+    }
+    if (endDate < eventDate) {
+      return { valid: false, field: 'endDate', message: '종료일은 시작일보다 같거나 뒤여야 해요.' }
+    }
+  }
+  return { valid: true, field: null, message: null }
 }

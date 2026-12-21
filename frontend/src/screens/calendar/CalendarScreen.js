@@ -4,12 +4,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import TabBar from '../../components/TabBar.js'
 import { colors } from '../../theme/colors.js'
-import { formatSelectedDate, getEventsForDate, parseDateString, shiftMonth, toDateString } from '../../utils/calendar.js'
+import { getEventsForDate, parseDateString, shiftMonth, toDateString } from '../../utils/calendar.js'
 import { todayKST } from '../../utils/dday.js'
 import TopBar from '../home/TopBar.js'
 import CalendarGrid from './CalendarGrid.js'
 import DayEventList from './DayEventList.js'
-import { CALENDAR_COLORS, createInitialCalendarEvents } from './calendarMock.js'
+import EventFormSheet from './EventFormSheet.js'
+import { CALENDAR_COLORS, createCalendarEvent, createInitialCalendarEvents } from './calendarMock.js'
 
 const DEFAULT_COINS = 1240
 
@@ -39,7 +40,8 @@ export default function CalendarScreen({
   const [viewYear, setViewYear] = useState(todayParts.year)
   const [viewMonth, setViewMonth] = useState(todayParts.month)
   const [selectedDate, setSelectedDate] = useState(today)
-  const [events] = useState(() => initialEvents ?? createInitialCalendarEvents(today))
+  const [events, setEvents] = useState(() => initialEvents ?? createInitialCalendarEvents(today))
+  const [formOpen, setFormOpen] = useState(false)
 
   const selectedEvents = useMemo(() => getEventsForDate(events, selectedDate), [events, selectedDate])
   const isCurrentMonth = viewYear === todayParts.year && viewMonth === todayParts.month
@@ -62,6 +64,10 @@ export default function CalendarScreen({
   }
 
   const handleSelectDate = (cell) => {
+    if (cell.date === selectedDate && cell.inCurrentMonth) {
+      handleAddEvent()
+      return
+    }
     setSelectedDate(cell.date)
     if (!cell.inCurrentMonth) {
       const target = parseDateString(cell.date)
@@ -75,7 +81,25 @@ export default function CalendarScreen({
       onPressAddEvent(selectedDate)
       return
     }
-    Alert.alert('일정 추가', `${formatSelectedDate(selectedDate)} 일정 등록 기능은 준비 중이에요.`)
+    setFormOpen(true)
+  }
+
+  const handleSubmitEvent = async (draft) => {
+    const created = await createCalendarEvent(draft)
+    const target = parseDateString(created.eventDate)
+    setEvents((cur) => [...cur, created])
+    setViewYear(target.year)
+    setViewMonth(target.month)
+    setSelectedDate(created.eventDate)
+    setFormOpen(false)
+  }
+
+  const handleRequestClose = () => {
+    if (formOpen) {
+      setFormOpen(false)
+      return
+    }
+    onClose?.()
   }
 
   const fallbackAction = (label) => () => Alert.alert(label, '준비 중인 화면이에요')
@@ -148,13 +172,20 @@ export default function CalendarScreen({
       </View>
 
       {showTabBar && <TabBar current="calendar" onPressTab={handleTab} />}
+
+      <EventFormSheet
+        visible={formOpen}
+        initialDate={selectedDate}
+        onCancel={() => setFormOpen(false)}
+        onSubmit={handleSubmitEvent}
+      />
     </View>
   )
 
   if (visible === undefined) return body
 
   return (
-    <Modal visible={visible} animationType="none" statusBarTranslucent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="none" statusBarTranslucent onRequestClose={handleRequestClose}>
       {body}
     </Modal>
   )
