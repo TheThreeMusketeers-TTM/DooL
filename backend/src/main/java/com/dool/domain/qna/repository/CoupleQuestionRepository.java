@@ -8,4 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface CoupleQuestionRepository extends JpaRepository<CoupleQuestion, Long> {
 
     Optional<CoupleQuestion> findByCoupleIdAndDate(Long coupleId, LocalDate date);
+
+    /** 그 커플이 마지막으로 받은 질문 (번호가 가장 큰 것) */
+    Optional<CoupleQuestion> findFirstByCoupleIdOrderByNoDesc(Long coupleId);
 }
