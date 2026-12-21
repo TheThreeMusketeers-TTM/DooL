@@ -63,6 +63,13 @@ public class User {
     /** 커플 연결 전에 입력한 사귄 날. 비어 있을 수 있다 (DL-38에서 사용) */
     private LocalDate startDate;
 
+    /** 약관 동의 시각. 이용약관·개인정보는 가입할 때 필수, 마케팅 정보 수신은 선택(동의 안 하면 null) */
+    private LocalDateTime termsAgreedAt;
+
+    private LocalDateTime privacyAgreedAt;
+
+    private LocalDateTime marketingAgreedAt;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -97,6 +104,13 @@ public class User {
     /** 커플 연결 전에 사귄 날을 저장한다. null이면 비운다. 미래 날짜인지는 서비스에서 먼저 검사한다 */
     public void changeStartDate(LocalDate startDate) {
         this.startDate = startDate;
+    }
+
+    /** 가입할 때 약관 동의를 기록한다. 필수 2개는 동의한 상태로, 마케팅은 동의했을 때만 시각을 남긴다 */
+    public void agreeTerms(boolean marketingAgreed, LocalDateTime now) {
+        this.termsAgreedAt = now;
+        this.privacyAgreedAt = now;
+        this.marketingAgreedAt = marketingAgreed ? now : null;
     }
 
     /** 캐릭터 만들기를 마쳤는지 (닉네임과 성별이 있으면 마친 것으로 본다) */

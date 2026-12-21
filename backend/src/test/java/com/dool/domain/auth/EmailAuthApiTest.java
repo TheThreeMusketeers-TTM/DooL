@@ -6,15 +6,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.dool.domain.auth.entity.AgreementType;
-import com.dool.domain.auth.entity.UserAgreement;
-import com.dool.domain.auth.repository.UserAgreementRepository;
 import com.dool.domain.user.entity.Provider;
 import com.dool.domain.user.entity.User;
 import com.dool.domain.user.repository.UserRepository;
 import com.dool.global.auth.JwtProvider;
-import java.util.Map;
-import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,9 +35,6 @@ class EmailAuthApiTest {
     private UserRepository userRepository;
 
     @Autowired
-    private UserAgreementRepository userAgreementRepository;
-
-    @Autowired
     private PasswordEncoder passwordEncoder;
 
     @Autowired
@@ -57,7 +49,6 @@ class EmailAuthApiTest {
 
     @AfterEach
     void tearDown() {
-        userAgreementRepository.deleteAll();
         userRepository.deleteAll();
     }
 
@@ -135,34 +126,27 @@ class EmailAuthApiTest {
     }
 
     @Test
-    void 가입하면_약관_동의를_저장한다_선택_약관을_안_고르면_false() throws Exception {
+    void 가입하면_약관_동의_시각을_저장하고_선택_약관을_안_고르면_비워_둔다() throws Exception {
         mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(signupBody("terms@dool.com", "abcd1234", AGREE_REQUIRED)))
                 .andExpect(status().isCreated());
 
         User user = userRepository.findByEmail("terms@dool.com").orElseThrow();
-        Map<AgreementType, Boolean> agreements = userAgreementRepository.findByUserId(user.getId()).stream()
-                .collect(Collectors.toMap(UserAgreement::getType, UserAgreement::isAgreed));
-        assertThat(agreements).containsExactlyInAnyOrderEntriesOf(Map.of(
-                AgreementType.TERMS, true,
-                AgreementType.PRIVACY, true,
-                AgreementType.MARKETING, false));
+        assertThat(user.getTermsAgreedAt()).isNotNull();
+        assertThat(user.getPrivacyAgreedAt()).isNotNull();
+        assertThat(user.getMarketingAgreedAt()).isNull();
     }
 
     @Test
-    void 마케팅에_동의하면_true로_저장한다() throws Exception {
+    void 마케팅에_동의하면_마케팅_동의_시각도_저장한다() throws Exception {
         mockMvc.perform(post("/api/auth/signup")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(signupBody("marketing@dool.com", "abcd1234", AGREE_ALL)))
                 .andExpect(status().isCreated());
 
         User user = userRepository.findByEmail("marketing@dool.com").orElseThrow();
-        assertThat(userAgreementRepository.findByUserId(user.getId()))
-                .filteredOn(a -> a.getType() == AgreementType.MARKETING)
-                .singleElement()
-                .extracting(UserAgreement::isAgreed)
-                .isEqualTo(true);
+        assertThat(user.getMarketingAgreedAt()).isNotNull();
     }
 
     @Test

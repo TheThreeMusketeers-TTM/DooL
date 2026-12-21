@@ -5,9 +5,6 @@ import com.dool.domain.auth.dto.EmailCheckResponse;
 import com.dool.domain.auth.dto.LoginRequest;
 import com.dool.domain.auth.dto.SignupRequest;
 import com.dool.domain.auth.dto.TokenResponse;
-import com.dool.domain.auth.entity.AgreementType;
-import com.dool.domain.auth.entity.UserAgreement;
-import com.dool.domain.auth.repository.UserAgreementRepository;
 import com.dool.domain.user.entity.Provider;
 import com.dool.domain.user.entity.User;
 import com.dool.domain.user.repository.UserRepository;
@@ -16,7 +13,6 @@ import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -38,7 +34,6 @@ public class EmailAuthService {
             Pattern.compile("^(?=.*[A-Za-z])(?=.*\\d)[\\x21-\\x7E]{8,64}$");
 
     private final UserRepository userRepository;
-    private final UserAgreementRepository userAgreementRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtProvider jwtProvider;
     private final Clock clock;
@@ -62,19 +57,14 @@ public class EmailAuthService {
             throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
 
-        User user;
+        User user = User.ofEmail(email, passwordEncoder.encode(request.password()));
+        user.agreeTerms(agreements.marketingAgreed(), LocalDateTime.now(clock));
         try {
             // 같은 이메일로 동시에 가입하면 유니크 제약에 걸린다
-            user = userRepository.saveAndFlush(User.ofEmail(email, passwordEncoder.encode(request.password())));
+            user = userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
             throw new BusinessException(ErrorCode.EMAIL_ALREADY_EXISTS);
         }
-
-        LocalDateTime now = LocalDateTime.now(clock);
-        userAgreementRepository.saveAll(List.of(
-                UserAgreement.of(user, AgreementType.TERMS, true, now),
-                UserAgreement.of(user, AgreementType.PRIVACY, true, now),
-                UserAgreement.of(user, AgreementType.MARKETING, agreements.marketingAgreed(), now)));
 
         return new TokenResponse(jwtProvider.createAccessToken(user.getId()));
     }
