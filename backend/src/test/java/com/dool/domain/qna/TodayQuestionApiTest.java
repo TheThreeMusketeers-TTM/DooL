@@ -10,6 +10,9 @@ import com.dool.domain.couple.entity.Couple;
 import com.dool.domain.couple.repository.CoupleRepository;
 import com.dool.domain.qna.entity.Answer;
 import com.dool.domain.qna.entity.CoupleQuestion;
+import com.dool.domain.qna.entity.Question;
+import com.dool.domain.qna.entity.QuestionCategory;
+import com.dool.domain.qna.entity.QuestionType;
 import com.dool.domain.qna.repository.AnswerRepository;
 import com.dool.domain.qna.repository.CoupleQuestionRepository;
 import com.dool.domain.qna.repository.QuestionRepository;
@@ -23,8 +26,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.HashSet;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -88,16 +89,19 @@ class TodayQuestionApiTest {
     // ---------- 배정 ----------
 
     @Test
-    void 처음_열면_질문이_배정되고_번호는_1이다() throws Exception {
-        today(minji)
+    void 처음_열면_1번_질문이_배정되고_번호는_1이다() throws Exception {
+        Question first = questionRepository.findById(1L).orElseThrow();
+
+        ResultActions result = today(minji)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.coupleQuestionId").isNumber())
                 .andExpect(jsonPath("$.no").value(1))
                 .andExpect(jsonPath("$.date").value("2026-12-21"))
-                .andExpect(jsonPath("$.category").isString())
-                .andExpect(jsonPath("$.type").isString())
-                .andExpect(jsonPath("$.content").isString());
+                .andExpect(jsonPath("$.category").value(first.getCategory().name()))
+                .andExpect(jsonPath("$.type").value(first.getType().name()))
+                .andExpect(jsonPath("$.content").value(first.getContent()));
 
+        assertThat(questionIdOf(result)).isEqualTo(1L);
         assertThat(coupleQuestionRepository.findByCoupleIdAndDate(couple.getId(), DAY1)).isPresent();
     }
 
@@ -113,50 +117,50 @@ class TodayQuestionApiTest {
     }
 
     @Test
-    void 다음_날_열면_새_질문이_배정되고_번호가_하나_오른다() throws Exception {
-        long day1 = questionIdOf(today(minji));
+    void 다음_날_열면_다음_번호_질문이_배정되고_번호가_하나_오른다() throws Exception {
+        today(minji);
 
         setNow(DAY1.plusDays(1).atTime(9, 0));
         ResultActions next = today(junho)
                 .andExpect(jsonPath("$.no").value(2))
                 .andExpect(jsonPath("$.date").value("2026-12-22"));
 
-        assertThat(questionIdOf(next)).isNotEqualTo(day1);
+        assertThat(questionIdOf(next)).isEqualTo(2L);
     }
 
     @Test
     void 질문은_한국_시간_0시에_바뀐다() throws Exception {
         setNow(DAY1.atTime(23, 59, 59));
-        long beforeMidnight = questionIdOf(today(minji));
+        assertThat(questionIdOf(today(minji))).isEqualTo(1L);
 
         setNow(DAY1.plusDays(1).atStartOfDay());
         ResultActions atMidnight = today(minji)
                 .andExpect(jsonPath("$.no").value(2))
                 .andExpect(jsonPath("$.date").value("2026-12-22"));
 
-        assertThat(questionIdOf(atMidnight)).isNotEqualTo(beforeMidnight);
+        assertThat(questionIdOf(atMidnight)).isEqualTo(2L);
     }
 
     @Test
-    void 며칠을_건너뛰어도_번호는_받은_순서대로다() throws Exception {
+    void 며칠을_건너뛰어도_번호와_질문은_받은_순서대로다() throws Exception {
         today(minji).andExpect(jsonPath("$.no").value(1));
 
         setNow(DAY1.plusDays(5).atTime(9, 0));
-        today(minji)
+        ResultActions result = today(minji)
                 .andExpect(jsonPath("$.no").value(2))
                 .andExpect(jsonPath("$.date").value("2026-12-26"));
+
+        assertThat(questionIdOf(result)).isEqualTo(2L);
     }
 
     @Test
-    void 같은_질문은_다시_나오지_않고_다_받으면_NO_QUESTION_LEFT() throws Exception {
+    void n일째는_n번_질문이고_다_받으면_NO_QUESTION_LEFT() throws Exception {
         int total = (int) questionRepository.count();
-        Set<Long> seen = new HashSet<>();
-        for (int day = 0; day < total; day++) {
-            setNow(DAY1.plusDays(day).atTime(9, 0));
-            ResultActions result = today(minji).andExpect(jsonPath("$.no").value(day + 1));
-            seen.add(questionIdOf(result));
+        for (int n = 1; n <= total; n++) {
+            setNow(DAY1.plusDays(n - 1).atTime(9, 0));
+            ResultActions result = today(minji).andExpect(jsonPath("$.no").value(n));
+            assertThat(questionIdOf(result)).isEqualTo(n);
         }
-        assertThat(seen).hasSize(total);
 
         setNow(DAY1.plusDays(total).atTime(9, 0));
         today(minji)
@@ -165,7 +169,25 @@ class TodayQuestionApiTest {
     }
 
     @Test
-    void 다른_커플은_따로_배정되고_번호도_따로_센다() throws Exception {
+    void 다_받은_뒤_질문이_추가되면_다음_날_이어서_받는다() throws Exception {
+        int total = (int) questionRepository.count();
+        for (int n = 1; n <= total; n++) {
+            setNow(DAY1.plusDays(n - 1).atTime(9, 0));
+            today(minji);
+        }
+        long newId = total + 1;
+        questionRepository.save(Question.of(newId, QuestionCategory.DAILY, QuestionType.TEXT, "새로 넣은 질문"));
+
+        setNow(DAY1.plusDays(total).atTime(9, 0));
+        ResultActions result = today(minji)
+                .andExpect(jsonPath("$.no").value(total + 1))
+                .andExpect(jsonPath("$.content").value("새로 넣은 질문"));
+
+        assertThat(questionIdOf(result)).isEqualTo(newId);
+    }
+
+    @Test
+    void 다른_커플은_따로_1번부터_받는다() throws Exception {
         today(minji);
         setNow(DAY1.plusDays(1).atTime(9, 0));
         today(minji).andExpect(jsonPath("$.no").value(2));
@@ -174,7 +196,8 @@ class TodayQuestionApiTest {
         User b = newUser("나", Gender.MALE);
         coupleRepository.save(Couple.connect(a, b, DAY1.atTime(8, 0)));
 
-        today(a).andExpect(jsonPath("$.no").value(1));
+        ResultActions other = today(a).andExpect(jsonPath("$.no").value(1));
+        assertThat(questionIdOf(other)).isEqualTo(1L);
     }
 
     // ---------- 답 상태 ----------
