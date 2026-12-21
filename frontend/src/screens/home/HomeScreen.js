@@ -17,6 +17,7 @@ import { feedSnack, strokePet } from '../../api/pet.js'
 import ShopScreen from '../shop/ShopScreen.js'
 import CoinScreen from '../shop/CoinScreen.js'
 import DecorScreen from '../decor/DecorScreen.js'
+import CalendarScreen from '../calendar/CalendarScreen.js'
 
 // 아직 만들지 않은 화면으로 가는 자리. 화면이 생기면 실제 이동으로 바꾼다.
 function goTo(screenName) {
@@ -73,6 +74,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
   const [shopTab, setShopTab] = useState(null) // 열린 상점의 처음 탭. null이면 닫힘
   const [coinOpen, setCoinOpen] = useState(false)
   const [decorOpen, setDecorOpen] = useState(false)
+  const [calendarOpen, setCalendarOpen] = useState(false)
   const petCare = usePetCare(home.pet, setHome, () => setShopTab('snack'))
 
   // 상점 · 코인 충전 결과(코인, 간식 수)를 홈에 반영한다
@@ -128,7 +130,10 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
         </View>
       </RoomStage>
 
-      <TabBar current="home" onPressTab={(tab) => tab.key !== 'home' && goTo(tab.label)} />
+      <TabBar
+        current="home"
+        onPressTab={(tab) => (tab.key === 'calendar' ? setCalendarOpen(true) : tab.key !== 'home' && goTo(tab.label))}
+      />
 
       <DdayScreen
         visible={ddayOpen}
@@ -160,6 +165,22 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
         onClose={() => setDecorOpen(false)}
       />
       <CoinScreen visible={coinOpen} coins={home.coins} onChange={applyWallet} onClose={() => setCoinOpen(false)} />
+      <CalendarScreen
+        visible={calendarOpen}
+        coins={home.coins}
+        hasUnread={home.unreadNotifications > 0}
+        onPressCoin={() => {
+          setCalendarOpen(false)
+          setShopTab('all')
+        }}
+        onPressBuyCoin={() => {
+          setCalendarOpen(false)
+          setCoinOpen(true)
+        }}
+        onPressNotifications={() => goTo('알림')}
+        onPressTab={(tab) => (tab.key === 'home' ? setCalendarOpen(false) : tab.key !== 'calendar' && goTo(tab.label))}
+        onClose={() => setCalendarOpen(false)}
+      />
     </View>
   )
 }

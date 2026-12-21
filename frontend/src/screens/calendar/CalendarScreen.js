@@ -1,0 +1,208 @@
+import { useMemo, useState } from 'react'
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Text } from '../../components/AppText.js'
+import TabBar from '../../components/TabBar.js'
+import { colors } from '../../theme/colors.js'
+import { formatSelectedDate, getEventsForDate, parseDateString, shiftMonth, toDateString } from '../../utils/calendar.js'
+import { todayKST } from '../../utils/dday.js'
+import TopBar from '../home/TopBar.js'
+import CalendarGrid from './CalendarGrid.js'
+import DayEventList from './DayEventList.js'
+import { CALENDAR_COLORS, createInitialCalendarEvents } from './calendarMock.js'
+
+const DEFAULT_COINS = 1240
+
+/**
+ * 공유 캘린더 메인 화면 (DL-55).
+ * 상단 공통 바(TopBar) 아래에 월간 달력 조회와 선택된 날짜의 일정 목록을 보여준다.
+ * visible이 전달되면 Modal로 열려 홈 화면 탭에서 바로 전환할 수 있고, 추후 내비게이션 연결 시에는 단독 화면으로도 쓸 수 있다.
+ */
+export default function CalendarScreen({
+  visible,
+  onClose,
+  initialEvents,
+  coins = DEFAULT_COINS,
+  hasUnread = false,
+  showTopBar = true,
+  showTabBar = true,
+  onPressCoin,
+  onPressBuyCoin,
+  onPressNotifications,
+  onPressTab,
+  onPressAddEvent,
+}) {
+  const insets = useSafeAreaInsets()
+  const today = todayKST()
+  const todayParts = parseDateString(today)
+
+  const [viewYear, setViewYear] = useState(todayParts.year)
+  const [viewMonth, setViewMonth] = useState(todayParts.month)
+  const [selectedDate, setSelectedDate] = useState(today)
+  const [events] = useState(() => initialEvents ?? createInitialCalendarEvents(today))
+
+  const selectedEvents = useMemo(() => getEventsForDate(events, selectedDate), [events, selectedDate])
+  const isCurrentMonth = viewYear === todayParts.year && viewMonth === todayParts.month
+
+  const moveMonth = (delta) => {
+    const next = shiftMonth(viewYear, viewMonth, delta)
+    setViewYear(next.year)
+    setViewMonth(next.month)
+    if (next.year === todayParts.year && next.month === todayParts.month) {
+      setSelectedDate(today)
+    } else {
+      setSelectedDate(toDateString(next.year, next.month, 1))
+    }
+  }
+
+  const handleJumpToday = () => {
+    setViewYear(todayParts.year)
+    setViewMonth(todayParts.month)
+    setSelectedDate(today)
+  }
+
+  const handleSelectDate = (cell) => {
+    setSelectedDate(cell.date)
+    if (!cell.inCurrentMonth) {
+      const target = parseDateString(cell.date)
+      setViewYear(target.year)
+      setViewMonth(target.month)
+    }
+  }
+
+  const handleAddEvent = () => {
+    if (onPressAddEvent) {
+      onPressAddEvent(selectedDate)
+      return
+    }
+    Alert.alert('일정 추가', `${formatSelectedDate(selectedDate)} 일정 등록 기능은 준비 중이에요.`)
+  }
+
+  const fallbackAction = (label) => () => Alert.alert(label, '준비 중인 화면이에요')
+
+  const handleTab = (tab) => {
+    if (onPressTab) {
+      onPressTab(tab)
+      return
+    }
+    if (tab.key === 'home') {
+      onClose?.()
+      return
+    }
+    if (tab.key !== 'calendar') {
+      Alert.alert(tab.label, '준비 중인 화면이에요')
+    }
+  }
+
+  const body = (
+    <View style={[styles.root, showTopBar && { paddingTop: insets.top }]}>
+      {showTopBar && (
+        <TopBar
+          coins={coins}
+          hasUnread={hasUnread}
+          onPressCoin={onPressCoin ?? fallbackAction('상점')}
+          onPressBuyCoin={onPressBuyCoin ?? fallbackAction('코인 충전')}
+          onPressNotifications={onPressNotifications ?? fallbackAction('알림')}
+        />
+      )}
+
+      <View style={styles.screen}>
+        <View style={styles.subHeader}>
+          <Text style={styles.title}>공유 캘린더</Text>
+          <Pressable
+            onPress={handleAddEvent}
+            hitSlop={6}
+            style={({ pressed }) => [styles.headerAddBtn, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="새 일정 추가"
+          >
+            <Text style={styles.headerAddText}>+ 일정</Text>
+          </Pressable>
+        </View>
+
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={[styles.content, !showTabBar && { paddingBottom: 24 + insets.bottom }]}
+          showsVerticalScrollIndicator={false}
+        >
+          <CalendarGrid
+            year={viewYear}
+            month={viewMonth}
+            today={today}
+            selectedDate={selectedDate}
+            events={events}
+            isCurrentMonth={isCurrentMonth}
+            onPrevMonth={() => moveMonth(-1)}
+            onNextMonth={() => moveMonth(1)}
+            onJumpToday={handleJumpToday}
+            onSelectDate={handleSelectDate}
+          />
+
+          <DayEventList
+            selectedDate={selectedDate}
+            isToday={selectedDate === today}
+            events={selectedEvents}
+            onPressAdd={handleAddEvent}
+          />
+        </ScrollView>
+      </View>
+
+      {showTabBar && <TabBar current="calendar" onPressTab={handleTab} />}
+    </View>
+  )
+
+  if (visible === undefined) return body
+
+  return (
+    <Modal visible={visible} animationType="none" statusBarTranslucent onRequestClose={onClose}>
+      {body}
+    </Modal>
+  )
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.white,
+  },
+  screen: {
+    flex: 1,
+    backgroundColor: CALENDAR_COLORS.bg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: CALENDAR_COLORS.border,
+  },
+  subHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 12,
+    paddingBottom: 10,
+    paddingHorizontal: 16,
+    backgroundColor: CALENDAR_COLORS.bg,
+  },
+  title: {
+    fontSize: 16,
+    color: colors.text,
+  },
+  headerAddBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: CALENDAR_COLORS.primary,
+  },
+  headerAddText: {
+    fontSize: 12,
+    color: colors.white,
+  },
+  pressed: {
+    opacity: 0.8,
+  },
+  scroll: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 24,
+  },
+})
