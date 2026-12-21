@@ -39,7 +39,10 @@ public enum ErrorCode {
 
     // 디데이
     NOT_COUPLED(HttpStatus.NOT_FOUND, "아직 커플로 연결되지 않았어요"),
-    START_DATE_IN_FUTURE(HttpStatus.BAD_REQUEST, "사귄 날은 오늘보다 뒤일 수 없어요");
+    START_DATE_IN_FUTURE(HttpStatus.BAD_REQUEST, "사귄 날은 오늘보다 뒤일 수 없어요"),
+
+    // 1일 1문답
+    NO_QUESTION_LEFT(HttpStatus.NOT_FOUND, "준비된 질문을 모두 받았어요. 새 질문을 기다려 주세요");
 
     private final HttpStatus status;
     private final String message;
