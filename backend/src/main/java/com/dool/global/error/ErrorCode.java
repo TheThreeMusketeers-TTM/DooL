@@ -19,6 +19,12 @@ public enum ErrorCode {
     // 회원
     USER_NOT_FOUND(HttpStatus.NOT_FOUND, "회원 정보를 찾을 수 없어요"),
 
+    // 이메일 가입·로그인
+    EMAIL_ALREADY_EXISTS(HttpStatus.CONFLICT, "이미 가입된 이메일이에요"),
+    INVALID_PASSWORD_FORMAT(HttpStatus.BAD_REQUEST, "비밀번호는 영문과 숫자를 섞어 8자 이상으로 만들어 주세요"),
+    REQUIRED_TERMS_NOT_AGREED(HttpStatus.BAD_REQUEST, "필수 약관에 동의해 주세요"),
+    LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 맞지 않아요"),
+
     // 캐릭터
     ITEM_NOT_AVAILABLE(HttpStatus.FORBIDDEN, "가지고 있지 않은 아이템이에요"),
     PARTNER_NOT_CONNECTED(HttpStatus.NOT_FOUND, "아직 연결된 상대가 없어요"),
