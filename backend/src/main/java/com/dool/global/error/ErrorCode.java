@@ -46,7 +46,11 @@ public enum ErrorCode {
     COUPLE_QUESTION_NOT_FOUND(HttpStatus.NOT_FOUND, "질문을 찾을 수 없어요"),
     ANSWER_NOT_FOUND(HttpStatus.NOT_FOUND, "답을 찾을 수 없어요"),
     ALREADY_ANSWERED(HttpStatus.CONFLICT, "이미 답한 질문이에요. 답을 고치려면 수정해 주세요"),
-    NOT_MY_ANSWER(HttpStatus.FORBIDDEN, "내 답만 고칠 수 있어요");
+    NOT_MY_ANSWER(HttpStatus.FORBIDDEN, "내 답만 고칠 수 있어요"),
+
+    // 공유 캘린더
+    CALENDAR_EVENT_NOT_FOUND(HttpStatus.NOT_FOUND, "일정을 찾을 수 없어요"),
+    NOT_MY_PERSONAL_EVENT(HttpStatus.FORBIDDEN, "상대방의 개인 일정은 수정하거나 삭제할 수 없어요");
 
     private final HttpStatus status;
     private final String message;
