@@ -1,6 +1,7 @@
 package com.dool.domain.pet.entity;
 
 import com.dool.domain.couple.entity.Couple;
+import com.dool.domain.pet.service.PetGrowth;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -46,6 +47,10 @@ public class Pet {
     @Column(nullable = false)
     private int exp;
 
+    /** 커플이 함께 쓰는 간식 수 */
+    @Column(nullable = false)
+    private int snacks;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -54,10 +59,40 @@ public class Pet {
         this.species = species;
         this.level = 1;
         this.exp = 0;
+        this.snacks = 0;
         this.createdAt = now;
     }
 
     public static Pet egg(Couple couple, PetSpecies species, LocalDateTime now) {
         return new Pet(couple, species, now);
+    }
+
+    public boolean isEgg() {
+        return level <= 1;
+    }
+
+    /** 경험치를 더한다. 넘치면 레벨이 오르고 남는 경험치는 다음 레벨로 넘긴다. 레벨이 올랐으면 true */
+    public boolean addExp(int amount) {
+        if (level >= PetGrowth.MAX_LEVEL) {
+            return false;
+        }
+        int before = level;
+        exp += amount;
+        while (level < PetGrowth.MAX_LEVEL && exp >= PetGrowth.expToNext(level)) {
+            exp -= PetGrowth.expToNext(level);
+            level++;
+        }
+        if (level >= PetGrowth.MAX_LEVEL) {
+            exp = 0;
+        }
+        return level > before;
+    }
+
+    public void useSnack() {
+        snacks--;
+    }
+
+    public void rename(String name) {
+        this.name = name;
     }
 }

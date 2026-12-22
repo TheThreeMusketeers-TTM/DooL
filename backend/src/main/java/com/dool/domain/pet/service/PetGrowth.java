@@ -5,6 +5,9 @@ public final class PetGrowth {
 
     public static final int MAX_LEVEL = 5;
     public static final int STROKES_PER_DAY = 3;
+    public static final int STROKE_EXP = 5;
+    public static final int SNACK_EXP = 20;
+    public static final int NAME_MAX_LENGTH = 8;
 
     // 이 레벨에서 다음 레벨까지 필요한 경험치 (인덱스 = 레벨)
     private static final int[] EXP_TO_NEXT = {0, 90, 700, 1500, 3000};
