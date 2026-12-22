@@ -4,14 +4,29 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import TabBar from '../../components/TabBar.js'
 import { colors } from '../../theme/colors.js'
-import { buildAutoAnniversaryEvents, buildMonthGrid, getEventsForDate, parseDateString, shiftMonth, toDateString } from '../../utils/calendar.js'
+import {
+  buildAutoAnniversaryEvents,
+  buildMonthGrid,
+  canEditCalendarEvent,
+  getEventsForDate,
+  parseDateString,
+  shiftMonth,
+  toDateString,
+} from '../../utils/calendar.js'
 import { todayKST } from '../../utils/dday.js'
 import { HOME_MOCK } from '../home/homeMock.js'
 import TopBar from '../home/TopBar.js'
 import CalendarGrid from './CalendarGrid.js'
 import DayEventList from './DayEventList.js'
 import EventFormSheet from './EventFormSheet.js'
-import { CALENDAR_CATEGORIES, CALENDAR_COLORS, createCalendarEvent, createInitialCalendarEvents } from './calendarMock.js'
+import {
+  CALENDAR_CATEGORIES,
+  CALENDAR_COLORS,
+  createCalendarEvent,
+  createInitialCalendarEvents,
+  deleteCalendarEvent,
+  updateCalendarEvent,
+} from './calendarMock.js'
 
 const DEFAULT_COINS = 1240
 
@@ -44,6 +59,7 @@ export default function CalendarScreen({
   const [selectedDate, setSelectedDate] = useState(today)
   const [events, setEvents] = useState(() => initialEvents ?? createInitialCalendarEvents(today))
   const [formOpen, setFormOpen] = useState(false)
+  const [editingEvent, setEditingEvent] = useState(null)
 
   // 현재 달력 그리드에 표시되는 날짜 범위의 100일·주년 자동 기념일을 실시간 계산한다 (DB·상태에 별도 저장 X)
   const autoAnniversaries = useMemo(() => {
@@ -96,22 +112,53 @@ export default function CalendarScreen({
       onPressAddEvent(selectedDate)
       return
     }
+    setEditingEvent(null)
     setFormOpen(true)
   }
 
+  const handleSelectEvent = (event) => {
+    // 읽기 전용 일정(자동 기념일, 상대방 개인 일정)도 상세 내용은 볼 수 있도록 시트를 연다.
+    setEditingEvent(event)
+    setFormOpen(true)
+  }
+
+  const closeForm = () => {
+    setFormOpen(false)
+    setEditingEvent(null)
+  }
+
   const handleSubmitEvent = async (draft) => {
+    if (editingEvent) {
+      if (!canEditCalendarEvent(editingEvent)) return
+      const updated = await updateCalendarEvent(editingEvent, draft)
+      const target = parseDateString(updated.eventDate)
+      setEvents((cur) => cur.map((item) => (item.id === updated.id ? updated : item)))
+      setViewYear(target.year)
+      setViewMonth(target.month)
+      setSelectedDate(updated.eventDate)
+      closeForm()
+      return
+    }
+
     const created = await createCalendarEvent(draft)
     const target = parseDateString(created.eventDate)
     setEvents((cur) => [...cur, created])
     setViewYear(target.year)
     setViewMonth(target.month)
     setSelectedDate(created.eventDate)
-    setFormOpen(false)
+    closeForm()
+  }
+
+  const handleDeleteEvent = async (targetEvent) => {
+    if (!canEditCalendarEvent(targetEvent)) return
+    await deleteCalendarEvent(targetEvent.id)
+    setEvents((cur) => cur.filter((item) => item.id !== targetEvent.id))
+    closeForm()
   }
 
   const handleRequestClose = () => {
     if (formOpen) {
-      setFormOpen(false)
+      closeForm()
       return
     }
     onClose?.()
@@ -182,6 +229,7 @@ export default function CalendarScreen({
             isToday={selectedDate === today}
             events={selectedEvents}
             onPressAdd={handleAddEvent}
+            onPressEvent={handleSelectEvent}
           />
         </ScrollView>
       </View>
@@ -191,8 +239,10 @@ export default function CalendarScreen({
       <EventFormSheet
         visible={formOpen}
         initialDate={selectedDate}
-        onCancel={() => setFormOpen(false)}
+        initialEvent={editingEvent}
+        onCancel={closeForm}
         onSubmit={handleSubmitEvent}
+        onDelete={handleDeleteEvent}
       />
     </View>
   )

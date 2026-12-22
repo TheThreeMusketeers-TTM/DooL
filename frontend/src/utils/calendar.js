@@ -321,3 +321,17 @@ export function buildAutoAnniversaryEvents(startedOn, rangeStart, rangeEnd, colo
     readOnly: true,
   }))
 }
+
+/**
+ * 일정 수정·삭제 가능 여부.
+ * - 자동 계산된 기념일(읽기 전용)은 수정·삭제 불가
+ * - 상대방의 개인 일정(PERSONAL && creatorId !== currentUserId)은 수정·삭제 불가
+ * - 커플 공동 일정(데이트·기념일·여행·기타)과 본인의 개인 일정은 수정·삭제 가능
+ */
+export function canEditCalendarEvent(event, currentUserId = 'me') {
+  if (!event || event.readOnly || event.isAutoAnniversary) return false
+  if (event.category === 'PERSONAL' && event.creatorId && event.creatorId !== currentUserId) {
+    return false
+  }
+  return true
+}

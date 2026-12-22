@@ -4,19 +4,26 @@ import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/d
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text, TextInput } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
-import { EVENT_MEMO_MAX, EVENT_TITLE_MAX, validateEventInput } from '../../utils/calendar.js'
+import { EVENT_MEMO_MAX, EVENT_TITLE_MAX, canEditCalendarEvent, formatEventRange, validateEventInput } from '../../utils/calendar.js'
 import { formatDate, fromLocalDate, toLocalDate } from '../../utils/dday.js'
 import { CALENDAR_CATEGORIES, CALENDAR_COLORS, getCategoryMeta } from './calendarMock.js'
 
 const CATEGORY_LIST = Object.values(CALENDAR_CATEGORIES)
 
 /**
- * 일정 등록 바텀 시트 (DL-56).
- * - 카테고리 태그 선택 시 해당 카테고리의 색상이 자동 지정된다.
- * - 개인 일정은 작성자(나 vs 상대방)에 따라 서로 다른 색상으로 표시된다.
- * - 필수 입력값(제목, 날짜) 미충족 시 저장 버튼을 비활성화하고, 저장 중 중복 클릭을 차단한다.
+ * 일정 등록·수정 바텀 시트 (DL-56, DL-58).
+ * - initialEvent가 없으면 등록 모드, 있으면 수정 모드로 동작하며 기존 값을 초기값으로 채운다.
+ * - 수정 모드(읽기 전용 제외)에서는 삭제 버튼이 노출되며, 반드시 확인 Alert를 거친 뒤 삭제한다.
+ * - 필수 입력값(제목, 날짜) 미충족 시 저장 버튼을 비활성화하고, 처리 중 중복 클릭을 차단한다.
  */
-export default function EventFormSheet({ visible, initialDate, initialEvent = null, onCancel, onSubmit }) {
+export default function EventFormSheet({
+  visible,
+  initialDate,
+  initialEvent = null,
+  onCancel,
+  onSubmit,
+  onDelete,
+}) {
   const insets = useSafeAreaInsets()
   const [title, setTitle] = useState('')
   const [eventDate, setEventDate] = useState(initialDate)
@@ -57,8 +64,22 @@ export default function EventFormSheet({ visible, initialDate, initialEvent = nu
 
   const effectiveEndDate = useRange ? endDate : null
   const validation = validateEventInput({ title, eventDate, endDate: effectiveEndDate })
-  const selectedCategoryMeta = getCategoryMeta(category, null, initialEvent?.creatorId ?? 'me')
+  const isEditMode = Boolean(initialEvent)
+  const isReadOnly = Boolean(isEditMode && !canEditCalendarEvent(initialEvent))
+  const isPartnerSharedEvent = Boolean(isEditMode && initialEvent?.creatorId && initialEvent.creatorId !== 'me')
+  const availableCategories = isPartnerSharedEvent
+    ? CATEGORY_LIST.filter((item) => item.key !== 'PERSONAL')
+    : CATEGORY_LIST
+  const isAutoAnniv = Boolean(initialEvent?.isAutoAnniversary || initialEvent?.readOnly)
+  const canDelete = Boolean(isEditMode && !isReadOnly && onDelete)
+  const selectedCategoryMeta = getCategoryMeta(
+    category,
+    isReadOnly ? initialEvent?.colorCode : null,
+    initialEvent?.creatorId ?? 'me',
+  )
   const colorCode = selectedCategoryMeta.color
+  const readOnlyRange = initialEvent ? formatEventRange(initialEvent.eventDate, initialEvent.endDate) : null
+  const sheetHeading = isReadOnly ? '일정 상세' : isEditMode ? '일정 수정' : '새 일정 추가'
 
   const handleToggleRange = () => {
     setIosPicker(null)
@@ -117,6 +138,32 @@ export default function EventFormSheet({ visible, initialDate, initialEvent = nu
     }
   }
 
+  const runDelete = async () => {
+    if (!canDelete || submittingRef.current) return
+    submittingRef.current = true
+    setSubmitting(true)
+    try {
+      await onDelete(initialEvent)
+    } catch {
+      Alert.alert('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.')
+    } finally {
+      submittingRef.current = false
+      setSubmitting(false)
+    }
+  }
+
+  const handlePressDelete = () => {
+    if (!canDelete || submittingRef.current) return
+    Alert.alert(
+      '일정을 삭제할까요?',
+      `"${initialEvent.title}" 일정을 삭제하면 되돌릴 수 없어요.`,
+      [
+        { text: '취소', style: 'cancel' },
+        { text: '삭제', style: 'destructive', onPress: runDelete },
+      ],
+    )
+  }
+
   return (
     <Modal
       visible={visible}
@@ -141,7 +188,7 @@ export default function EventFormSheet({ visible, initialDate, initialEvent = nu
           <View style={styles.header}>
             <View style={styles.headerLeft}>
               <View style={[styles.headerColorDot, { backgroundColor: colorCode }]} />
-              <Text style={styles.sheetTitle}>{initialEvent ? '일정 수정' : '새 일정 추가'}</Text>
+              <Text style={styles.sheetTitle}>{sheetHeading}</Text>
             </View>
             <Pressable
               onPress={onCancel}
@@ -155,12 +202,73 @@ export default function EventFormSheet({ visible, initialDate, initialEvent = nu
             </Pressable>
           </View>
 
-          <ScrollView
-            style={styles.formScroll}
-            contentContainerStyle={styles.formContent}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-          >
+          {isReadOnly ? (
+            <>
+              <ScrollView
+                style={styles.formScroll}
+                contentContainerStyle={styles.readOnlyContent}
+                showsVerticalScrollIndicator={false}
+              >
+                <View style={styles.readOnlyBadgeRow}>
+                  <View style={[styles.readOnlyCategoryChip, { backgroundColor: selectedCategoryMeta.softBg }]}>
+                    <View style={[styles.categoryDot, { backgroundColor: colorCode }]} />
+                    <Text style={[styles.categoryChipText, { color: selectedCategoryMeta.textColor }]}>
+                      {isAutoAnniv ? '♥ 기념일' : selectedCategoryMeta.label}
+                    </Text>
+                  </View>
+                  {isAutoAnniv ? (
+                    <View style={styles.readOnlyTag}>
+                      <Text style={styles.readOnlyTagText}>자동 기념일</Text>
+                    </View>
+                  ) : initialEvent?.creatorName ? (
+                    <Text style={styles.readOnlyCreator}>{initialEvent.creatorName}님의 일정</Text>
+                  ) : null}
+                </View>
+
+                <Text style={styles.readOnlyTitle}>{initialEvent.title}</Text>
+
+                <View style={styles.readOnlyRow}>
+                  <Text style={styles.readOnlyLabel}>날짜</Text>
+                  <Text style={styles.readOnlyValue}>
+                    {readOnlyRange ? readOnlyRange : formatDate(initialEvent.eventDate)}
+                  </Text>
+                </View>
+
+                <View style={styles.readOnlyRow}>
+                  <Text style={styles.readOnlyLabel}>메모</Text>
+                  <Text style={[styles.readOnlyValue, !initialEvent.memo && styles.readOnlyEmpty]}>
+                    {initialEvent.memo || '등록된 메모가 없어요.'}
+                  </Text>
+                </View>
+
+                <View style={styles.readOnlyNotice}>
+                  <Text style={styles.readOnlyNoticeText}>
+                    {isAutoAnniv
+                      ? '사귄 날짜를 기준으로 자동 계산된 기념일은 수정·삭제할 수 없어요.'
+                      : `${initialEvent?.creatorName || '상대방'}님의 개인 일정은 내용 확인만 가능해요.`}
+                  </Text>
+                </View>
+              </ScrollView>
+
+              <View style={styles.footer}>
+                <Pressable
+                  onPress={onCancel}
+                  style={({ pressed }) => [styles.footerBtn, styles.saveBtn, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                  accessibilityLabel="닫기"
+                >
+                  <Text style={styles.saveBtnText}>닫기</Text>
+                </Pressable>
+              </View>
+            </>
+          ) : (
+            <>
+              <ScrollView
+                style={styles.formScroll}
+                contentContainerStyle={styles.formContent}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+              >
             {/* 일정 제목 */}
             <View style={styles.fieldGroup}>
               <View style={styles.labelRow}>
@@ -267,7 +375,7 @@ export default function EventFormSheet({ visible, initialDate, initialEvent = nu
             <View style={styles.fieldGroup}>
               <Text style={styles.fieldLabel}>카테고리</Text>
               <View style={styles.categoryWrap}>
-                {CATEGORY_LIST.map((item) => {
+                {availableCategories.map((item) => {
                   const active = item.key === category
                   return (
                     <Pressable
@@ -316,6 +424,22 @@ export default function EventFormSheet({ visible, initialDate, initialEvent = nu
           </ScrollView>
 
           <View style={styles.footer}>
+            {canDelete ? (
+              <Pressable
+                onPress={handlePressDelete}
+                disabled={submitting}
+                style={({ pressed }) => [
+                  styles.deleteBtn,
+                  submitting && styles.disabledBtn,
+                  pressed && !submitting && styles.pressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="일정 삭제"
+              >
+                <Text style={styles.deleteBtnText}>삭제</Text>
+              </Pressable>
+            ) : null}
+
             <Pressable
               onPress={onCancel}
               disabled={submitting}
@@ -326,26 +450,28 @@ export default function EventFormSheet({ visible, initialDate, initialEvent = nu
               <Text style={styles.cancelBtnText}>취소</Text>
             </Pressable>
 
-            <Pressable
-              onPress={handleSave}
-              disabled={!validation.valid || submitting}
-              style={({ pressed }) => [
-                styles.footerBtn,
-                styles.saveBtn,
-                (!validation.valid || submitting) && styles.saveBtnDisabled,
-                pressed && validation.valid && !submitting && styles.pressed,
-              ]}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !validation.valid || submitting }}
-              accessibilityLabel="일정 저장"
-            >
-              {submitting ? (
-                <ActivityIndicator size="small" color={colors.white} />
-              ) : (
-                <Text style={styles.saveBtnText}>저장하기</Text>
-              )}
-            </Pressable>
-          </View>
+                <Pressable
+                  onPress={handleSave}
+                  disabled={!validation.valid || submitting}
+                  style={({ pressed }) => [
+                    styles.footerBtn,
+                    styles.saveBtn,
+                    (!validation.valid || submitting) && styles.saveBtnDisabled,
+                    pressed && validation.valid && !submitting && styles.pressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: !validation.valid || submitting }}
+                  accessibilityLabel={isEditMode ? '일정 수정 저장' : '일정 저장'}
+                >
+                  {submitting ? (
+                    <ActivityIndicator size="small" color={colors.white} />
+                  ) : (
+                    <Text style={styles.saveBtnText}>{isEditMode ? '수정 저장' : '저장하기'}</Text>
+                  )}
+                </Pressable>
+              </View>
+            </>
+          )}
         </View>
       </KeyboardAvoidingView>
     </Modal>
@@ -576,6 +702,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  deleteBtn: {
+    height: 46,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#FFF5F5',
+    borderWidth: 1,
+    borderColor: '#FFC9C9',
+  },
+  deleteBtnText: {
+    fontSize: 13,
+    color: colors.danger,
+  },
   cancelBtn: {
     backgroundColor: CALENDAR_COLORS.bg,
     borderWidth: 1,
@@ -600,5 +740,75 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.82,
+  },
+  readOnlyContent: {
+    gap: 14,
+    paddingBottom: 14,
+  },
+  readOnlyBadgeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  readOnlyCategoryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  readOnlyTag: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#F2C6D5',
+    backgroundColor: '#FFF9FB',
+  },
+  readOnlyTagText: {
+    fontSize: 10,
+    color: '#A83F62',
+  },
+  readOnlyCreator: {
+    fontSize: 12,
+    color: colors.muted,
+  },
+  readOnlyTitle: {
+    fontSize: 17,
+    color: colors.text,
+    lineHeight: 24,
+  },
+  readOnlyRow: {
+    gap: 5,
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: CALENDAR_COLORS.border,
+    backgroundColor: CALENDAR_COLORS.bg,
+  },
+  readOnlyLabel: {
+    fontSize: 11,
+    color: colors.muted,
+  },
+  readOnlyValue: {
+    fontSize: 13,
+    color: colors.text,
+    lineHeight: 20,
+  },
+  readOnlyEmpty: {
+    color: colors.faint,
+  },
+  readOnlyNotice: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 10,
+    backgroundColor: CALENDAR_COLORS.primarySoft,
+  },
+  readOnlyNoticeText: {
+    fontSize: 11,
+    color: CALENDAR_COLORS.primary,
+    lineHeight: 16,
   },
 })

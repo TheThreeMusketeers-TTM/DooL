@@ -2,16 +2,17 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import LineIcon from '../../components/icons/LineIcon.js'
 import { colors } from '../../theme/colors.js'
-import { formatEventRange, formatSelectedDate } from '../../utils/calendar.js'
+import { canEditCalendarEvent, formatEventRange, formatSelectedDate } from '../../utils/calendar.js'
 import { CALENDAR_COLORS, getCategoryMeta } from './calendarMock.js'
 
-function EventCard({ event }) {
+function EventCard({ event, onPress }) {
   const category = getCategoryMeta(event.category, event.colorCode, event.creatorId)
   const rangeLabel = formatEventRange(event.eventDate, event.endDate)
   const isAuto = Boolean(event.isAutoAnniversary || event.readOnly)
+  const editable = canEditCalendarEvent(event)
 
-  return (
-    <View style={[styles.eventCard, isAuto && styles.autoEventCard]}>
+  const content = (
+    <>
       <View style={[styles.colorBar, { backgroundColor: category.color }]} />
       <View style={styles.eventBody}>
         <View style={styles.metaRow}>
@@ -29,7 +30,10 @@ function EventCard({ event }) {
             ) : null}
             {rangeLabel ? <Text style={styles.rangeText}>{rangeLabel}</Text> : null}
           </View>
-          {!isAuto && event.creatorName ? <Text style={styles.creatorText}>{event.creatorName}</Text> : null}
+          <View style={styles.metaRight}>
+            {!isAuto && event.creatorName ? <Text style={styles.creatorText}>{event.creatorName}</Text> : null}
+            {onPress ? <Text style={styles.editHint}>›</Text> : null}
+          </View>
         </View>
         <Text style={styles.eventTitle} numberOfLines={1}>
           {event.title}
@@ -40,7 +44,22 @@ function EventCard({ event }) {
           </Text>
         ) : null}
       </View>
-    </View>
+    </>
+  )
+
+  if (!onPress) {
+    return <View style={[styles.eventCard, isAuto && styles.autoEventCard]}>{content}</View>
+  }
+
+  return (
+    <Pressable
+      onPress={() => onPress(event)}
+      style={({ pressed }) => [styles.eventCard, isAuto && styles.autoEventCard, pressed && styles.eventCardPressed]}
+      accessibilityRole="button"
+      accessibilityLabel={editable ? `${event.title}, 수정 또는 삭제` : `${event.title}, 상세 보기`}
+    >
+      {content}
+    </Pressable>
   )
 }
 
@@ -68,7 +87,7 @@ function EmptyState({ onPressAdd }) {
  * 선택된 날짜의 일정 목록 패널.
  * 일정이 없으면 빈 상태 안내 문구와 일정 추가 유도 버튼을 보여준다.
  */
-export default function DayEventList({ selectedDate, isToday, events, onPressAdd }) {
+export default function DayEventList({ selectedDate, isToday, events, onPressAdd, onPressEvent }) {
   return (
     <View style={styles.section}>
       <View style={styles.sectionHeader}>
@@ -100,7 +119,7 @@ export default function DayEventList({ selectedDate, isToday, events, onPressAdd
       ) : (
         <View style={styles.list}>
           {events.map((event) => (
-            <EventCard key={event.id} event={event} />
+            <EventCard key={event.id} event={event} onPress={onPressEvent} />
           ))}
         </View>
       )}
@@ -173,6 +192,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#FFF9FB',
     borderColor: '#F3CFD9',
   },
+  eventCardPressed: {
+    backgroundColor: CALENDAR_COLORS.bg,
+  },
   colorBar: {
     width: 4,
     borderRadius: 2,
@@ -229,6 +251,16 @@ const styles = StyleSheet.create({
   creatorText: {
     fontSize: 11,
     color: colors.muted,
+  },
+  metaRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  editHint: {
+    fontSize: 15,
+    lineHeight: 16,
+    color: colors.faint,
   },
   eventTitle: {
     fontSize: 14,

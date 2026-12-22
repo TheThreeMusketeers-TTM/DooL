@@ -232,3 +232,40 @@ export async function createCalendarEvent({ title, eventDate, endDate, category,
     memo: trimmedMemo || null,
   }
 }
+
+/**
+ * 등록된 일정 수정 (목 구현).
+ * 추후 DL-60(API 연결)에서 이 함수 내부만 PATCH/PUT /api/calendar/events/:id 요청으로 교체한다.
+ */
+export async function updateCalendarEvent(existingEvent, { title, eventDate, endDate, category, colorCode, memo }) {
+  await new Promise((resolve) => setTimeout(resolve, MOCK_SAVE_DELAY_MS))
+  const creatorId = existingEvent.creatorId ?? 'me'
+  // 상대방이 만든 공동 일정을 개인 일정으로 바꿔 잠기는 상황을 방지한다.
+  const isPartnerShared = creatorId !== 'me' && existingEvent.category !== 'PERSONAL'
+  const safeCategory = isPartnerShared && category === 'PERSONAL' ? existingEvent.category : category
+  const meta = getCategoryMeta(safeCategory, isPartnerShared && category === 'PERSONAL' ? null : colorCode, creatorId)
+  const normalizedEnd = endDate && endDate > eventDate ? endDate : null
+  const trimmedMemo = String(memo ?? '').trim()
+
+  const updated = {
+    ...existingEvent,
+    category: meta.key,
+    colorCode: meta.color,
+    title: String(title).trim(),
+    eventDate,
+    memo: trimmedMemo || null,
+  }
+  if (normalizedEnd) updated.endDate = normalizedEnd
+  else delete updated.endDate
+
+  return updated
+}
+
+/**
+ * 등록된 일정 삭제 (목 구현).
+ * 추후 DL-60(API 연결)에서 이 함수 내부만 DELETE /api/calendar/events/:id 요청으로 교체한다.
+ */
+export async function deleteCalendarEvent(eventId) {
+  await new Promise((resolve) => setTimeout(resolve, MOCK_SAVE_DELAY_MS))
+  return { id: eventId }
+}
