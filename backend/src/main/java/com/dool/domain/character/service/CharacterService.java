@@ -12,6 +12,7 @@ import com.dool.domain.user.entity.User;
 import com.dool.domain.user.repository.UserRepository;
 import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
@@ -82,8 +83,20 @@ public class CharacterService {
         return toResponse(parts, colors);
     }
 
+    /** 여러 사람의 캐릭터를 쿼리 한 번으로 구한다 */
+    public Map<Long, CharacterResponse> looksOf(Collection<User> users) {
+        List<Long> ids = users.stream().map(User::getId).toList();
+        Map<Long, List<UserEquip>> rowsByUser = userEquipRepository.findByUserIdIn(ids).stream()
+                .collect(Collectors.groupingBy(row -> row.getUser().getId()));
+        return users.stream().collect(Collectors.toMap(
+                User::getId, user -> lookOf(user, rowsByUser.getOrDefault(user.getId(), List.of()))));
+    }
+
     private CharacterResponse lookOf(User user) {
-        List<UserEquip> rows = userEquipRepository.findByUserId(user.getId());
+        return lookOf(user, userEquipRepository.findByUserId(user.getId()));
+    }
+
+    private CharacterResponse lookOf(User user, List<UserEquip> rows) {
         if (rows.isEmpty()) {
             Gender body = user.getGender() != null ? user.getGender() : FALLBACK_BODY;
             return toResponse(new EnumMap<>(BaseItems.defaultsFor(body)), Map.of());
