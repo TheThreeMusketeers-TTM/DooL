@@ -10,6 +10,7 @@ import com.dool.global.error.ErrorCode;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -54,6 +55,15 @@ public class CalendarEventController {
             @PathVariable Long eventId,
             @Valid @RequestBody CalendarEventRequest request) {
         return calendarEventService.update(userId, eventId, request);
+    }
+
+    /** 일정 삭제 */
+    @DeleteMapping("/{eventId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(
+            @LoginUserId Long userId,
+            @PathVariable Long eventId) {
+        calendarEventService.delete(userId, eventId);
     }
 
     private static int parseRequiredInt(String raw) {

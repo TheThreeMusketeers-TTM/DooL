@@ -103,6 +103,20 @@ public class CalendarEventService {
         return CalendarEventResponse.of(event, userId);
     }
 
+    /**
+     * 일정 삭제.
+     * 공동 일정은 커플 모두 삭제할 수 있고, 개인 일정(PERSONAL)은 작성자 본인만 삭제할 수 있다.
+     */
+    @Transactional
+    public void delete(Long userId, Long eventId) {
+        Couple couple = findCouple(userId);
+        CalendarEvent event = findEvent(couple, eventId);
+        if (!event.isEditableBy(userId)) {
+            throw new BusinessException(ErrorCode.NOT_MY_PERSONAL_EVENT);
+        }
+        calendarEventRepository.delete(event);
+    }
+
     private Couple findCouple(Long userId) {
         return coupleRepository.findByMember(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_COUPLED));

@@ -2,6 +2,7 @@ package com.dool.domain.calendar;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -529,6 +530,85 @@ class CalendarEventApiTest {
                 .andExpect(jsonPath("$.code").value("NOT_COUPLED"));
     }
 
+    // ---------- 일정 삭제 (D) ----------
+
+    @Test
+    void 일정을_삭제하면_204를_반환하고_조회_목록에서_사라진다() throws Exception {
+        long eventId = eventIdOf(create(minji, """
+                {"title":"파스타 데이트","startDate":"2026-12-22","category":"DATE"}
+                """).andExpect(status().isCreated()));
+
+        remove(minji, eventId).andExpect(status().isNoContent());
+
+        assertThat(calendarEventRepository.findById(eventId)).isEmpty();
+        monthly(minji, 2026, 12)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.events").isEmpty());
+
+        // 이미 삭제된 일정을 다시 삭제하면 404
+        remove(minji, eventId)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CALENDAR_EVENT_NOT_FOUND"));
+    }
+
+    @Test
+    void 공동_일정은_상대방도_삭제할_수_있다() throws Exception {
+        long eventId = eventIdOf(create(minji, """
+                {"title":"함께 가는 여행","startDate":"2026-12-24","endDate":"2026-12-26","category":"TRAVEL"}
+                """).andExpect(status().isCreated()));
+
+        remove(junho, eventId).andExpect(status().isNoContent());
+        assertThat(calendarEventRepository.findById(eventId)).isEmpty();
+    }
+
+    @Test
+    void 개인_일정은_작성자만_삭제할_수_있고_상대방은_NOT_MY_PERSONAL_EVENT() throws Exception {
+        long junhoPersonalId = eventIdOf(create(junho, """
+                {"title":"준호 병원","startDate":"2026-12-22","category":"PERSONAL"}
+                """).andExpect(status().isCreated()));
+
+        // 민지(상대방)가 삭제 시도 → 403 차단
+        remove(minji, junhoPersonalId)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("NOT_MY_PERSONAL_EVENT"));
+        assertThat(calendarEventRepository.findById(junhoPersonalId)).isPresent();
+
+        // 준호(작성자)가 삭제 → 204 성공
+        remove(junho, junhoPersonalId).andExpect(status().isNoContent());
+        assertThat(calendarEventRepository.findById(junhoPersonalId)).isEmpty();
+    }
+
+    @Test
+    void 없는_일정이나_다른_커플의_일정은_삭제할_수_없다() throws Exception {
+        User a = newUser("가", Gender.FEMALE);
+        User b = newUser("나", Gender.MALE);
+        coupleRepository.save(Couple.connect(a, b, NOW.minusDays(5)));
+        long othersEventId = eventIdOf(create(a, """
+                {"title":"남의 일정","startDate":"2026-12-22","category":"DATE"}
+                """).andExpect(status().isCreated()));
+
+        remove(minji, othersEventId)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CALENDAR_EVENT_NOT_FOUND"));
+        assertThat(calendarEventRepository.findById(othersEventId)).isPresent();
+
+        remove(minji, 999999L)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CALENDAR_EVENT_NOT_FOUND"));
+    }
+
+    @Test
+    void 커플이_아니면_삭제도_NOT_COUPLED() throws Exception {
+        User single = newUser("혼자", Gender.FEMALE);
+        long eventId = eventIdOf(create(minji, """
+                {"title":"데이트","startDate":"2026-12-22","category":"DATE"}
+                """).andExpect(status().isCreated()));
+
+        remove(single, eventId)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_COUPLED"));
+    }
+
     // ---------- 도우미 ----------
 
     private void setNow(LocalDateTime seoulTime) {
@@ -547,6 +627,11 @@ class CalendarEventApiTest {
                 .header("Authorization", bearer(user))
                 .param("year", String.valueOf(year))
                 .param("month", String.valueOf(month)));
+    }
+
+    private ResultActions remove(User user, long eventId) throws Exception {
+        return mockMvc.perform(delete("/api/calendar/events/" + eventId)
+                .header("Authorization", bearer(user)));
     }
 
     private ResultActions update(User user, long eventId, String body) throws Exception {
