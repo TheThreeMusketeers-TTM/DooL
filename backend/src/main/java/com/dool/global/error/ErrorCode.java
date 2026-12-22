@@ -46,7 +46,13 @@ public enum ErrorCode {
     COUPLE_QUESTION_NOT_FOUND(HttpStatus.NOT_FOUND, "질문을 찾을 수 없어요"),
     ANSWER_NOT_FOUND(HttpStatus.NOT_FOUND, "답을 찾을 수 없어요"),
     ALREADY_ANSWERED(HttpStatus.CONFLICT, "이미 답한 질문이에요. 답을 고치려면 수정해 주세요"),
-    NOT_MY_ANSWER(HttpStatus.FORBIDDEN, "내 답만 고칠 수 있어요");
+    NOT_MY_ANSWER(HttpStatus.FORBIDDEN, "내 답만 고칠 수 있어요"),
+
+    // 답글 · 콕 찌르기
+    REPLY_BEFORE_BOTH_ANSWERED(HttpStatus.CONFLICT, "둘 다 답한 뒤에 답글을 달 수 있어요"),
+    POKE_NEEDS_MY_ANSWER(HttpStatus.CONFLICT, "내가 먼저 답해야 콕 찌를 수 있어요"),
+    PARTNER_ALREADY_ANSWERED(HttpStatus.CONFLICT, "상대가 이미 답했어요"),
+    POKE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "콕 찌르기는 하루 3번까지예요");
 
     private final HttpStatus status;
     private final String message;
