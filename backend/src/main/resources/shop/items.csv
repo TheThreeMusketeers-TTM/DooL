@@ -1,0 +1,44 @@
+code,category,sub,price,snacks,startDate,spriteKey,name
+hair-bob,CHARACTER,HAIR,0,0,2026-11-01,hair/BOB,단발머리
+hair-short,CHARACTER,HAIR,0,0,2026-11-01,hair/SHORT,짧은 머리
+outfit-tee,CHARACTER,TOP,0,0,2026-11-01,outfit/TEE_FEMALE;outfit/TEE_MALE,기본 티셔츠
+bottom-shorts,CHARACTER,BOTTOM,0,0,2026-12-10,bottom/SHORTS,기본 반바지
+dress-sky,CHARACTER,TOP,280,0,2026-12-17,outfit/DRESS_SKY,민소매 원피스
+shoes-sneakers,CHARACTER,SHOES,160,0,2026-12-05,shoes/SNEAKERS,운동화
+acc-hairpin,CHARACTER,ACCESSORY,90,0,2026-11-25,accessory/HAIRPIN_HEART,하트 머리핀
+hair-long,CHARACTER,HAIR,220,0,2026-12-19,hair/LONG,긴 생머리
+hair-bun,CHARACTER,HAIR,220,0,2026-12-19,hair/BUN,똥머리
+hair-curly,CHARACTER,HAIR,220,0,2026-12-19,hair/CURLY,곱슬 파마
+outfit-hoodie,CHARACTER,TOP,260,0,2026-12-19,outfit/HOODIE_FEMALE;outfit/HOODIE_MALE,후드티
+outfit-shirt,CHARACTER,TOP,240,0,2026-12-19,outfit/SHIRT_FEMALE;outfit/SHIRT_MALE,셔츠
+outfit-knit,CHARACTER,TOP,260,0,2026-12-19,outfit/KNIT_FEMALE;outfit/KNIT_MALE,니트
+bottom-pants,CHARACTER,BOTTOM,220,0,2026-12-19,bottom/PANTS,청바지
+bottom-skirt,CHARACTER,BOTTOM,220,0,2026-12-19,bottom/SKIRT,체크 치마
+shoes-loafers,CHARACTER,SHOES,180,0,2026-12-19,shoes/LOAFERS,구두
+shoes-boots,CHARACTER,SHOES,200,0,2026-12-19,shoes/BOOTS,장화
+acc-glasses,CHARACTER,ACCESSORY,120,0,2026-12-19,accessory/GLASSES,동그란 안경
+acc-ribbon,CHARACTER,ACCESSORY,120,0,2026-12-19,accessory/RIBBON_BOW,리본 머리띠
+pet-ribbon,PET,,150,0,2026-12-12,pet_accessory/RIBBON,리본
+pet-beanie,PET,,200,0,2026-11-20,pet_accessory/BEANIE,털모자
+pet-scarf,PET,,180,0,2026-11-20,pet_accessory/SCARF,목도리
+room-garland,ROOM,FURNITURE,250,0,2026-12-15,furniture/GARLAND,가랜드
+room-frame-photo,ROOM,FURNITURE,180,0,2026-11-10,furniture/FRAME_PHOTO,사진 액자
+room-frame-heart,ROOM,FURNITURE,150,0,2026-11-10,furniture/FRAME_HEART,하트 액자
+room-shelf,ROOM,FURNITURE,300,0,2026-11-10,furniture/SHELF_BOOKS,책 선반
+room-lamp,ROOM,FURNITURE,350,0,2026-12-08,furniture/FLOOR_LAMP,스탠드 조명
+room-bed,ROOM,FURNITURE,500,0,2026-12-19,furniture/BED,침대
+room-sofa,ROOM,FURNITURE,450,0,2026-12-19,furniture/SOFA,소파
+room-desk,ROOM,FURNITURE,400,0,2026-12-19,furniture/DESK,책상과 의자
+room-plant-tall,ROOM,FURNITURE,200,0,2026-12-19,furniture/PLANT_TALL,큰 화분
+room-clock,ROOM,FURNITURE,150,0,2026-12-19,furniture/CLOCK,벽시계
+room-cushion,ROOM,FURNITURE,100,0,2026-12-19,furniture/CUSHION,방석
+room-rug,ROOM,FURNITURE,0,0,2026-11-01,furniture/RUG_ROUND,동그란 러그
+room-plant,ROOM,FURNITURE,80,0,2026-12-19,furniture/PLANT_SMALL,작은 화분
+room-wall-flower-stripe,ROOM,WALL,400,0,2026-12-11,wall/WALL_FLOWER_STRIPE,꽃 줄무늬 벽지
+room-floor-long-plank,ROOM,FLOOR,400,0,2026-11-28,floor/FLOOR_LONG_PLANK,긴 널판 바닥
+snack-1,SNACK,,30,1,2026-11-01,,간식 1개
+snack-5,SNACK,,130,5,2026-11-01,,간식 5개
+snack-12,SNACK,,290,12,2026-12-10,,간식 12개
+letter-basic,LETTER,,0,0,2026-11-01,letter/BASIC,기본 편지지
+letter-heart,LETTER,,100,0,2026-12-14,letter/HEART,하트 편지지
+letter-snow,LETTER,,120,0,2026-12-16,letter/SNOW,눈 오는 날 편지지
