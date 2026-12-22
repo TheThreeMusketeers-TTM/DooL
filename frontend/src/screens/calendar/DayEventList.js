@@ -8,20 +8,28 @@ import { CALENDAR_COLORS, getCategoryMeta } from './calendarMock.js'
 function EventCard({ event }) {
   const category = getCategoryMeta(event.category, event.colorCode, event.creatorId)
   const rangeLabel = formatEventRange(event.eventDate, event.endDate)
+  const isAuto = Boolean(event.isAutoAnniversary || event.readOnly)
 
   return (
-    <View style={styles.eventCard}>
+    <View style={[styles.eventCard, isAuto && styles.autoEventCard]}>
       <View style={[styles.colorBar, { backgroundColor: category.color }]} />
       <View style={styles.eventBody}>
         <View style={styles.metaRow}>
           <View style={styles.metaLeft}>
             <View style={[styles.categoryChip, { backgroundColor: category.softBg }]}>
               <View style={[styles.categoryDot, { backgroundColor: category.color }]} />
-              <Text style={[styles.categoryLabel, { color: category.textColor }]}>{category.label}</Text>
+              <Text style={[styles.categoryLabel, { color: category.textColor }]}>
+                {isAuto ? '♥ 기념일' : category.label}
+              </Text>
             </View>
+            {isAuto ? (
+              <View style={styles.autoBadge}>
+                <Text style={styles.autoBadgeText}>자동 기념일</Text>
+              </View>
+            ) : null}
             {rangeLabel ? <Text style={styles.rangeText}>{rangeLabel}</Text> : null}
           </View>
-          {event.creatorName ? <Text style={styles.creatorText}>{event.creatorName}</Text> : null}
+          {!isAuto && event.creatorName ? <Text style={styles.creatorText}>{event.creatorName}</Text> : null}
         </View>
         <Text style={styles.eventTitle} numberOfLines={1}>
           {event.title}
@@ -161,6 +169,10 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 12,
   },
+  autoEventCard: {
+    backgroundColor: '#FFF9FB',
+    borderColor: '#F3CFD9',
+  },
   colorBar: {
     width: 4,
     borderRadius: 2,
@@ -201,6 +213,18 @@ const styles = StyleSheet.create({
   },
   categoryLabel: {
     fontSize: 10,
+  },
+  autoBadge: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: '#F2C6D5',
+    backgroundColor: colors.white,
+  },
+  autoBadgeText: {
+    fontSize: 10,
+    color: '#A83F62',
   },
   creatorText: {
     fontSize: 11,

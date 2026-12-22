@@ -25,6 +25,10 @@ function toDayNumber(dateStr) {
   return Date.UTC(year, month - 1, day) / DAY_MS
 }
 
+function fromDayNumber(dayNum) {
+  return new Date(dayNum * DAY_MS).toISOString().slice(0, 10)
+}
+
 // 일정의 종료일 (endDate가 없거나 시작일보다 이전이면 시작일과 같은 하루 일정으로 취급)
 export function getEventEndDate(event) {
   if (event.endDate && event.endDate >= event.eventDate) return event.endDate
@@ -109,12 +113,15 @@ export function buildMonthGrid(year, month) {
   return cells
 }
 
-// 특정 날짜에 걸치는 모든 일정(단일 + 연속 일정 포함)을 돌려준다.
-// 연속 일정이 위에 오고, 같은 조건이면 시작일·ID 순으로 정렬한다.
+// 특정 날짜에 걸치는 모든 일정(자동 기념일 + 단일/연속 일정 포함)을 돌려준다.
+// 자동 기념일 → 연속 일정 → 일반 일정 순으로 정렬한다.
 export function getEventsForDate(events, dateStr) {
   return events
     .filter((event) => event.eventDate <= dateStr && dateStr <= getEventEndDate(event))
     .sort((a, b) => {
+      const autoA = a.isAutoAnniversary ? 1 : 0
+      const autoB = b.isAutoAnniversary ? 1 : 0
+      if (autoA !== autoB) return autoB - autoA
       const spanA = toDayNumber(getEventEndDate(a)) - toDayNumber(a.eventDate)
       const spanB = toDayNumber(getEventEndDate(b)) - toDayNumber(b.eventDate)
       if (spanA !== spanB) return spanB - spanA
@@ -236,4 +243,81 @@ export function validateEventInput({ title, eventDate, endDate }) {
     }
   }
   return { valid: true, field: null, message: null }
+}
+
+/**
+ * 사귄 날짜(startedOn) 기준으로 [rangeStart, rangeEnd] 범위에 포함되는
+ * 100일 단위(100일, 200일, ...)와 N주년(1주년, 2주년, ...) 기념일을 계산한다.
+ * - 홈 화면 D-Day(utils/dday.js)와 동일한 기준: 사귄 날 = D+1, 100일 = 사귄 날 + 99일
+ * - 윤년 2월 29일 시작 시 평년 주년은 2월 28일로 처리한다.
+ * @returns {Array<{ key: string, kind: 'day'|'year', count: number, label: string, date: string }>}
+ */
+export function getAnniversariesInRange(startedOn, rangeStart, rangeEnd) {
+  if (!isValidDateString(startedOn) || !isValidDateString(rangeStart) || !isValidDateString(rangeEnd)) {
+    return []
+  }
+  if (rangeEnd < startedOn || rangeEnd < rangeStart) return []
+
+  const startDay = toDayNumber(startedOn)
+  const rangeStartDay = toDayNumber(rangeStart)
+  const rangeEndDay = toDayNumber(rangeEnd)
+  const result = []
+
+  // 100일 단위 (100일 = startDay + 99)
+  const minMultiple = Math.max(100, Math.ceil((rangeStartDay - startDay + 1) / 100) * 100)
+  for (let n = minMultiple; startDay + n - 1 <= rangeEndDay; n += 100) {
+    result.push({
+      key: `d${n}`,
+      kind: 'day',
+      count: n,
+      label: `${n}일`,
+      date: fromDayNumber(startDay + n - 1),
+    })
+  }
+
+  // N주년 (윤년 2월 29일 시작 → 평년 2월 28일)
+  const startParts = parseDateString(startedOn)
+  const rangeStartYear = parseDateString(rangeStart).year
+  const rangeEndYear = parseDateString(rangeEnd).year
+  const firstYear = Math.max(startParts.year + 1, rangeStartYear)
+
+  for (let y = firstYear; y <= rangeEndYear; y++) {
+    const years = y - startParts.year
+    const lastDay = new Date(Date.UTC(y, startParts.month, 0)).getUTCDate()
+    const date = toDateString(y, startParts.month, Math.min(startParts.day, lastDay))
+    if (date >= rangeStart && date <= rangeEnd) {
+      result.push({
+        key: `y${years}`,
+        kind: 'year',
+        count: years,
+        label: `${years}주년`,
+        date,
+      })
+    }
+  }
+
+  result.sort((a, b) => a.date.localeCompare(b.date) || a.key.localeCompare(b.key))
+  return result
+}
+
+/**
+ * 계산된 100일·주년 기념일을 캘린더 표시용 읽기 전용 가상 일정 객체로 변환한다.
+ * DB나 사용자 일정 상태에 저장하지 않고 조회 시 실시간으로 합쳐 표시한다.
+ */
+export function buildAutoAnniversaryEvents(startedOn, rangeStart, rangeEnd, colorCode = '#E98AA6') {
+  const list = getAnniversariesInRange(startedOn, rangeStart, rangeEnd)
+  const sinceText = isValidDateString(startedOn) ? startedOn.replaceAll('-', '.') : ''
+
+  return list.map((item) => ({
+    id: `auto-anniv-${item.key}-${item.date}`,
+    category: 'ANNIVERSARY',
+    colorCode,
+    title: `${item.label} 기념일`,
+    anniversaryLabel: item.label,
+    anniversaryKind: item.kind,
+    eventDate: item.date,
+    memo: `${sinceText}부터 함께한 ${item.label}`,
+    isAutoAnniversary: true,
+    readOnly: true,
+  }))
 }

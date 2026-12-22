@@ -167,6 +167,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
       <CoinScreen visible={coinOpen} coins={home.coins} onChange={applyWallet} onClose={() => setCoinOpen(false)} />
       <CalendarScreen
         visible={calendarOpen}
+        startedOn={home.startedOn}
         coins={home.coins}
         hasUnread={home.unreadNotifications > 0}
         onPressCoin={() => {
