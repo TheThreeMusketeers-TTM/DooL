@@ -52,7 +52,12 @@ public enum ErrorCode {
     REPLY_BEFORE_BOTH_ANSWERED(HttpStatus.CONFLICT, "둘 다 답한 뒤에 답글을 달 수 있어요"),
     POKE_NEEDS_MY_ANSWER(HttpStatus.CONFLICT, "내가 먼저 답해야 콕 찌를 수 있어요"),
     PARTNER_ALREADY_ANSWERED(HttpStatus.CONFLICT, "상대가 이미 답했어요"),
-    POKE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "콕 찌르기는 하루 3번까지예요");
+    POKE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "콕 찌르기는 하루 3번까지예요"),
+
+    // 펫
+    STROKE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "오늘 쓰다듬기를 모두 했어요"),
+    NO_SNACK(HttpStatus.CONFLICT, "간식이 없어요"),
+    PET_IS_EGG(HttpStatus.CONFLICT, "아직 알이에요. 알이 깬 뒤에 해 주세요");
 
     private final HttpStatus status;
     private final String message;

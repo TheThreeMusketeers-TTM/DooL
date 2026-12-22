@@ -1,0 +1,125 @@
+package com.dool.domain.pet.service;
+
+import com.dool.domain.couple.entity.Couple;
+import com.dool.domain.couple.event.CoupleConnectedEvent;
+import com.dool.domain.couple.repository.CoupleRepository;
+import com.dool.domain.pet.dto.PetCareResponse;
+import com.dool.domain.pet.dto.PetResponse;
+import com.dool.domain.pet.entity.Pet;
+import com.dool.domain.pet.entity.PetAction;
+import com.dool.domain.pet.entity.PetLog;
+import com.dool.domain.pet.entity.PetSpecies;
+import com.dool.domain.pet.event.PetLeveledUpEvent;
+import com.dool.domain.pet.repository.PetLogRepository;
+import com.dool.domain.pet.repository.PetRepository;
+import com.dool.domain.user.repository.UserRepository;
+import com.dool.global.error.BusinessException;
+import com.dool.global.error.ErrorCode;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.concurrent.ThreadLocalRandom;
+import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class PetService {
+
+    private final PetRepository petRepository;
+    private final PetLogRepository petLogRepository;
+    private final CoupleRepository coupleRepository;
+    private final UserRepository userRepository;
+    private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
+
+    /** 커플이 연결되면 알을 준다. 연결과 같은 트랜잭션이라 알 만들기가 실패하면 연결도 취소된다 */
+    @EventListener
+    public void onCoupleConnected(CoupleConnectedEvent event) {
+        createEgg(coupleRepository.getReferenceById(event.coupleId()));
+    }
+
+    @Transactional
+    public PetResponse getMyPet(Long userId) {
+        Couple couple = findCouple(userId);
+        // 펫이 생기기 전에 연결된 커플은 처음 조회할 때 알을 준다
+        Pet pet = petRepository.findByCoupleId(couple.getId()).orElseGet(() -> createEgg(couple));
+        return PetResponse.of(pet, strokesLeft(userId));
+    }
+
+    @Transactional
+    public PetCareResponse stroke(Long userId) {
+        Pet pet = lockMyPet(userId);
+        int left = strokesLeft(userId);
+        if (left <= 0) {
+            throw new BusinessException(ErrorCode.STROKE_LIMIT_EXCEEDED);
+        }
+        return care(pet, userId, PetAction.STROKE, PetGrowth.STROKE_EXP);
+    }
+
+    @Transactional
+    public PetCareResponse feedSnack(Long userId) {
+        Pet pet = lockMyPet(userId);
+        if (pet.isEgg()) {
+            throw new BusinessException(ErrorCode.PET_IS_EGG);
+        }
+        if (pet.getSnacks() <= 0) {
+            throw new BusinessException(ErrorCode.NO_SNACK);
+        }
+        pet.useSnack();
+        return care(pet, userId, PetAction.SNACK, PetGrowth.SNACK_EXP);
+    }
+
+    @Transactional
+    public PetResponse rename(Long userId, String rawName) {
+        String name = rawName == null ? "" : rawName.trim();
+        if (name.isEmpty() || name.codePointCount(0, name.length()) > PetGrowth.NAME_MAX_LENGTH) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        Pet pet = lockMyPet(userId);
+        if (pet.isEgg()) {
+            throw new BusinessException(ErrorCode.PET_IS_EGG);
+        }
+        pet.rename(name);
+        return PetResponse.of(pet, strokesLeft(userId));
+    }
+
+    private PetCareResponse care(Pet pet, Long userId, PetAction action, int exp) {
+        // 다 큰 펫은 경험치를 더 쌓지 않으니 기록에도 0으로 남긴다
+        int gained = pet.getLevel() >= PetGrowth.MAX_LEVEL ? 0 : exp;
+        boolean leveledUp = pet.addExp(exp);
+        petLogRepository.save(PetLog.of(pet, userRepository.getReferenceById(userId), action, gained,
+                LocalDateTime.now(clock)));
+        if (leveledUp) {
+            eventPublisher.publishEvent(new PetLeveledUpEvent(pet.getCouple().getId(), pet.getId(), pet.getLevel()));
+        }
+        return PetCareResponse.of(pet, leveledUp, strokesLeft(userId));
+    }
+
+    private Couple findCouple(Long userId) {
+        return coupleRepository.findByMember(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_COUPLED));
+    }
+
+    /** 펫 행을 잠그고 가져온다. 경험치·간식·쓰다듬기 횟수를 바꾸기 전에 쓴다 */
+    private Pet lockMyPet(Long userId) {
+        Couple couple = findCouple(userId);
+        return petRepository.findByCoupleIdForUpdate(couple.getId()).orElseGet(() -> createEgg(couple));
+    }
+
+    private int strokesLeft(Long userId) {
+        LocalDate today = LocalDate.now(clock);
+        long done = petLogRepository.countByUserAndAction(
+                userId, PetAction.STROKE, today.atStartOfDay(), today.plusDays(1).atStartOfDay());
+        return (int) Math.max(0, PetGrowth.STROKES_PER_DAY - done);
+    }
+
+    private Pet createEgg(Couple couple) {
+        PetSpecies[] all = PetSpecies.values();
+        PetSpecies species = all[ThreadLocalRandom.current().nextInt(all.length)];
+        return petRepository.save(Pet.egg(couple, species, LocalDateTime.now(clock)));
+    }
+}

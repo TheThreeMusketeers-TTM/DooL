@@ -16,8 +16,10 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(code.getStatus()).body(ErrorResponse.of(code));
     }
 
-    /** 요청 본문이나 주소 값의 형식이 틀렸을 때 (@Valid 실패, JSON 읽기 실패, ?category=없는값 같은 타입 변환 실패) */
-    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
+    /** 요청 본문이 비었거나 형식이 틀렸을 때 (@Valid 실패, JSON 읽기 실패, 쿼리 값 형식 오류) */
+    @ExceptionHandler({
+            MethodArgumentNotValidException.class,
+            HttpMessageNotReadableException.class,
             MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ErrorResponse> handleInvalidInput(Exception e) {
         ErrorCode code = ErrorCode.INVALID_INPUT;
