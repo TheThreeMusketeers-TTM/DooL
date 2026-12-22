@@ -34,6 +34,14 @@ export default function CalendarGrid({
     weeks.push(cells.slice(i, i + 7))
   }
 
+  // 날짜별 자동 계산 기념일 맵 (달력 셀 상단에 하트 배지를 표시하기 위해 사용)
+  const autoAnnivByDate = {}
+  for (const event of events) {
+    if (event.isAutoAnniversary && !autoAnnivByDate[event.eventDate]) {
+      autoAnnivByDate[event.eventDate] = event
+    }
+  }
+
   return (
     <View style={styles.card}>
       <View style={styles.header}>
@@ -101,6 +109,7 @@ export default function CalendarGrid({
                   const isSelected = cell.date === selectedDate
                   const eventCount = countByCol[colIdx]
                   const overflowCount = overflowByCol[colIdx]
+                  const autoAnniv = autoAnnivByDate[cell.date]
 
                   const dayTextStyle = [
                     styles.dayText,
@@ -118,16 +127,28 @@ export default function CalendarGrid({
                       style={({ pressed }) => [styles.dayCell, pressed && styles.dayCellPressed]}
                       accessibilityRole="button"
                       accessibilityState={{ selected: isSelected }}
-                      accessibilityLabel={`${cell.date}${isToday ? ', 오늘' : ''}${eventCount > 0 ? `, 일정 ${eventCount}개` : ''}`}
+                      accessibilityLabel={`${cell.date}${isToday ? ', 오늘' : ''}${autoAnniv ? `, ${autoAnniv.anniversaryLabel}` : ''}${eventCount > 0 ? `, 일정 ${eventCount}개` : ''}`}
                     >
                       <View
                         style={[
                           styles.dayBadge,
                           isToday && !isSelected && styles.todayBadge,
+                          autoAnniv && !isSelected && !isToday && styles.annivBadge,
                           isSelected && styles.selectedBadge,
                         ]}
                       >
                         <Text style={dayTextStyle}>{cell.day}</Text>
+                        {autoAnniv && (
+                          <Text
+                            style={[
+                              styles.annivHeart,
+                              !cell.inCurrentMonth && styles.annivHeartMuted,
+                              isSelected && styles.annivHeartSelected,
+                            ]}
+                          >
+                            ♥
+                          </Text>
+                        )}
                         {isToday && isSelected && <View style={styles.todaySelectedDot} />}
                       </View>
 
@@ -310,8 +331,27 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: CALENDAR_COLORS.primary,
   },
+  annivBadge: {
+    backgroundColor: '#FFF0F5',
+    borderWidth: 1,
+    borderColor: '#F3C2D3',
+  },
   selectedBadge: {
     backgroundColor: CALENDAR_COLORS.primary,
+  },
+  annivHeart: {
+    position: 'absolute',
+    top: -3,
+    right: -3,
+    fontSize: 9,
+    lineHeight: 10,
+    color: colors.heart,
+  },
+  annivHeartMuted: {
+    opacity: 0.45,
+  },
+  annivHeartSelected: {
+    color: '#FFD3E1',
   },
   todaySelectedDot: {
     position: 'absolute',

@@ -4,13 +4,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import TabBar from '../../components/TabBar.js'
 import { colors } from '../../theme/colors.js'
-import { getEventsForDate, parseDateString, shiftMonth, toDateString } from '../../utils/calendar.js'
+import { buildAutoAnniversaryEvents, buildMonthGrid, getEventsForDate, parseDateString, shiftMonth, toDateString } from '../../utils/calendar.js'
 import { todayKST } from '../../utils/dday.js'
+import { HOME_MOCK } from '../home/homeMock.js'
 import TopBar from '../home/TopBar.js'
 import CalendarGrid from './CalendarGrid.js'
 import DayEventList from './DayEventList.js'
 import EventFormSheet from './EventFormSheet.js'
-import { CALENDAR_COLORS, createCalendarEvent, createInitialCalendarEvents } from './calendarMock.js'
+import { CALENDAR_CATEGORIES, CALENDAR_COLORS, createCalendarEvent, createInitialCalendarEvents } from './calendarMock.js'
 
 const DEFAULT_COINS = 1240
 
@@ -22,6 +23,7 @@ const DEFAULT_COINS = 1240
 export default function CalendarScreen({
   visible,
   onClose,
+  startedOn = HOME_MOCK.startedOn,
   initialEvents,
   coins = DEFAULT_COINS,
   hasUnread = false,
@@ -43,7 +45,20 @@ export default function CalendarScreen({
   const [events, setEvents] = useState(() => initialEvents ?? createInitialCalendarEvents(today))
   const [formOpen, setFormOpen] = useState(false)
 
-  const selectedEvents = useMemo(() => getEventsForDate(events, selectedDate), [events, selectedDate])
+  // 현재 달력 그리드에 표시되는 날짜 범위의 100일·주년 자동 기념일을 실시간 계산한다 (DB·상태에 별도 저장 X)
+  const autoAnniversaries = useMemo(() => {
+    const cells = buildMonthGrid(viewYear, viewMonth)
+    if (!cells.length) return []
+    return buildAutoAnniversaryEvents(
+      startedOn,
+      cells[0].date,
+      cells[cells.length - 1].date,
+      CALENDAR_CATEGORIES.ANNIVERSARY.color,
+    )
+  }, [startedOn, viewYear, viewMonth])
+
+  const displayEvents = useMemo(() => [...autoAnniversaries, ...events], [autoAnniversaries, events])
+  const selectedEvents = useMemo(() => getEventsForDate(displayEvents, selectedDate), [displayEvents, selectedDate])
   const isCurrentMonth = viewYear === todayParts.year && viewMonth === todayParts.month
 
   const moveMonth = (delta) => {
@@ -154,7 +169,7 @@ export default function CalendarScreen({
             month={viewMonth}
             today={today}
             selectedDate={selectedDate}
-            events={events}
+            events={displayEvents}
             isCurrentMonth={isCurrentMonth}
             onPrevMonth={() => moveMonth(-1)}
             onNextMonth={() => moveMonth(1)}
