@@ -87,6 +87,19 @@ public class PetService {
         return PetResponse.of(pet, strokesLeft(userId));
     }
 
+    /** 간식을 산 커플의 간식 수를 늘린다. 펫 행을 잠가서 쓰다듬기·간식 주기와 겹치지 않게 한다 */
+    @Transactional
+    public int addSnacks(Couple couple, int amount) {
+        Pet pet = petRepository.findByCoupleIdForUpdate(couple.getId()).orElseGet(() -> createEgg(couple));
+        pet.addSnacks(amount);
+        return pet.getSnacks();
+    }
+
+    @Transactional(readOnly = true)
+    public int snacksOf(Long coupleId) {
+        return petRepository.findByCoupleId(coupleId).map(Pet::getSnacks).orElse(0);
+    }
+
     private PetCareResponse care(Pet pet, Long userId, PetAction action, int exp) {
         // 다 큰 펫은 경험치를 더 쌓지 않으니 기록에도 0으로 남긴다
         int gained = pet.getLevel() >= PetGrowth.MAX_LEVEL ? 0 : exp;

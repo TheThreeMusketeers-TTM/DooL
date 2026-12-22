@@ -88,6 +88,10 @@ public class Pet {
         return level > before;
     }
 
+    public void addSnacks(int amount) {
+        snacks += amount;
+    }
+
     public void useSnack() {
         snacks--;
     }
