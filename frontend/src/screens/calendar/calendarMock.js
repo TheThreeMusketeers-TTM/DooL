@@ -15,7 +15,7 @@ export const CALENDAR_COLORS = {
   outsideText: '#C9C5BC',
 }
 
-// 카테고리 기본 정의 (추후 DL-56 일정 등록 프리셋과 DL-59 API 스키마에 맞춰 확장)
+// 카테고리 기본 정의 (개인 일정은 작성자 me/partner에 따라 색상을 다르게 구분한다)
 export const CALENDAR_CATEGORIES = {
   DATE: { key: 'DATE', label: '데이트', color: '#A1CE5D', softBg: '#F1F8E6', textColor: '#4E731A' },
   PERSONAL: { key: 'PERSONAL', label: '개인 일정', color: '#F5C451', softBg: '#FEF8E6', textColor: '#8C6200' },
@@ -24,8 +24,29 @@ export const CALENDAR_CATEGORIES = {
   ETC: { key: 'ETC', label: '기타', color: '#7C69C4', softBg: '#F1EEF9', textColor: '#5B49A3' },
 }
 
-export function getCategoryMeta(categoryKey, colorCode) {
-  const preset = CALENDAR_CATEGORIES[categoryKey] ?? CALENDAR_CATEGORIES.ETC
+export const PARTNER_PERSONAL_STYLE = {
+  key: 'PERSONAL',
+  label: '개인 일정',
+  color: '#FF9E7D',
+  softBg: '#FFF0EA',
+  textColor: '#B5532E',
+}
+
+// 달력 하단 색상 범례 (내 개인 일정과 상대방 개인 일정을 색으로 구분해 표시)
+export const CALENDAR_LEGEND_ITEMS = [
+  { key: 'DATE', label: '데이트', color: CALENDAR_CATEGORIES.DATE.color },
+  { key: 'PERSONAL_ME', label: '내 일정', color: CALENDAR_CATEGORIES.PERSONAL.color },
+  { key: 'PERSONAL_PARTNER', label: '상대 일정', color: PARTNER_PERSONAL_STYLE.color },
+  { key: 'ANNIVERSARY', label: '기념일', color: CALENDAR_CATEGORIES.ANNIVERSARY.color },
+  { key: 'TRAVEL', label: '여행', color: CALENDAR_CATEGORIES.TRAVEL.color },
+  { key: 'ETC', label: '기타', color: CALENDAR_CATEGORIES.ETC.color },
+]
+
+export function getCategoryMeta(categoryKey, colorCode, creatorId = 'me') {
+  const isPartnerPersonal = categoryKey === 'PERSONAL' && creatorId === 'partner'
+  const preset = isPartnerPersonal
+    ? PARTNER_PERSONAL_STYLE
+    : (CALENDAR_CATEGORIES[categoryKey] ?? CALENDAR_CATEGORIES.ETC)
   return {
     ...preset,
     color: colorCode || preset.color,
@@ -98,7 +119,7 @@ export function createInitialCalendarEvents(baseDate = todayKST()) {
       creatorId: 'partner',
       creatorName: '준호',
       category: 'PERSONAL',
-      colorCode: CALENDAR_CATEGORIES.PERSONAL.color,
+      colorCode: PARTNER_PERSONAL_STYLE.color,
       title: '치과 정기 검진',
       eventDate: baseDate,
       memo: '오전 11시',
@@ -132,7 +153,7 @@ export function createInitialCalendarEvents(baseDate = todayKST()) {
       creatorId: 'partner',
       creatorName: '준호',
       category: 'PERSONAL',
-      colorCode: CALENDAR_CATEGORIES.PERSONAL.color,
+      colorCode: PARTNER_PERSONAL_STYLE.color,
       title: '미용실 예약',
       eventDate: safeDate(year, month, busyDay),
       memo: '오전 10시 30분',
@@ -183,4 +204,31 @@ export function createInitialCalendarEvents(baseDate = todayKST()) {
       memo: '오전 특가 확인',
     },
   ]
+}
+
+const MOCK_SAVE_DELAY_MS = 250
+let localEventSeq = 1
+
+/**
+ * 새 일정 등록 (목 구현).
+ * 추후 DL-60(API 연결)에서 이 함수 내부만 POST /api/calendar/events 요청으로 교체한다.
+ */
+export async function createCalendarEvent({ title, eventDate, endDate, category, colorCode, memo, creatorId = 'me', creatorName = '민지' }) {
+  await new Promise((resolve) => setTimeout(resolve, MOCK_SAVE_DELAY_MS))
+  const meta = getCategoryMeta(category, colorCode, creatorId)
+  const normalizedEnd = endDate && endDate > eventDate ? endDate : null
+  const trimmedMemo = String(memo ?? '').trim()
+
+  return {
+    id: `evt-local-${Date.now()}-${localEventSeq++}`,
+    coupleId: 'couple-1',
+    creatorId,
+    creatorName,
+    category: meta.key,
+    colorCode: colorCode || meta.color,
+    title: String(title).trim(),
+    eventDate,
+    ...(normalizedEnd ? { endDate: normalizedEnd } : {}),
+    memo: trimmedMemo || null,
+  }
 }

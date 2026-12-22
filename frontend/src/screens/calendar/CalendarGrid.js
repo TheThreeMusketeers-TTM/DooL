@@ -2,14 +2,13 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
 import { WEEKDAY_LABELS, buildMonthGrid, buildWeekBars, formatYearMonth } from '../../utils/calendar.js'
-import { CALENDAR_CATEGORIES, CALENDAR_COLORS, getCategoryMeta } from './calendarMock.js'
+import { CALENDAR_COLORS, CALENDAR_LEGEND_ITEMS, getCategoryMeta } from './calendarMock.js'
 
 // 한 주에서 날짜 아래에 동시에 표시할 최대 색상 띠 줄 수 (초과분은 '+N'으로 말줄임)
 const MAX_VISIBLE_LANES = 3
 const BAR_HEIGHT = 5
 const LANE_STEP = 7
 const BARS_AREA_HEIGHT = (MAX_VISIBLE_LANES - 1) * LANE_STEP + BAR_HEIGHT + 2
-const LEGEND_ITEMS = Object.values(CALENDAR_CATEGORIES)
 
 /**
  * 월간 달력 카드.
@@ -144,7 +143,7 @@ export default function CalendarGrid({
 
               <View pointerEvents="none" style={styles.barsOverlay}>
                 {bars.map((bar) => {
-                  const meta = getCategoryMeta(bar.event.category, bar.event.colorCode)
+                  const meta = getCategoryMeta(bar.event.category, bar.event.colorCode, bar.event.creatorId)
                   const allOutside = week
                     .slice(bar.startCol, bar.endCol + 1)
                     .every((cell) => !cell.inCurrentMonth)
@@ -186,7 +185,7 @@ export default function CalendarGrid({
       </View>
 
       <View style={styles.legend}>
-        {LEGEND_ITEMS.map((item) => (
+        {CALENDAR_LEGEND_ITEMS.map((item) => (
           <View key={item.key} style={styles.legendItem}>
             <View style={[styles.legendDot, { backgroundColor: item.color }]} />
             <Text style={styles.legendLabel}>{item.label}</Text>

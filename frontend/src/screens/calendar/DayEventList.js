@@ -6,7 +6,7 @@ import { formatEventRange, formatSelectedDate } from '../../utils/calendar.js'
 import { CALENDAR_COLORS, getCategoryMeta } from './calendarMock.js'
 
 function EventCard({ event }) {
-  const category = getCategoryMeta(event.category, event.colorCode)
+  const category = getCategoryMeta(event.category, event.colorCode, event.creatorId)
   const rangeLabel = formatEventRange(event.eventDate, event.endDate)
 
   return (
