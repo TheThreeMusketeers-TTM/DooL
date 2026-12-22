@@ -17,6 +17,9 @@ public interface CoupleRepository extends JpaRepository<Couple, Long> {
             + " where c.user1.id = :userId or c.user2.id = :userId")
     Optional<Couple> findByMember(@Param("userId") Long userId);
 
+    @Query("select c.id from Couple c where c.user1.id = :userId or c.user2.id = :userId")
+    Optional<Long> findIdByMember(@Param("userId") Long userId);
+
     /** 커플 행을 잠그고 읽는다. 두 사람이 동시에 오늘의 질문을 처음 열 때 하나만 배정되게 한다 */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select c from Couple c where c.id = :id")

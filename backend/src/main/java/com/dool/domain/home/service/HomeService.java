@@ -38,6 +38,6 @@ public class HomeService {
                 DdayResponse.of(couple, LocalDate.now(clock)),
                 new Person(me.getId(), me.getNickname(), looks.get(me.getId())),
                 new Person(partner.getId(), partner.getNickname(), looks.get(partner.getId())),
-                0, 0, 0, null, null);
+                couple.getCoins(), 0, 0, null, null);
     }
 }

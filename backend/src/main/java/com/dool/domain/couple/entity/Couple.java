@@ -45,6 +45,10 @@ public class Couple {
     @Column(length = 20)
     private String ddayTitle;
 
+    /** 커플이 같이 쓰는 코인. 미션과 충전으로만 생기고 상점에서 쓴다 */
+    @Column(nullable = false)
+    private int coins;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -52,6 +56,7 @@ public class Couple {
         this.user1 = user1;
         this.user2 = user2;
         this.startDate = startDate;
+        this.coins = 0;
         this.createdAt = now;
     }
 
@@ -73,6 +78,15 @@ public class Couple {
     public void changeDdayTitle(String title) {
         String trimmed = title == null ? "" : title.trim();
         this.ddayTitle = trimmed.isEmpty() ? null : trimmed;
+    }
+
+    public void addCoins(int amount) {
+        coins += amount;
+    }
+
+    /** 코인이 모자란지는 서비스에서 먼저 검사한다 */
+    public void spendCoins(int amount) {
+        coins -= amount;
     }
 
     /** 나와 짝인 사람 */
