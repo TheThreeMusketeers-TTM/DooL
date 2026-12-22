@@ -2,12 +2,16 @@ package com.dool.domain.qna.controller;
 
 import com.dool.domain.qna.dto.AnswerRequest;
 import com.dool.domain.qna.dto.PokeResponse;
+import com.dool.domain.qna.dto.QnaHistoryResponse;
 import com.dool.domain.qna.dto.QuestionDetailResponse;
 import com.dool.domain.qna.dto.ReplyRequest;
 import com.dool.domain.qna.dto.ReplyResponse;
+import com.dool.domain.qna.dto.StreakResponse;
 import com.dool.domain.qna.dto.TodayQuestionResponse;
+import com.dool.domain.qna.entity.QuestionCategory;
 import com.dool.domain.qna.service.AnswerService;
 import com.dool.domain.qna.service.PokeService;
+import com.dool.domain.qna.service.QnaHistoryService;
 import com.dool.domain.qna.service.ReplyService;
 import com.dool.domain.qna.service.TodayQuestionService;
 import com.dool.global.auth.LoginUserId;
@@ -21,6 +25,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -33,6 +38,24 @@ public class QnaController {
     private final AnswerService answerService;
     private final ReplyService replyService;
     private final PokeService pokeService;
+    private final QnaHistoryService qnaHistoryService;
+
+    /**
+     * 지난 문답 목록(최신순)과 둘이 답한 질문 수(♡).
+     * category가 없으면 전체(VALUES·MEMORY·DAILY·PHOTO 중 하나로 거름), year가 있으면 질문을 받은 해로 거른다
+     */
+    @GetMapping("/history")
+    public QnaHistoryResponse getHistory(@LoginUserId Long userId,
+            @RequestParam(required = false) QuestionCategory category,
+            @RequestParam(required = false) Integer year) {
+        return qnaHistoryService.getHistory(userId, category, year);
+    }
+
+    /** 연속 기록("같이 답한 지 n일째")과 이번 주 월~일 7일 */
+    @GetMapping("/streak")
+    public StreakResponse getStreak(@LoginUserId Long userId) {
+        return qnaHistoryService.getStreak(userId);
+    }
 
     /** 답 하나에 달린 답글들 */
     @GetMapping("/answers/{answerId}/replies")
