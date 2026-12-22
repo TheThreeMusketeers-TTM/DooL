@@ -48,6 +48,23 @@ public enum ErrorCode {
     ALREADY_ANSWERED(HttpStatus.CONFLICT, "이미 답한 질문이에요. 답을 고치려면 수정해 주세요"),
     NOT_MY_ANSWER(HttpStatus.FORBIDDEN, "내 답만 고칠 수 있어요"),
 
+    // 답글 · 콕 찌르기
+    REPLY_BEFORE_BOTH_ANSWERED(HttpStatus.CONFLICT, "둘 다 답한 뒤에 답글을 달 수 있어요"),
+    POKE_NEEDS_MY_ANSWER(HttpStatus.CONFLICT, "내가 먼저 답해야 콕 찌를 수 있어요"),
+    PARTNER_ALREADY_ANSWERED(HttpStatus.CONFLICT, "상대가 이미 답했어요"),
+    POKE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "콕 찌르기는 하루 3번까지예요"),
+
+    // 상점
+    ITEM_NOT_FOUND(HttpStatus.NOT_FOUND, "없는 아이템이에요"),
+    ITEM_NOT_ON_SALE(HttpStatus.CONFLICT, "지금은 팔지 않는 아이템이에요"),
+    ITEM_ALREADY_OWNED(HttpStatus.CONFLICT, "이미 가지고 있는 아이템이에요"),
+    NOT_ENOUGH_COINS(HttpStatus.CONFLICT, "코인이 모자라요"),
+
+    // 펫
+    STROKE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "오늘 쓰다듬기를 모두 했어요"),
+    NO_SNACK(HttpStatus.CONFLICT, "간식이 없어요"),
+    PET_IS_EGG(HttpStatus.CONFLICT, "아직 알이에요. 알이 깬 뒤에 해 주세요"),
+
     // 공유 캘린더
     CALENDAR_EVENT_NOT_FOUND(HttpStatus.NOT_FOUND, "일정을 찾을 수 없어요"),
     NOT_MY_PERSONAL_EVENT(HttpStatus.FORBIDDEN, "상대방의 개인 일정은 수정하거나 삭제할 수 없어요");
