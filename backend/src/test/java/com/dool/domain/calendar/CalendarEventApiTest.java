@@ -3,6 +3,7 @@ package com.dool.domain.calendar;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -373,6 +374,161 @@ class CalendarEventApiTest {
                 .andExpect(jsonPath("$.code").value("NOT_COUPLED"));
     }
 
+    // ---------- 일정 수정 (U) ----------
+
+    @Test
+    void 일정을_수정하면_제목_날짜_카테고리_색상_메모와_수정시각이_반영된다() throws Exception {
+        long eventId = eventIdOf(create(minji, """
+                {"title":"파스타 데이트","startDate":"2026-12-22","category":"DATE","memo":"연남동"}
+                """).andExpect(status().isCreated()));
+
+        setNow(NOW.plusHours(3));
+        update(minji, eventId, """
+                {
+                  "title": "부산 3박 4일 여행",
+                  "startDate": "2026-12-21",
+                  "endDate": "2026-12-24",
+                  "category": "TRAVEL",
+                  "memo": "해운대 숙소 체크인"
+                }
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(eventId))
+                .andExpect(jsonPath("$.title").value("부산 3박 4일 여행"))
+                .andExpect(jsonPath("$.startDate").value("2026-12-21"))
+                .andExpect(jsonPath("$.endDate").value("2026-12-24"))
+                .andExpect(jsonPath("$.category").value("TRAVEL"))
+                .andExpect(jsonPath("$.colorCode").value("#64B5F6"))
+                .andExpect(jsonPath("$.memo").value("해운대 숙소 체크인"))
+                .andExpect(jsonPath("$.createdAt").value("2026-12-22T20:30:00"))
+                .andExpect(jsonPath("$.updatedAt").value("2026-12-22T23:30:00"));
+
+        // 연속 일정을 단일 일정으로 되돌리고 메모 비우기
+        update(minji, eventId, """
+                {
+                  "title": "당일치기 여행",
+                  "startDate": "2026-12-21",
+                  "endDate": null,
+                  "category": "TRAVEL",
+                  "memo": "   "
+                }
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.endDate").doesNotExist())
+                .andExpect(jsonPath("$.memo").doesNotExist());
+    }
+
+    @Test
+    void 공동_일정은_상대방도_수정할_수_있다() throws Exception {
+        long eventId = eventIdOf(create(minji, """
+                {"title":"영화 보기","startDate":"2026-12-22","category":"DATE"}
+                """).andExpect(status().isCreated()));
+
+        update(junho, eventId, """
+                {"title":"영화 보고 저녁","startDate":"2026-12-23","category":"ANNIVERSARY","memo":"팝콘 먹기"}
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.creatorId").value(minji.getId()))
+                .andExpect(jsonPath("$.title").value("영화 보고 저녁"))
+                .andExpect(jsonPath("$.category").value("ANNIVERSARY"))
+                .andExpect(jsonPath("$.colorCode").value("#E98AA6"));
+    }
+
+    @Test
+    void 개인_일정은_작성자만_수정할_수_있고_상대방은_NOT_MY_PERSONAL_EVENT() throws Exception {
+        long junhoPersonalId = eventIdOf(create(junho, """
+                {"title":"준호 치과","startDate":"2026-12-22","category":"PERSONAL"}
+                """).andExpect(status().isCreated()));
+
+        // 민지(상대방)가 수정 시도 → 403 차단
+        update(minji, junhoPersonalId, """
+                {"title":"내가 바꿈","startDate":"2026-12-22","category":"PERSONAL"}
+                """)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("NOT_MY_PERSONAL_EVENT"));
+        assertThat(calendarEventRepository.findById(junhoPersonalId).orElseThrow().getTitle()).isEqualTo("준호 치과");
+
+        // 준호(작성자)가 수정 → 200 성공
+        update(junho, junhoPersonalId, """
+                {"title":"준호 치과 오전 11시","startDate":"2026-12-22","category":"PERSONAL"}
+                """)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("준호 치과 오전 11시"))
+                .andExpect(jsonPath("$.colorCode").value("#F5C451"));
+    }
+
+    @Test
+    void 상대방이_만든_공동_일정을_개인_일정으로_바꿀_수_없다() throws Exception {
+        long minjiSharedId = eventIdOf(create(minji, """
+                {"title":"주말 데이트","startDate":"2026-12-26","category":"DATE"}
+                """).andExpect(status().isCreated()));
+
+        update(junho, minjiSharedId, """
+                {"title":"주말 데이트","startDate":"2026-12-26","category":"PERSONAL"}
+                """)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("NOT_MY_PERSONAL_EVENT"));
+        assertThat(calendarEventRepository.findById(minjiSharedId).orElseThrow().getCategory())
+                .isEqualTo(CalendarCategory.DATE);
+    }
+
+    @Test
+    void 없는_일정이나_다른_커플의_일정은_수정할_수_없다() throws Exception {
+        User a = newUser("가", Gender.FEMALE);
+        User b = newUser("나", Gender.MALE);
+        coupleRepository.save(Couple.connect(a, b, NOW.minusDays(5)));
+        long othersEventId = eventIdOf(create(a, """
+                {"title":"남의 데이트","startDate":"2026-12-22","category":"DATE"}
+                """).andExpect(status().isCreated()));
+
+        update(minji, othersEventId, """
+                {"title":"바꾸기","startDate":"2026-12-22","category":"DATE"}
+                """)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CALENDAR_EVENT_NOT_FOUND"));
+
+        update(minji, 999999L, """
+                {"title":"없는 일정","startDate":"2026-12-22","category":"DATE"}
+                """)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CALENDAR_EVENT_NOT_FOUND"));
+    }
+
+    @Test
+    void 수정_시_유효성_검증에_실패하면_INVALID_INPUT이고_기존_내용이_유지된다() throws Exception {
+        long eventId = eventIdOf(create(minji, """
+                {"title":"원래 제목","startDate":"2026-12-22","category":"DATE"}
+                """).andExpect(status().isCreated()));
+
+        update(minji, eventId, """
+                {"title":"   ","startDate":"2026-12-22","category":"DATE"}
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        update(minji, eventId, """
+                {"title":"역전 날짜","startDate":"2026-12-24","endDate":"2026-12-21","category":"DATE"}
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        assertThat(calendarEventRepository.findById(eventId).orElseThrow().getTitle()).isEqualTo("원래 제목");
+    }
+
+    @Test
+    void 커플이_아니면_수정도_NOT_COUPLED() throws Exception {
+        User single = newUser("혼자", Gender.FEMALE);
+        long eventId = eventIdOf(create(minji, """
+                {"title":"데이트","startDate":"2026-12-22","category":"DATE"}
+                """).andExpect(status().isCreated()));
+
+        update(single, eventId, """
+                {"title":"바꾸기","startDate":"2026-12-22","category":"DATE"}
+                """)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOT_COUPLED"));
+    }
+
     // ---------- 도우미 ----------
 
     private void setNow(LocalDateTime seoulTime) {
@@ -391,6 +547,13 @@ class CalendarEventApiTest {
                 .header("Authorization", bearer(user))
                 .param("year", String.valueOf(year))
                 .param("month", String.valueOf(month)));
+    }
+
+    private ResultActions update(User user, long eventId, String body) throws Exception {
+        return mockMvc.perform(patch("/api/calendar/events/" + eventId)
+                .header("Authorization", bearer(user))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
     }
 
     private ResultActions create(User user, String body) throws Exception {

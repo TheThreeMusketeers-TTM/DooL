@@ -9,7 +9,7 @@ import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 /**
- * 공유 캘린더 일정 등록 요청.
+ * 공유 캘린더 일정 등록·수정 요청.
  *
  * <ul>
  *   <li>title: 필수, 1~30자 (공백만 불가)</li>

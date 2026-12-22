@@ -3,6 +3,7 @@ package com.dool.domain.calendar.service;
 import com.dool.domain.calendar.dto.CalendarEventRequest;
 import com.dool.domain.calendar.dto.CalendarEventResponse;
 import com.dool.domain.calendar.dto.MonthlyCalendarResponse;
+import com.dool.domain.calendar.entity.CalendarCategory;
 import com.dool.domain.calendar.entity.CalendarEvent;
 import com.dool.domain.calendar.repository.CalendarEventRepository;
 import com.dool.domain.couple.entity.Couple;
@@ -74,9 +75,42 @@ public class CalendarEventService {
         return CalendarEventResponse.of(saved, userId);
     }
 
+    /**
+     * 일정 수정.
+     * 공동 일정은 커플 모두 수정할 수 있고, 개인 일정(PERSONAL)은 작성자 본인만 수정할 수 있다.
+     * 상대방이 만든 공동 일정을 개인 일정으로 변경하는 것도 차단한다.
+     */
+    @Transactional
+    public CalendarEventResponse update(Long userId, Long eventId, CalendarEventRequest request) {
+        Couple couple = findCouple(userId);
+        CalendarEvent event = findEvent(couple, eventId);
+        if (!event.isEditableBy(userId)) {
+            throw new BusinessException(ErrorCode.NOT_MY_PERSONAL_EVENT);
+        }
+        if (request.category() == CalendarCategory.PERSONAL && !event.isCreatedBy(userId)) {
+            throw new BusinessException(ErrorCode.NOT_MY_PERSONAL_EVENT);
+        }
+        validateDateRange(request);
+
+        event.update(
+                request.category(),
+                request.colorCode(),
+                request.title(),
+                request.startDate(),
+                request.endDate(),
+                request.memo(),
+                LocalDateTime.now(clock));
+        return CalendarEventResponse.of(event, userId);
+    }
+
     private Couple findCouple(Long userId) {
         return coupleRepository.findByMember(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_COUPLED));
+    }
+
+    private CalendarEvent findEvent(Couple couple, Long eventId) {
+        return calendarEventRepository.findByIdAndCoupleId(eventId, couple.getId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.CALENDAR_EVENT_NOT_FOUND));
     }
 
     private static User me(Couple couple, Long userId) {
