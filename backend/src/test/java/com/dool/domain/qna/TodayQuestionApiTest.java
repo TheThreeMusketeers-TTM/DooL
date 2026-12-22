@@ -116,51 +116,101 @@ class TodayQuestionApiTest {
         assertThat(coupleQuestionRepository.count()).isEqualTo(1);
     }
 
+    // ---------- 자물쇠 규칙 ----------
+
     @Test
-    void 다음_날_열면_다음_번호_질문이_배정되고_번호가_하나_오른다() throws Exception {
-        today(minji);
+    void 아무도_안_답하면_다음_날에도_같은_질문이다() throws Exception {
+        long first = coupleQuestionIdOf(today(minji));
 
         setNow(DAY1.plusDays(1).atTime(9, 0));
         ResultActions next = today(junho)
-                .andExpect(jsonPath("$.no").value(2))
-                .andExpect(jsonPath("$.date").value("2026-12-22"));
+                .andExpect(jsonPath("$.no").value(1))
+                .andExpect(jsonPath("$.date").value("2026-12-21"));
 
-        assertThat(questionIdOf(next)).isEqualTo(2L);
+        assertThat(coupleQuestionIdOf(next)).isEqualTo(first);
+        assertThat(coupleQuestionRepository.count()).isEqualTo(1);
     }
 
     @Test
-    void 질문은_한국_시간_0시에_바뀐다() throws Exception {
+    void 한_명만_답하면_며칠이_지나도_같은_질문이다() throws Exception {
+        long first = coupleQuestionIdOf(today(minji));
+        answer(minji, first, DAY1.atTime(10, 0));
+
+        setNow(DAY1.plusDays(5).atTime(9, 0));
+        ResultActions later = today(minji)
+                .andExpect(jsonPath("$.no").value(1))
+                .andExpect(jsonPath("$.me.answered").value(true))
+                .andExpect(jsonPath("$.partner.answered").value(false));
+
+        assertThat(coupleQuestionIdOf(later)).isEqualTo(first);
+    }
+
+    @Test
+    void 둘_다_답한_날에는_그_질문이_그대로_보인다() throws Exception {
+        long first = coupleQuestionIdOf(today(minji));
+        answerBoth(first, DAY1.atTime(10, 0));
+
+        setNow(DAY1.atTime(22, 0));
+        ResultActions sameDay = today(minji)
+                .andExpect(jsonPath("$.no").value(1))
+                .andExpect(jsonPath("$.me.answered").value(true))
+                .andExpect(jsonPath("$.partner.answered").value(true));
+
+        assertThat(coupleQuestionIdOf(sameDay)).isEqualTo(first);
+    }
+
+    @Test
+    void 둘_다_답하면_다음_날_한국_시간_0시에_다음_질문이_나온다() throws Exception {
+        long first = coupleQuestionIdOf(today(minji));
+        answerBoth(first, DAY1.atTime(23, 0));
+
         setNow(DAY1.atTime(23, 59, 59));
-        assertThat(questionIdOf(today(minji))).isEqualTo(1L);
+        assertThat(coupleQuestionIdOf(today(minji))).isEqualTo(first);
 
         setNow(DAY1.plusDays(1).atStartOfDay());
         ResultActions atMidnight = today(minji)
                 .andExpect(jsonPath("$.no").value(2))
-                .andExpect(jsonPath("$.date").value("2026-12-22"));
+                .andExpect(jsonPath("$.date").value("2026-12-22"))
+                .andExpect(jsonPath("$.me.answered").value(false))
+                .andExpect(jsonPath("$.partner.answered").value(false));
 
         assertThat(questionIdOf(atMidnight)).isEqualTo(2L);
     }
 
     @Test
-    void 며칠을_건너뛰어도_번호와_질문은_받은_순서대로다() throws Exception {
-        today(minji).andExpect(jsonPath("$.no").value(1));
+    void 늦게_답하면_둘_다_답한_날의_다음_날부터_다음_질문이다() throws Exception {
+        long first = coupleQuestionIdOf(today(minji));
+        answer(minji, first, DAY1.atTime(10, 0));
+        answer(junho, first, DAY1.plusDays(2).atTime(20, 0)); // 사흘째에 답함
+
+        setNow(DAY1.plusDays(2).atTime(21, 0));
+        assertThat(coupleQuestionIdOf(today(minji))).isEqualTo(first);
+
+        setNow(DAY1.plusDays(3).atTime(9, 0));
+        ResultActions next = today(minji)
+                .andExpect(jsonPath("$.no").value(2))
+                .andExpect(jsonPath("$.date").value("2026-12-24"));
+        assertThat(questionIdOf(next)).isEqualTo(2L);
+    }
+
+    @Test
+    void 둘_다_답하고_며칠을_건너뛰어도_질문은_하나씩만_나온다() throws Exception {
+        answerBoth(coupleQuestionIdOf(today(minji)), DAY1.atTime(10, 0));
 
         setNow(DAY1.plusDays(5).atTime(9, 0));
         ResultActions result = today(minji)
                 .andExpect(jsonPath("$.no").value(2))
                 .andExpect(jsonPath("$.date").value("2026-12-26"));
-
         assertThat(questionIdOf(result)).isEqualTo(2L);
+
+        today(junho).andExpect(jsonPath("$.no").value(2));
+        assertThat(coupleQuestionRepository.count()).isEqualTo(2);
     }
 
     @Test
-    void n일째는_n번_질문이고_다_받으면_NO_QUESTION_LEFT() throws Exception {
+    void 매일_둘_다_답하면_n일째는_n번_질문이고_다_받으면_NO_QUESTION_LEFT() throws Exception {
         int total = (int) questionRepository.count();
-        for (int n = 1; n <= total; n++) {
-            setNow(DAY1.plusDays(n - 1).atTime(9, 0));
-            ResultActions result = today(minji).andExpect(jsonPath("$.no").value(n));
-            assertThat(questionIdOf(result)).isEqualTo(n);
-        }
+        answerEveryDay(total);
 
         setNow(DAY1.plusDays(total).atTime(9, 0));
         today(minji)
@@ -171,10 +221,7 @@ class TodayQuestionApiTest {
     @Test
     void 다_받은_뒤_질문이_추가되면_다음_날_이어서_받는다() throws Exception {
         int total = (int) questionRepository.count();
-        for (int n = 1; n <= total; n++) {
-            setNow(DAY1.plusDays(n - 1).atTime(9, 0));
-            today(minji);
-        }
+        answerEveryDay(total);
         long newId = total + 1;
         questionRepository.save(Question.of(newId, QuestionCategory.DAILY, QuestionType.TEXT, "새로 넣은 질문"));
 
@@ -188,7 +235,7 @@ class TodayQuestionApiTest {
 
     @Test
     void 다른_커플은_따로_1번부터_받는다() throws Exception {
-        today(minji);
+        answerBoth(coupleQuestionIdOf(today(minji)), DAY1.atTime(10, 0));
         setNow(DAY1.plusDays(1).atTime(9, 0));
         today(minji).andExpect(jsonPath("$.no").value(2));
 
@@ -215,9 +262,7 @@ class TodayQuestionApiTest {
 
     @Test
     void 상대만_답했으면_상대만_true고_답_내용은_주지_않는다() throws Exception {
-        today(minji);
-        CoupleQuestion cq = coupleQuestionRepository.findByCoupleIdAndDate(couple.getId(), DAY1).orElseThrow();
-        answerRepository.save(Answer.of(cq, junho, "연락 잘하기", null, DAY1.atTime(10, 0)));
+        answer(junho, coupleQuestionIdOf(today(minji)), DAY1.atTime(10, 0));
 
         today(minji)
                 .andExpect(jsonPath("$.me.answered").value(false))
@@ -228,17 +273,6 @@ class TodayQuestionApiTest {
                 .andExpect(jsonPath("$.me.userId").value(junho.getId()))
                 .andExpect(jsonPath("$.me.answered").value(true))
                 .andExpect(jsonPath("$.partner.answered").value(false));
-    }
-
-    @Test
-    void 어제_답한_건_오늘_상태에_들어가지_않는다() throws Exception {
-        today(minji);
-        CoupleQuestion yesterday = coupleQuestionRepository.findByCoupleIdAndDate(couple.getId(), DAY1)
-                .orElseThrow();
-        answerRepository.save(Answer.of(yesterday, minji, "어제 답", null, DAY1.atTime(10, 0)));
-
-        setNow(DAY1.plusDays(1).atTime(9, 0));
-        today(minji).andExpect(jsonPath("$.me.answered").value(false));
     }
 
     // ---------- 오류 ----------
@@ -274,11 +308,35 @@ class TodayQuestionApiTest {
         return mockMvc.perform(get("/api/qna/today").header("Authorization", bearer(user)));
     }
 
+    private long coupleQuestionIdOf(ResultActions result) throws Exception {
+        String body = result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.coupleQuestionId")).longValue();
+    }
+
     /** 응답의 커플 질문으로 실제 질문 번호를 찾는다 (응답에는 질문 id를 싣지 않는다) */
     private long questionIdOf(ResultActions result) throws Exception {
-        String body = result.andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        long coupleQuestionId = ((Number) JsonPath.read(body, "$.coupleQuestionId")).longValue();
-        return coupleQuestionRepository.findById(coupleQuestionId).orElseThrow().getQuestion().getId();
+        return coupleQuestionRepository.findById(coupleQuestionIdOf(result)).orElseThrow().getQuestion().getId();
+    }
+
+    /** 배정 규칙만 보는 테스트라 답은 API를 거치지 않고 바로 저장한다 */
+    private void answer(User user, long coupleQuestionId, LocalDateTime at) {
+        CoupleQuestion cq = coupleQuestionRepository.findById(coupleQuestionId).orElseThrow();
+        answerRepository.save(Answer.of(cq, user, "답", null, at));
+    }
+
+    private void answerBoth(long coupleQuestionId, LocalDateTime at) {
+        answer(minji, coupleQuestionId, at);
+        answer(junho, coupleQuestionId, at);
+    }
+
+    /** 1일째부터 days일째까지 매일 질문을 열고 둘 다 답한다. n일째는 n번 질문인지 확인한다 */
+    private void answerEveryDay(int days) throws Exception {
+        for (int n = 1; n <= days; n++) {
+            setNow(DAY1.plusDays(n - 1).atTime(9, 0));
+            ResultActions result = today(minji).andExpect(jsonPath("$.no").value(n));
+            assertThat(questionIdOf(result)).isEqualTo(n);
+            answerBoth(coupleQuestionIdOf(result), DAY1.plusDays(n - 1).atTime(10, 0));
+        }
     }
 
     private String bearer(User user) {

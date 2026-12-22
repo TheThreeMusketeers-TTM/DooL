@@ -42,7 +42,11 @@ public enum ErrorCode {
     START_DATE_IN_FUTURE(HttpStatus.BAD_REQUEST, "사귄 날은 오늘보다 뒤일 수 없어요"),
 
     // 1일 1문답
-    NO_QUESTION_LEFT(HttpStatus.NOT_FOUND, "준비된 질문을 모두 받았어요. 새 질문을 기다려 주세요");
+    NO_QUESTION_LEFT(HttpStatus.NOT_FOUND, "준비된 질문을 모두 받았어요. 새 질문을 기다려 주세요"),
+    COUPLE_QUESTION_NOT_FOUND(HttpStatus.NOT_FOUND, "질문을 찾을 수 없어요"),
+    ANSWER_NOT_FOUND(HttpStatus.NOT_FOUND, "답을 찾을 수 없어요"),
+    ALREADY_ANSWERED(HttpStatus.CONFLICT, "이미 답한 질문이에요. 답을 고치려면 수정해 주세요"),
+    NOT_MY_ANSWER(HttpStatus.FORBIDDEN, "내 답만 고칠 수 있어요");
 
     private final HttpStatus status;
     private final String message;
