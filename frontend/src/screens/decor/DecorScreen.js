@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Modal, PixelRatio, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -18,6 +18,8 @@ import {
   fetchWardrobe,
   saveDecor,
 } from '../../api/decor.js'
+import { hasServer } from '../../api/client.js'
+import { fetchHome } from '../../api/home.js'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
 import { RepaintContext } from '../../components/pixel/repaint.js'
 import { DEFAULT_COLORS, isDress } from '../../pixel/palette.js'
@@ -45,6 +47,37 @@ const ROOM_NOTE = 34 // 방 미리보기 아래 안내 글 자리
 
 
 const sameDraft = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+// 화면에서 고치는 값. 홈의 값(서버를 쓰면 방금 받은 값)으로 만든다
+const draftOf = ({ character, petAccessory, room }) => ({
+  parts: { ...character.parts },
+  colors: { ...DEFAULT_COLORS, ...character.colors },
+  petAccessory: petAccessory ?? null,
+  wall: room.wall ?? DEFAULT_WALL,
+  floor: room.floor ?? DEFAULT_FLOOR,
+  furniture: ordered(room.furniture ?? []),
+  wallColor: room.wallColor ?? DEFAULT_WALL_COLOR,
+  floorColor: room.floorColor ?? DEFAULT_FLOOR_COLOR,
+})
+
+// 상대가 그 사이에 방을 바꿨는지 볼 때 비교하는 값 (가구는 키 순서에 상관없이)
+const roomSignature = ({ wall, floor, wallColor, floorColor, furniture }) =>
+  JSON.stringify([wall, floor, wallColor, floorColor, ordered(furniture).map((f) => [f.item, f.x, f.y, f.flipped, f.color ?? null])])
+
+const confirmOverwrite = () =>
+  new Promise((resolve) =>
+    Alert.alert('상대가 방을 바꿨어요', '저장하면 내가 고른 내용으로 덮어써요.', [
+      { text: '취소', style: 'cancel', onPress: () => resolve(false) },
+      { text: '덮어쓰기', onPress: () => resolve(true) },
+    ], { cancelable: true, onDismiss: () => resolve(false) }),
+  )
+
+// 저장된 값을 화면 값의 모양으로
+const savedDraft = ({ character, ...rest }) => ({
+  ...rest,
+  ...(character && { parts: character.parts, colors: { ...DEFAULT_COLORS, ...character.colors } }),
+  ...(rest.furniture && { furniture: ordered(rest.furniture) }),
+})
 
 function Chips({ list, value, onPick }) {
   return (
@@ -144,6 +177,26 @@ export default function DecorScreen({ visible, me, partner, pet, room, coins, sn
   const [shopTab, setShopTab] = useState(null)
   const [pickerFor, setPickerFor] = useState(null) // 직접 색을 고르는 중인 색 종류 (skinColor 등)
 
+  const [stateFailed, setStateFailed] = useState(false)
+  const opened = useRef(0) // 다시 연 뒤에 도착한 옛 응답은 버린다
+  const saveBusy = useRef(false)
+
+  const loadState = async () => {
+    const open = opened.current
+    setStateFailed(false)
+    try {
+      const server = await fetchHome()
+      if (open !== opened.current) return
+      const start = draftOf(
+        server ? { character: server.me.character, petAccessory: server.petAccessory, room: server.room } : { character: me.character, petAccessory: pet.accessory, room },
+      )
+      setInitial(start)
+      setDraft(start)
+    } catch {
+      if (open === opened.current) setStateFailed(true)
+    }
+  }
+
   const load = async () => {
     setFailed(false)
     try {
@@ -155,24 +208,16 @@ export default function DecorScreen({ visible, me, partner, pet, room, coins, sn
 
   // 열 때마다 지금 모습으로 시작한다
   const onShow = () => {
-    const start = {
-      parts: { ...me.character.parts },
-      colors: { ...DEFAULT_COLORS, ...me.character.colors },
-      petAccessory: pet.accessory ?? null,
-      wall: room.wall ?? DEFAULT_WALL,
-      floor: room.floor ?? DEFAULT_FLOOR,
-      furniture: ordered(room.furniture ?? []),
-      wallColor: room.wallColor ?? DEFAULT_WALL_COLOR,
-      floorColor: room.floorColor ?? DEFAULT_FLOOR_COLOR,
-    }
-    setInitial(start)
-    setDraft(start)
+    opened.current += 1
+    setInitial(null)
+    setDraft(null)
     setTab('character')
     setCharSlot('body')
     setRoomSlot('furniture')
     setPickedFurniture(null)
     setWardrobe(null)
     load()
+    loadState()
   }
 
   const dirty = initial && draft && !sameDraft(initial, draft)
@@ -186,7 +231,7 @@ export default function DecorScreen({ visible, me, partner, pet, room, coins, sn
   }
 
   const save = async () => {
-    if (!dirty || saving) return
+    if (!dirty || saveBusy.current) return
     const changes = {}
     if (!sameDraft(initial.parts, draft.parts) || !sameDraft(initial.colors, draft.colors)) changes.character = { parts: draft.parts, colors: draft.colors }
     if (initial.petAccessory !== draft.petAccessory) changes.petAccessory = draft.petAccessory
@@ -195,13 +240,28 @@ export default function DecorScreen({ visible, me, partner, pet, room, coins, sn
     if (!sameDraft(initial.furniture, draft.furniture)) changes.furniture = draft.furniture
     if (initial.wallColor !== draft.wallColor) changes.wallColor = draft.wallColor
     if (initial.floorColor !== draft.floorColor) changes.floorColor = draft.floorColor
+    saveBusy.current = true
     setSaving(true)
+    let partly = false
     try {
-      onSave(await saveDecor(changes))
+      const roomChanged = ['wall', 'floor', 'wallColor', 'floorColor', 'furniture'].some((key) => key in changes)
+      if (hasServer && roomChanged) {
+        const now = await fetchHome()
+        if (roomSignature(now.room) !== roomSignature(initial) && !(await confirmOverwrite())) return
+      }
+      await saveDecor(changes, (saved) => {
+        partly = true
+        onSave(saved)
+        // 중간에 실패하면 저장된 것은 다시 보내지 않는다
+        setInitial((cur) => ({ ...cur, ...savedDraft(saved) }))
+        setDraft((cur) => ({ ...cur, ...savedDraft(saved) }))
+      })
       onClose()
-    } catch {
-      Alert.alert('저장하지 못했어요', '잠시 후 다시 시도해 주세요.')
+    } catch (e) {
+      const reason = e.code === 'NETWORK' ? '서버에 연결하지 못했어요.' : e.code === 'ITEM_NOT_AVAILABLE' ? '가지고 있지 않은 아이템이 있어요.' : '잠시 후 다시 시도해 주세요.'
+      Alert.alert(partly ? '일부만 저장했어요' : '저장하지 못했어요', reason)
     } finally {
+      saveBusy.current = false
       setSaving(false)
     }
   }
@@ -292,11 +352,18 @@ export default function DecorScreen({ visible, me, partner, pet, room, coins, sn
   }
 
   const renderList = () => {
-    if (failed) {
+    if (failed || stateFailed) {
       return (
         <View style={styles.empty}>
           <Text style={styles.emptyText}>가진 아이템을 불러오지 못했어요</Text>
-          <Pressable onPress={load} style={styles.shopButton} accessibilityRole="button">
+          <Pressable
+            onPress={() => {
+              load()
+              if (!draft) loadState()
+            }}
+            style={styles.shopButton}
+            accessibilityRole="button"
+          >
             <Text style={styles.shopButtonText}>다시 불러오기</Text>
           </Pressable>
         </View>
