@@ -1,0 +1,173 @@
+import { useMemo, useState } from 'react'
+import { Alert, Modal, ScrollView, StyleSheet, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Text } from '../../components/AppText.js'
+import TabBar from '../../components/TabBar.js'
+import { colors } from '../../theme/colors.js'
+import { getRegionByCode, summarizeTravelLogs } from '../../utils/koreaMap.js'
+import TopBar from '../home/TopBar.js'
+import KoreaPuzzleMap from './KoreaPuzzleMap.js'
+import RegionPreviewCard from './RegionPreviewCard.js'
+import { createInitialTravelLogs, TRAVEL_COLORS } from './travelMock.js'
+
+const DEFAULT_COINS = 1240
+
+/**
+ * 여행(데이트 지도) 메인 화면 (DL-61).
+ * 상단 공통 바(TopBar) 아래에 대한민국 17개 시·도 도트 퍼즐 맵과 선택 지역 요약 카드를 보여준다.
+ */
+export default function TravelScreen({
+  visible,
+  onClose,
+  initialLogs,
+  coins = DEFAULT_COINS,
+  hasUnread = false,
+  showTopBar = true,
+  showTabBar = true,
+  onPressCoin,
+  onPressBuyCoin,
+  onPressNotifications,
+  onPressTab,
+  onPressViewRegionLogs,
+  onPressAddRegionLog,
+}) {
+  const insets = useSafeAreaInsets()
+  const [logs] = useState(() => initialLogs ?? createInitialTravelLogs())
+  const [selectedRegionCode, setSelectedRegionCode] = useState('SEOUL')
+
+  const summary = useMemo(() => summarizeTravelLogs(logs), [logs])
+  const selectedRegion = useMemo(() => getRegionByCode(selectedRegionCode), [selectedRegionCode])
+  const selectedSummary = summary.byRegion[selectedRegionCode]
+
+  const fallbackAction = (label) => () => Alert.alert(label, '준비 중인 화면이에요')
+
+  const handleTab = (tab) => {
+    if (onPressTab) {
+      onPressTab(tab)
+      return
+    }
+    if (tab.key === 'home') {
+      onClose?.()
+      return
+    }
+    if (tab.key !== 'travel') {
+      Alert.alert(tab.label, '준비 중인 화면이에요')
+    }
+  }
+
+  const handleViewLogs = (region) => {
+    if (onPressViewRegionLogs) {
+      onPressViewRegionLogs(region)
+      return
+    }
+    Alert.alert(`${region.name} 여행 기록`, '지역별 상세 기록 목록은 다음 이슈(DL-64)에서 연결돼요!')
+  }
+
+  const handleAddLog = (region) => {
+    if (onPressAddRegionLog) {
+      onPressAddRegionLog(region)
+      return
+    }
+    Alert.alert(`${region.name} 기록 남기기`, '여행 사진·일기 업로드 화면은 다음 이슈(DL-64)에서 연결돼요!')
+  }
+
+  const body = (
+    <View style={[styles.root, showTopBar && { paddingTop: insets.top }]}>
+      {showTopBar && (
+        <TopBar
+          coins={coins}
+          hasUnread={hasUnread}
+          onPressCoin={onPressCoin ?? fallbackAction('상점')}
+          onPressBuyCoin={onPressBuyCoin ?? fallbackAction('코인 충전')}
+          onPressNotifications={onPressNotifications ?? fallbackAction('알림')}
+        />
+      )}
+
+      <View style={styles.screen}>
+        <View style={styles.subHeader}>
+          <Text style={styles.title}>데이트 지도</Text>
+          <View style={styles.countPill}>
+            <Text style={styles.countText}>
+              {summary.visitedCount} / {summary.totalCount} 지역
+            </Text>
+          </View>
+        </View>
+
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={[styles.content, !showTabBar && { paddingBottom: 24 + insets.bottom }]}
+          showsVerticalScrollIndicator={false}
+        >
+          <KoreaPuzzleMap
+            selectedRegionCode={selectedRegionCode}
+            regionSummaryMap={summary.byRegion}
+            onSelectRegion={setSelectedRegionCode}
+          />
+
+          <RegionPreviewCard
+            region={selectedRegion}
+            summary={selectedSummary}
+            onPressViewLogs={handleViewLogs}
+            onPressAddLog={handleAddLog}
+          />
+        </ScrollView>
+      </View>
+
+      {showTabBar && <TabBar current="travel" onPressTab={handleTab} />}
+    </View>
+  )
+
+  if (visible === undefined) return body
+
+  return (
+    <Modal visible={visible} animationType="none" statusBarTranslucent onRequestClose={onClose}>
+      {body}
+    </Modal>
+  )
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.white,
+  },
+  screen: {
+    flex: 1,
+    backgroundColor: TRAVEL_COLORS.bg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: TRAVEL_COLORS.border,
+  },
+  subHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 12,
+    paddingBottom: 10,
+    paddingHorizontal: 16,
+    backgroundColor: TRAVEL_COLORS.bg,
+  },
+  title: {
+    fontSize: 16,
+    color: colors.text,
+  },
+  countPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: TRAVEL_COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: TRAVEL_COLORS.primaryBorder,
+  },
+  countText: {
+    fontSize: 11,
+    color: TRAVEL_COLORS.primaryDark,
+  },
+  scroll: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 16,
+    paddingTop: 4,
+    paddingBottom: 24,
+  },
+})

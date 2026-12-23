@@ -18,6 +18,7 @@ import ShopScreen from '../shop/ShopScreen.js'
 import CoinScreen from '../shop/CoinScreen.js'
 import DecorScreen from '../decor/DecorScreen.js'
 import CalendarScreen from '../calendar/CalendarScreen.js'
+import TravelScreen from '../travel/TravelScreen.js'
 
 // 아직 만들지 않은 화면으로 가는 자리. 화면이 생기면 실제 이동으로 바꾼다.
 function goTo(screenName) {
@@ -75,6 +76,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
   const [coinOpen, setCoinOpen] = useState(false)
   const [decorOpen, setDecorOpen] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
+  const [travelOpen, setTravelOpen] = useState(false)
   const petCare = usePetCare(home.pet, setHome, () => setShopTab('snack'))
 
   // 상점 · 코인 충전 결과(코인, 간식 수)를 홈에 반영한다
@@ -132,7 +134,11 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
 
       <TabBar
         current="home"
-        onPressTab={(tab) => (tab.key === 'calendar' ? setCalendarOpen(true) : tab.key !== 'home' && goTo(tab.label))}
+        onPressTab={(tab) => {
+          if (tab.key === 'calendar') setCalendarOpen(true)
+          else if (tab.key === 'travel') setTravelOpen(true)
+          else if (tab.key !== 'home') goTo(tab.label)
+        }}
       />
 
       <DdayScreen
@@ -179,8 +185,36 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
           setCoinOpen(true)
         }}
         onPressNotifications={() => goTo('알림')}
-        onPressTab={(tab) => (tab.key === 'home' ? setCalendarOpen(false) : tab.key !== 'calendar' && goTo(tab.label))}
+        onPressTab={(tab) => {
+          if (tab.key === 'home') setCalendarOpen(false)
+          else if (tab.key === 'travel') {
+            setCalendarOpen(false)
+            setTravelOpen(true)
+          } else if (tab.key !== 'calendar') goTo(tab.label)
+        }}
         onClose={() => setCalendarOpen(false)}
+      />
+      <TravelScreen
+        visible={travelOpen}
+        coins={home.coins}
+        hasUnread={home.unreadNotifications > 0}
+        onPressCoin={() => {
+          setTravelOpen(false)
+          setShopTab('all')
+        }}
+        onPressBuyCoin={() => {
+          setTravelOpen(false)
+          setCoinOpen(true)
+        }}
+        onPressNotifications={() => goTo('알림')}
+        onPressTab={(tab) => {
+          if (tab.key === 'home') setTravelOpen(false)
+          else if (tab.key === 'calendar') {
+            setTravelOpen(false)
+            setCalendarOpen(true)
+          } else if (tab.key !== 'travel') goTo(tab.label)
+        }}
+        onClose={() => setTravelOpen(false)}
       />
     </View>
   )
