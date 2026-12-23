@@ -20,6 +20,14 @@ export function withTopic(name) {
   return `${name}${closed ? '은' : '는'}`
 }
 
+// 'YYYY-MM-DD'에서 days일 뒤
+export function addDays(date, days) {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
+}
+
+export const WEEK_DAYS = ['월', '화', '수', '목', '금', '토', '일']
+
 // 받아 온 뒤 흐른 시간을 더한 값. 공부 중이 아니면 그대로
 export function liveSeconds(member, fetchedAt, now) {
   const passed = member.studying ? Math.max(0, Math.floor((now - fetchedAt) / 1000)) : 0
