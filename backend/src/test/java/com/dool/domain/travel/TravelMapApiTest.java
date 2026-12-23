@@ -1,7 +1,11 @@
 package com.dool.domain.travel;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -28,6 +32,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -264,7 +269,201 @@ class TravelMapApiTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
+    // ---------- 지역 대표 사진 변경 (PUT /api/travel/regions/{region}/cover) ----------
+
+    @Test
+    void 커플_누구나_해당_지역_사진으로_대표_사진을_지정하고_교체할_수_있다() throws Exception {
+        TravelLog minjiLog = travelLogRepository.saveAndFlush(TravelLog.of(
+                couple, minji, TravelRegion.SEOUL,
+                LocalDate.of(2026, 5, 1), null, "봄 서울", List.of(IMAGE_1, IMAGE_2), NOW));
+        TravelLog junhoLog = travelLogRepository.saveAndFlush(TravelLog.of(
+                couple, junho, TravelRegion.SEOUL,
+                LocalDate.of(2026, 12, 1), null, "겨울 서울", List.of(IMAGE_3), NOW));
+
+        Long firstPhotoId = minjiLog.getPhotos().get(0).getId();
+        Long secondPhotoId = minjiLog.getPhotos().get(1).getId();
+
+        // 파트너(준호)가 민지가 올린 사진으로 대표 사진 지정 가능
+        updateCover(junho, "seoul", firstPhotoId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.region").value("SEOUL"))
+                .andExpect(jsonPath("$.photoId").value(firstPhotoId))
+                .andExpect(jsonPath("$.photoUrl").value(IMAGE_1))
+                .andExpect(jsonPath("$.updatedAt").value("2026-12-24T01:30:00"));
+
+        // 지도와 스탬프 모두 지정된 대표 사진 반영, latestLog 원본 사진은 그대로 IMAGE_3
+        getMap(minji)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.regions[0].coverPhotoId").value(firstPhotoId))
+                .andExpect(jsonPath("$.regions[0].coverPhotoUrl").value(IMAGE_1))
+                .andExpect(jsonPath("$.regions[0].customCover").value(true))
+                .andExpect(jsonPath("$.regions[0].latestLog.id").value(junhoLog.getId()))
+                .andExpect(jsonPath("$.regions[0].latestLog.photos[0].photoUrl").value(IMAGE_3));
+
+        getStamps(minji)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.stamps[0].coverPhotoUrl").value(IMAGE_1));
+
+        // 민지가 같은 지역의 다른 사진으로 교체 -> 기존 행이 갱신되어 1건 유지
+        setNow(NOW.plusHours(1));
+        updateCover(minji, "SEOUL", secondPhotoId)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.photoId").value(secondPhotoId))
+                .andExpect(jsonPath("$.photoUrl").value(IMAGE_2))
+                .andExpect(jsonPath("$.updatedAt").value("2026-12-24T02:30:00"));
+
+        assertThat(travelRegionCoverRepository.findAllByCoupleId(couple.getId())).hasSize(1);
+    }
+
+    @Test
+    void 대표_사진이_속한_여행_기록을_삭제하면_대표_사진이_자동_정리되고_남은_최신_사진으로_폴백된다() throws Exception {
+        TravelLog older = travelLogRepository.saveAndFlush(TravelLog.of(
+                couple, minji, TravelRegion.BUSAN,
+                LocalDate.of(2026, 5, 1), null, "봄 부산", List.of(IMAGE_1), NOW));
+        TravelLog latest = travelLogRepository.saveAndFlush(TravelLog.of(
+                couple, junho, TravelRegion.BUSAN,
+                LocalDate.of(2026, 11, 15), null, "가을 부산", List.of(IMAGE_2), NOW));
+
+        Long olderPhotoId = older.getPhotos().get(0).getId();
+        updateCover(minji, "BUSAN", olderPhotoId).andExpect(status().isOk());
+
+        // 대표 사진이 속한 older 기록 삭제 -> FK 에러 없이 삭제되어야 함
+        mockMvc.perform(delete("/api/travel/logs/{logId}", older.getId())
+                        .header("Authorization", bearer(minji)))
+                .andExpect(status().isNoContent());
+
+        // 남은 최신 기록(latest)의 사진으로 자동 폴백
+        getMap(minji)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.regions[15].visitCount").value(1))
+                .andExpect(jsonPath("$.regions[15].coverPhotoId").value(latest.getPhotos().get(0).getId()))
+                .andExpect(jsonPath("$.regions[15].coverPhotoUrl").value(IMAGE_2))
+                .andExpect(jsonPath("$.regions[15].customCover").value(false));
+    }
+
+    @Test
+    void 여행_기록_수정_시_대표_사진을_유지하면_보존되고_제거하거나_지역을_옮기면_자동_정리된다() throws Exception {
+        TravelLog log = travelLogRepository.saveAndFlush(TravelLog.of(
+                couple, minji, TravelRegion.GANGWON,
+                LocalDate.of(2026, 10, 18), null, "강릉", List.of(IMAGE_1, IMAGE_2), NOW));
+        Long secondPhotoId = log.getPhotos().get(1).getId();
+        updateCover(minji, "GANGWON", secondPhotoId).andExpect(status().isOk());
+
+        // 1) 대표 사진(IMAGE_2)은 유지한 채 순서만 바꾸고 일기 수정 -> 커스텀 대표 사진 그대로 유지!
+        mockMvc.perform(patch("/api/travel/logs/{logId}", log.getId())
+                        .header("Authorization", bearer(minji))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "region": "GANGWON",
+                                  "visitDate": "2026-10-18",
+                                  "content": "강릉 일기 수정",
+                                  "photoUrls": ["%s", "%s"]
+                                }
+                                """.formatted(IMAGE_2, IMAGE_1)))
+                .andExpect(status().isOk());
+
+        getMap(minji)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.regions[3].coverPhotoId").value(secondPhotoId))
+                .andExpect(jsonPath("$.regions[3].coverPhotoUrl").value(IMAGE_2))
+                .andExpect(jsonPath("$.regions[3].customCover").value(true));
+
+        // 2) 대표 사진(IMAGE_2)을 제거하고 IMAGE_1만 남김 -> FK 에러 없이 대표 사진 정리 후 IMAGE_1로 자동 폴백!
+        mockMvc.perform(patch("/api/travel/logs/{logId}", log.getId())
+                        .header("Authorization", bearer(minji))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "region": "GANGWON",
+                                  "visitDate": "2026-10-18",
+                                  "content": "두 번째 사진 제거",
+                                  "photoUrls": ["%s"]
+                                }
+                                """.formatted(IMAGE_1)))
+                .andExpect(status().isOk());
+
+        getMap(minji)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.regions[3].coverPhotoUrl").value(IMAGE_1))
+                .andExpect(jsonPath("$.regions[3].customCover").value(false));
+
+        // 3) 다시 IMAGE_1을 대표 사진으로 지정한 뒤 기록의 지역을 ULLEUNG으로 이동 -> GANGWON 대표 사진 자동 정리!
+        Long remainingPhotoId = travelLogRepository.findByIdAndCoupleId(log.getId(), couple.getId())
+                .orElseThrow().getPhotos().get(0).getId();
+        updateCover(minji, "GANGWON", remainingPhotoId).andExpect(status().isOk());
+
+        mockMvc.perform(patch("/api/travel/logs/{logId}", log.getId())
+                        .header("Authorization", bearer(minji))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "region": "ULLEUNG",
+                                  "visitDate": "2026-10-18",
+                                  "content": "울릉도로 이동",
+                                  "photoUrls": ["%s"]
+                                }
+                                """.formatted(IMAGE_1)))
+                .andExpect(status().isOk());
+
+        assertThat(travelRegionCoverRepository.findByCoupleIdAndRegion(couple.getId(), TravelRegion.GANGWON)).isEmpty();
+        getMap(minji)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.regions[3].visited").value(false))
+                .andExpect(jsonPath("$.regions[17].visited").value(true))
+                .andExpect(jsonPath("$.regions[17].coverPhotoUrl").value(IMAGE_1));
+    }
+
+    @Test
+    void 다른_지역이나_다른_커플이나_없는_사진으로는_대표_사진을_지정할_수_없다() throws Exception {
+        TravelLog busanLog = travelLogRepository.saveAndFlush(TravelLog.of(
+                couple, minji, TravelRegion.BUSAN,
+                LocalDate.of(2026, 11, 15), null, "부산", List.of(IMAGE_1), NOW));
+
+        User other1 = newUser("철수", Gender.MALE);
+        User other2 = newUser("영희", Gender.FEMALE);
+        Couple otherCouple = coupleRepository.save(Couple.connect(other1, other2, NOW));
+        TravelLog otherSeoulLog = travelLogRepository.saveAndFlush(TravelLog.of(
+                otherCouple, other1, TravelRegion.SEOUL,
+                LocalDate.of(2026, 12, 1), null, "남의 서울", List.of(IMAGE_2), NOW));
+
+        // 부산 사진을 서울 대표 사진으로 지정 시도 -> 400 TRAVEL_PHOTO_REGION_MISMATCH
+        updateCover(minji, "SEOUL", busanLog.getPhotos().get(0).getId())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("TRAVEL_PHOTO_REGION_MISMATCH"));
+
+        // 다른 커플의 서울 사진 지정 시도 -> 404 TRAVEL_PHOTO_NOT_FOUND
+        updateCover(minji, "SEOUL", otherSeoulLog.getPhotos().get(0).getId())
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TRAVEL_PHOTO_NOT_FOUND"));
+
+        // 없는 사진 ID -> 404 TRAVEL_PHOTO_NOT_FOUND
+        updateCover(minji, "SEOUL", 999999L)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TRAVEL_PHOTO_NOT_FOUND"));
+
+        // 없는 지역 코드 -> 400 INVALID_INPUT
+        updateCover(minji, "ATLANTIS", busanLog.getPhotos().get(0).getId())
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        // photoId 누락 -> 400 INVALID_INPUT
+        mockMvc.perform(put("/api/travel/regions/SEOUL/cover")
+                        .header("Authorization", bearer(minji))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    }
+
     // ---------- 헬퍼 ----------
+
+    private ResultActions updateCover(User user, String region, Long photoId) throws Exception {
+        return mockMvc.perform(put("/api/travel/regions/{region}/cover", region)
+                .header("Authorization", bearer(user))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"photoId\":" + photoId + "}"));
+    }
 
     private ResultActions getMap(User user) throws Exception {
         return mockMvc.perform(get("/api/travel/map")

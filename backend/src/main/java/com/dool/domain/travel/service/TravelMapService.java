@@ -2,6 +2,7 @@ package com.dool.domain.travel.service;
 
 import com.dool.domain.couple.entity.Couple;
 import com.dool.domain.couple.repository.CoupleRepository;
+import com.dool.domain.travel.dto.RegionCoverResponse;
 import com.dool.domain.travel.dto.TravelLogResponse;
 import com.dool.domain.travel.dto.TravelMapResponse;
 import com.dool.domain.travel.dto.TravelRegionSummaryResponse;
@@ -12,10 +13,14 @@ import com.dool.domain.travel.entity.TravelPhoto;
 import com.dool.domain.travel.entity.TravelRegion;
 import com.dool.domain.travel.entity.TravelRegionCover;
 import com.dool.domain.travel.repository.TravelLogRepository;
+import com.dool.domain.travel.repository.TravelPhotoRepository;
 import com.dool.domain.travel.repository.TravelRegionCoverRepository;
 import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -36,7 +41,9 @@ public class TravelMapService {
 
     private final CoupleRepository coupleRepository;
     private final TravelLogRepository travelLogRepository;
+    private final TravelPhotoRepository travelPhotoRepository;
     private final TravelRegionCoverRepository travelRegionCoverRepository;
+    private final Clock clock;
 
     /** 전국 19개 지역 지도 요약 및 발자취 달성률 조회 */
     public TravelMapResponse getMap(Long userId) {
@@ -74,6 +81,30 @@ public class TravelMapService {
                 progress.percent(),
                 progress.rankLabel(),
                 stamps);
+    }
+
+    /**
+     * 포토 뷰 지역 대표 사진 지정·교체.
+     * 커플 중 누구나 변경할 수 있으며, 우리 커플이 해당 지역에 등록한 사진만 지정할 수 있다.
+     */
+    @Transactional
+    public RegionCoverResponse updateRegionCover(Long userId, TravelRegion region, Long photoId) {
+        Couple couple = findCouple(userId);
+        TravelPhoto photo = travelPhotoRepository.findByIdAndCoupleId(photoId, couple.getId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.TRAVEL_PHOTO_NOT_FOUND));
+        if (photo.getTravelLog().getRegion() != region) {
+            throw new BusinessException(ErrorCode.TRAVEL_PHOTO_REGION_MISMATCH);
+        }
+
+        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+        TravelRegionCover cover = travelRegionCoverRepository.findByCoupleIdAndRegion(couple.getId(), region)
+                .map(existing -> {
+                    existing.changePhoto(photo, now);
+                    return existing;
+                })
+                .orElseGet(() -> travelRegionCoverRepository.save(
+                        TravelRegionCover.of(couple, region, photo, now)));
+        return RegionCoverResponse.of(cover);
     }
 
     private List<TravelRegionSummaryResponse> summarizeAllRegions(Couple couple, Long viewerId) {
