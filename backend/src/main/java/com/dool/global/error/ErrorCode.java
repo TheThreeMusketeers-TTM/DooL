@@ -60,6 +60,9 @@ public enum ErrorCode {
     ITEM_ALREADY_OWNED(HttpStatus.CONFLICT, "이미 가지고 있는 아이템이에요"),
     NOT_ENOUGH_COINS(HttpStatus.CONFLICT, "코인이 모자라요"),
 
+    // 꾸미기
+    FURNITURE_OUT_OF_ROOM(HttpStatus.BAD_REQUEST, "가구가 방 밖으로 나갔어요"),
+
     // 펫
     STROKE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "오늘 쓰다듬기를 모두 했어요"),
     NO_SNACK(HttpStatus.CONFLICT, "간식이 없어요"),
