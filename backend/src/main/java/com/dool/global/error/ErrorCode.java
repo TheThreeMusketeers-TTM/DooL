@@ -78,6 +78,11 @@ public enum ErrorCode {
     CALENDAR_EVENT_NOT_FOUND(HttpStatus.NOT_FOUND, "일정을 찾을 수 없어요"),
     NOT_MY_PERSONAL_EVENT(HttpStatus.FORBIDDEN, "상대방의 개인 일정은 수정하거나 삭제할 수 없어요"),
 
+    // 여행 지도
+    TRAVEL_LOG_NOT_FOUND(HttpStatus.NOT_FOUND, "여행 기록을 찾을 수 없어요"),
+    NOT_MY_TRAVEL_LOG(HttpStatus.FORBIDDEN, "내가 작성한 여행 기록만 수정하거나 삭제할 수 있어요"),
+    INVALID_IMAGE_URL(HttpStatus.BAD_REQUEST, "업로드한 사진 주소가 아니에요. 사진을 먼저 올려 주세요"),
+
     // 파일 업로드
     FILE_EMPTY(HttpStatus.BAD_REQUEST, "올릴 파일을 골라 주세요"),
     FILE_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "파일이 너무 커요"),
