@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
+import ConfirmDialogModal from '../../components/ConfirmDialogModal.js'
 import { colors } from '../../theme/colors.js'
 import { canEditTravelLog, formatVisitRange, getTripDurationLabel } from '../../utils/koreaMap.js'
 import PhotoViewerModal from './PhotoViewerModal.js'
@@ -9,7 +10,7 @@ import { TRAVEL_COLORS } from './travelMock.js'
 
 const COLLAPSE_THRESHOLD = 90
 
-function TravelLogCard({ log, currentUserId = 'me', deleting = false, onPressPhoto, onPressEdit, onPressDelete }) {
+function TravelLogCard({ log, currentUserId = 'me', deleting = false, onPressPhoto, onPressEdit, onRequestDelete }) {
   const [expanded, setExpanded] = useState(false)
   const [failedPhotos, setFailedPhotos] = useState({})
   const photos = Array.isArray(log.photos) ? log.photos : []
@@ -17,18 +18,6 @@ function TravelLogCard({ log, currentUserId = 'me', deleting = false, onPressPho
   const isLongText = content.length > COLLAPSE_THRESHOLD || content.split('\n').length > 3
   const durationLabel = getTripDurationLabel(log.visitDate, log.visitEndDate)
   const editable = canEditTravelLog(log, currentUserId)
-
-  const confirmDelete = () => {
-    if (!editable || !onPressDelete || deleting) return
-    Alert.alert(
-      '여행 기록을 삭제할까요?',
-      '삭제한 기록과 사진은 되돌릴 수 없어요.',
-      [
-        { text: '취소', style: 'cancel' },
-        { text: '삭제', style: 'destructive', onPress: () => onPressDelete(log) },
-      ],
-    )
-  }
 
   return (
     <View style={styles.logCard}>
@@ -60,9 +49,9 @@ function TravelLogCard({ log, currentUserId = 'me', deleting = false, onPressPho
               <Text style={styles.editChipText}>수정</Text>
             </Pressable>
           )}
-          {editable && onPressDelete && (
+          {editable && onRequestDelete && (
             <Pressable
-              onPress={confirmDelete}
+              onPress={() => onRequestDelete(log)}
               disabled={deleting}
               hitSlop={6}
               style={({ pressed }) => [styles.deleteChip, deleting && styles.disabled, pressed && styles.pressed]}
@@ -156,6 +145,7 @@ export default function RegionLogsModal({
 }) {
   const insets = useSafeAreaInsets()
   const [viewerState, setViewerState] = useState({ visible: false, photos: [], initialIndex: 0 })
+  const [pendingDeleteLog, setPendingDeleteLog] = useState(null)
   const [deletingId, setDeletingId] = useState(null)
 
   if (!region) return null
@@ -168,11 +158,13 @@ export default function RegionLogsModal({
     setViewerState((cur) => ({ ...cur, visible: false }))
   }
 
-  const handleDelete = async (targetLog) => {
-    if (!onPressDelete || deletingId) return
+  const handleConfirmDelete = async () => {
+    if (!pendingDeleteLog || !onPressDelete || deletingId) return
+    const targetLog = pendingDeleteLog
     setDeletingId(targetLog.id)
     try {
       await onPressDelete(targetLog)
+      setPendingDeleteLog(null)
     } catch {
       Alert.alert('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.')
     } finally {
@@ -257,7 +249,7 @@ export default function RegionLogsModal({
                   deleting={deletingId === log.id}
                   onPressPhoto={openPhotoViewer}
                   onPressEdit={onPressEdit}
-                  onPressDelete={onPressDelete ? handleDelete : undefined}
+                  onRequestDelete={onPressDelete ? setPendingDeleteLog : undefined}
                 />
               ))
             )}
@@ -269,6 +261,18 @@ export default function RegionLogsModal({
           photos={viewerState.photos}
           initialIndex={viewerState.initialIndex}
           onClose={closePhotoViewer}
+        />
+
+        <ConfirmDialogModal
+          visible={Boolean(pendingDeleteLog)}
+          title="여행 기록을 삭제할까요?"
+          message="삭제한 기록과 사진은 되돌릴 수 없어요."
+          confirmLabel="삭제"
+          cancelLabel="취소"
+          destructive
+          loading={Boolean(deletingId)}
+          onCancel={() => !deletingId && setPendingDeleteLog(null)}
+          onConfirm={handleConfirmDelete}
         />
       </View>
     </Modal>

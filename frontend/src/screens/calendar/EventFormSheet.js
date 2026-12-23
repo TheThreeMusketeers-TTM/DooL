@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text, TextInput } from '../../components/AppText.js'
+import ConfirmDialogModal from '../../components/ConfirmDialogModal.js'
 import DatePickerModal from '../../components/DatePickerModal.js'
 import { colors } from '../../theme/colors.js'
 import { EVENT_MEMO_MAX, EVENT_TITLE_MAX, canEditCalendarEvent, formatEventRange, validateEventInput } from '../../utils/calendar.js'
@@ -32,6 +33,7 @@ export default function EventFormSheet({
   const [category, setCategory] = useState('DATE')
   const [memo, setMemo] = useState('')
   const [datePickerTarget, setDatePickerTarget] = useState(null) // 'start' | 'end' | null
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
 
@@ -56,6 +58,7 @@ export default function EventFormSheet({
       setMemo('')
     }
     setDatePickerTarget(null)
+    setDeleteConfirmOpen(false)
     setSubmitting(false)
     submittingRef.current = false
   }, [visible, initialDate, initialEvent])
@@ -136,6 +139,7 @@ export default function EventFormSheet({
     setSubmitting(true)
     try {
       await onDelete(initialEvent)
+      setDeleteConfirmOpen(false)
     } catch {
       Alert.alert('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.')
     } finally {
@@ -146,14 +150,7 @@ export default function EventFormSheet({
 
   const handlePressDelete = () => {
     if (!canDelete || submittingRef.current) return
-    Alert.alert(
-      '일정을 삭제할까요?',
-      `"${initialEvent.title}" 일정을 삭제하면 되돌릴 수 없어요.`,
-      [
-        { text: '취소', style: 'cancel' },
-        { text: '삭제', style: 'destructive', onPress: runDelete },
-      ],
-    )
+    setDeleteConfirmOpen(true)
   }
 
   return (
@@ -453,6 +450,18 @@ export default function EventFormSheet({
           rangeEnd={useRange ? endDate : null}
           onSelectDate={handleSelectDate}
           onCancel={() => setDatePickerTarget(null)}
+        />
+
+        <ConfirmDialogModal
+          visible={deleteConfirmOpen}
+          title="일정을 삭제할까요?"
+          message={initialEvent?.title ? `"${initialEvent.title}" 일정을 삭제하면 되돌릴 수 없어요.` : '삭제한 일정은 되돌릴 수 없어요.'}
+          confirmLabel="삭제"
+          cancelLabel="취소"
+          destructive
+          loading={submitting}
+          onCancel={() => !submitting && setDeleteConfirmOpen(false)}
+          onConfirm={runDelete}
         />
       </KeyboardAvoidingView>
     </Modal>

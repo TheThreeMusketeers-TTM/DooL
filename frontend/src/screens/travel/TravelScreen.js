@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
@@ -54,6 +54,7 @@ export default function TravelScreen({
   const [logsModalOpen, setLogsModalOpen] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
   const [editingLog, setEditingLog] = useState(null)
+  const returnToLogsRef = useRef(false)
 
   const summary = useMemo(() => summarizeTravelLogs(logs), [logs])
   const stampEntries = useMemo(() => buildStampBookEntries(summary), [summary])
@@ -94,12 +95,13 @@ export default function TravelScreen({
     setLogsModalOpen(true)
   }
 
-  const handleAddLog = (region) => {
+  const handleAddLog = (region, { returnToLogs = false } = {}) => {
     if (onPressAddRegionLog) {
       onPressAddRegionLog(region)
       return
     }
     if (region?.code) setSelectedRegionCode(region.code)
+    returnToLogsRef.current = returnToLogs
     setEditingLog(null)
     setLogsModalOpen(false)
     setFormOpen(true)
@@ -107,14 +109,20 @@ export default function TravelScreen({
 
   const handleEditLog = (log) => {
     if (!canEditTravelLog(log)) return
+    returnToLogsRef.current = true
     setEditingLog(log)
     setLogsModalOpen(false)
     setFormOpen(true)
   }
 
   const closeForm = () => {
+    const shouldReopenLogs = returnToLogsRef.current
+    returnToLogsRef.current = false
     setFormOpen(false)
     setEditingLog(null)
+    if (shouldReopenLogs) {
+      setLogsModalOpen(true)
+    }
   }
 
   const handleSubmitLog = async (draft) => {
@@ -233,7 +241,7 @@ export default function TravelScreen({
         visible={logsModalOpen}
         region={selectedRegion}
         logs={selectedSummary?.logs ?? []}
-        onPressAdd={() => handleAddLog(selectedRegion)}
+        onPressAdd={() => handleAddLog(selectedRegion, { returnToLogs: true })}
         onPressEdit={handleEditLog}
         onPressDelete={handleDeleteLog}
         onClose={() => setLogsModalOpen(false)}

@@ -25,6 +25,7 @@ import {
   movePhotoInList,
   validateTravelLogInput,
 } from '../../utils/koreaMap.js'
+import ConfirmDialogModal from '../../components/ConfirmDialogModal.js'
 import DatePickerModal from '../../components/DatePickerModal.js'
 import PhotoViewerModal from './PhotoViewerModal.js'
 import { TRAVEL_COLORS } from './travelMock.js'
@@ -53,6 +54,7 @@ export default function TravelLogFormModal({
   const [datePickerTarget, setDatePickerTarget] = useState(null) // 'start' | 'end' | null
   const [pickingPhoto, setPickingPhoto] = useState(false)
   const [viewerIndex, setViewerIndex] = useState(null)
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
 
@@ -82,6 +84,7 @@ export default function TravelLogFormModal({
     setDatePickerTarget(null)
     setPickingPhoto(false)
     setViewerIndex(null)
+    setDeleteConfirmOpen(false)
     setSubmitting(false)
     submittingRef.current = false
   }, [visible, initialRegionCode, initialLog])
@@ -206,6 +209,7 @@ export default function TravelLogFormModal({
     setSubmitting(true)
     try {
       await onDelete(initialLog)
+      setDeleteConfirmOpen(false)
     } catch {
       Alert.alert('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.')
     } finally {
@@ -216,14 +220,7 @@ export default function TravelLogFormModal({
 
   const handlePressDelete = () => {
     if (!canDelete || submittingRef.current) return
-    Alert.alert(
-      '여행 기록을 삭제할까요?',
-      '삭제한 기록과 사진은 되돌릴 수 없어요.',
-      [
-        { text: '취소', style: 'cancel' },
-        { text: '삭제', style: 'destructive', onPress: runDelete },
-      ],
-    )
+    setDeleteConfirmOpen(true)
   }
 
   return (
@@ -537,6 +534,18 @@ export default function TravelLogFormModal({
           rangeEnd={useRange ? visitEndDate : null}
           onSelectDate={handleSelectCalendarDate}
           onCancel={() => setDatePickerTarget(null)}
+        />
+
+        <ConfirmDialogModal
+          visible={deleteConfirmOpen}
+          title="여행 기록을 삭제할까요?"
+          message="삭제한 기록과 사진은 되돌릴 수 없어요."
+          confirmLabel="삭제"
+          cancelLabel="취소"
+          destructive
+          loading={submitting}
+          onCancel={() => !submitting && setDeleteConfirmOpen(false)}
+          onConfirm={runDelete}
         />
       </KeyboardAvoidingView>
     </Modal>
