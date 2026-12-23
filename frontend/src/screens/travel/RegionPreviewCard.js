@@ -14,6 +14,7 @@ export default function RegionPreviewCard({
   region,
   summary,
   onPressViewLogs,
+  onPressChangeCover,
   onPressAddLog,
 }) {
   const [thumbFailed, setThumbFailed] = useState({})
@@ -24,8 +25,8 @@ export default function RegionPreviewCard({
   const visitCount = summary?.visitCount ?? 0
   const grass = getGrassLevel(visitCount)
   const latestLog = summary?.latestLog ?? null
-  const coverUrl = summary?.coverPhotoUrl ?? null
-  const showThumb = Boolean(coverUrl) && !thumbFailed[coverUrl]
+  const latestLogPhotoUrl = latestLog?.photos?.[0]?.photoUrl ?? null
+  const showThumb = Boolean(latestLogPhotoUrl) && !thumbFailed[latestLogPhotoUrl]
   const photoCount = latestLog?.photos?.length ?? 0
 
   return (
@@ -69,10 +70,10 @@ export default function RegionPreviewCard({
             <View style={styles.previewRow}>
               {showThumb ? (
                 <Image
-                  source={{ uri: coverUrl }}
+                  source={{ uri: latestLogPhotoUrl }}
                   style={styles.thumb}
                   resizeMode="cover"
-                  onError={() => setThumbFailed((cur) => ({ ...cur, [coverUrl]: true }))}
+                  onError={() => setThumbFailed((cur) => ({ ...cur, [latestLogPhotoUrl]: true }))}
                 />
               ) : (
                 <View style={[styles.thumb, styles.thumbFallback]}>
@@ -100,15 +101,25 @@ export default function RegionPreviewCard({
               accessibilityRole="button"
               accessibilityLabel={`${region.shortName} 여행 기록 보기`}
             >
-              <Text style={styles.secondaryBtnText}>기록 {visitCount}개 보기</Text>
+              <Text style={styles.secondaryBtnText}>기록 {visitCount}개</Text>
             </Pressable>
+            {onPressChangeCover && (
+              <Pressable
+                onPress={() => onPressChangeCover(region)}
+                style={({ pressed }) => [styles.coverBtn, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel={`${region.shortName} 대표 사진 변경`}
+              >
+                <Text style={styles.coverBtnText}>대표 사진</Text>
+              </Pressable>
+            )}
             <Pressable
               onPress={() => onPressAddLog?.(region)}
               style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
               accessibilityRole="button"
               accessibilityLabel={`${region.shortName} 새 기록 남기기`}
             >
-              <Text style={styles.primaryBtnText}>+ 기록 남기기</Text>
+              <Text style={styles.primaryBtnText}>+ 기록</Text>
             </Pressable>
           </View>
         </>
@@ -259,6 +270,20 @@ const styles = StyleSheet.create({
   secondaryBtnText: {
     fontSize: 12,
     color: TRAVEL_COLORS.primaryDark,
+  },
+  coverBtn: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: TRAVEL_COLORS.border,
+    backgroundColor: TRAVEL_COLORS.bg,
+  },
+  coverBtnText: {
+    fontSize: 12,
+    color: colors.text,
   },
   primaryBtn: {
     flex: 1,
