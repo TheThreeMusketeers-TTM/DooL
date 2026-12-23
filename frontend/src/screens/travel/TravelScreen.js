@@ -1,13 +1,15 @@
 import { useMemo, useState } from 'react'
-import { Alert, Modal, ScrollView, StyleSheet, View } from 'react-native'
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import TabBar from '../../components/TabBar.js'
 import { colors } from '../../theme/colors.js'
-import { getRegionByCode, summarizeTravelLogs } from '../../utils/koreaMap.js'
+import { buildStampBookEntries, getRegionByCode, summarizeTravelLogs } from '../../utils/koreaMap.js'
 import TopBar from '../home/TopBar.js'
 import KoreaPuzzleMap from './KoreaPuzzleMap.js'
 import RegionPreviewCard from './RegionPreviewCard.js'
+import StampBookModal from './StampBookModal.js'
+import TravelProgressCard from './TravelProgressCard.js'
 import { createInitialTravelLogs, TRAVEL_COLORS } from './travelMock.js'
 
 const DEFAULT_COINS = 1240
@@ -35,8 +37,10 @@ export default function TravelScreen({
   const [logs] = useState(() => initialLogs ?? createInitialTravelLogs())
   const [viewMode, setViewMode] = useState('photo')
   const [selectedRegionCode, setSelectedRegionCode] = useState('SEOUL')
+  const [stampBookOpen, setStampBookOpen] = useState(false)
 
   const summary = useMemo(() => summarizeTravelLogs(logs), [logs])
+  const stampEntries = useMemo(() => buildStampBookEntries(summary), [summary])
   const selectedRegion = useMemo(() => getRegionByCode(selectedRegionCode), [selectedRegionCode])
   const selectedSummary = summary.byRegion[selectedRegionCode]
 
@@ -72,6 +76,14 @@ export default function TravelScreen({
     Alert.alert(`${region.name} 기록 남기기`, '여행 사진·일기 업로드 화면은 다음 이슈(DL-64)에서 연결돼요!')
   }
 
+  const handleRequestClose = () => {
+    if (stampBookOpen) {
+      setStampBookOpen(false)
+      return
+    }
+    onClose?.()
+  }
+
   const body = (
     <View style={[styles.root, showTopBar && { paddingTop: insets.top }]}>
       {showTopBar && (
@@ -87,11 +99,17 @@ export default function TravelScreen({
       <View style={styles.screen}>
         <View style={styles.subHeader}>
           <Text style={styles.title}>데이트 지도</Text>
-          <View style={styles.countPill}>
+          <Pressable
+            onPress={() => setStampBookOpen(true)}
+            hitSlop={6}
+            style={({ pressed }) => [styles.countPill, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel="지역 스탬프 도감 열기"
+          >
             <Text style={styles.countText}>
-              {summary.visitedCount} / {summary.totalCount} 지역
+              도감 {summary.visitedCount}/{summary.totalCount}
             </Text>
-          </View>
+          </Pressable>
         </View>
 
         <ScrollView
@@ -99,6 +117,14 @@ export default function TravelScreen({
           contentContainerStyle={[styles.content, !showTabBar && { paddingBottom: 24 + insets.bottom }]}
           showsVerticalScrollIndicator={false}
         >
+          <TravelProgressCard
+            visitedCount={summary.visitedCount}
+            totalCount={summary.totalCount}
+            progressPercent={summary.progressPercent}
+            progressLabel={summary.progressLabel}
+            onPressOpenStamps={() => setStampBookOpen(true)}
+          />
+
           <KoreaPuzzleMap
             viewMode={viewMode}
             onChangeViewMode={setViewMode}
@@ -117,13 +143,24 @@ export default function TravelScreen({
       </View>
 
       {showTabBar && <TabBar current="travel" onPressTab={handleTab} />}
+
+      <StampBookModal
+        visible={stampBookOpen}
+        entries={stampEntries}
+        visitedCount={summary.visitedCount}
+        totalCount={summary.totalCount}
+        progressPercent={summary.progressPercent}
+        selectedRegionCode={selectedRegionCode}
+        onSelectRegion={setSelectedRegionCode}
+        onClose={() => setStampBookOpen(false)}
+      />
     </View>
   )
 
   if (visible === undefined) return body
 
   return (
-    <Modal visible={visible} animationType="none" statusBarTranslucent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="none" statusBarTranslucent onRequestClose={handleRequestClose}>
       {body}
     </Modal>
   )
@@ -164,6 +201,9 @@ const styles = StyleSheet.create({
   countText: {
     fontSize: 11,
     color: TRAVEL_COLORS.primaryDark,
+  },
+  pressed: {
+    opacity: 0.78,
   },
   scroll: {
     flex: 1,

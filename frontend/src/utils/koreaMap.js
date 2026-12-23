@@ -16,25 +16,25 @@ export const MAP_VIEWBOX = {
 }
 
 export const REGION_META_LIST = [
-  { code: 'SEOUL', char: 'S', name: '서울특별시', shortName: '서울' },
-  { code: 'INCHEON', char: 'I', name: '인천광역시', shortName: '인천' },
-  { code: 'GYEONGGI', char: 'G', name: '경기도', shortName: '경기' },
-  { code: 'GANGWON', char: 'W', name: '강원특별자치도', shortName: '강원' },
-  { code: 'CHUNGNAM', char: 'C', name: '충청남도', shortName: '충남' },
-  { code: 'SEJONG', char: 'J', name: '세종특별자치시', shortName: '세종' },
-  { code: 'DAEJEON', char: 'D', name: '대전광역시', shortName: '대전' },
-  { code: 'CHUNGBUK', char: 'B', name: '충청북도', shortName: '충북' },
-  { code: 'JEONBUK', char: 'F', name: '전북특별자치도', shortName: '전북' },
-  { code: 'GWANGJU', char: 'Q', name: '광주광역시', shortName: '광주' },
-  { code: 'JEONNAM', char: 'M', name: '전라남도', shortName: '전남' },
-  { code: 'GYEONGBUK', char: 'K', name: '경상북도', shortName: '경북' },
-  { code: 'DAEGU', char: 'E', name: '대구광역시', shortName: '대구' },
-  { code: 'ULSAN', char: 'U', name: '울산광역시', shortName: '울산' },
-  { code: 'GYEONGNAM', char: 'N', name: '경상남도', shortName: '경남' },
-  { code: 'BUSAN', char: 'P', name: '부산광역시', shortName: '부산' },
-  { code: 'JEJU', char: 'Z', name: '제주특별자치도', shortName: '제주' },
-  { code: 'ULLEUNG', char: 'L', name: '울릉도', shortName: '울릉' },
-  { code: 'DOKDO', char: 'O', name: '독도', shortName: '독도' },
+  { code: 'SEOUL', char: 'S', name: '서울특별시', shortName: '서울', landmark: '남산타워', stampColor: '#7C69C4', stampIcon: 'tower' },
+  { code: 'INCHEON', char: 'I', name: '인천광역시', shortName: '인천', landmark: '월미도', stampColor: '#5B9BD5', stampIcon: 'wave' },
+  { code: 'GYEONGGI', char: 'G', name: '경기도', shortName: '경기', landmark: '수원화성', stampColor: '#7AA95C', stampIcon: 'castle' },
+  { code: 'GANGWON', char: 'W', name: '강원특별자치도', shortName: '강원', landmark: '동해바다', stampColor: '#4BA3C7', stampIcon: 'wave' },
+  { code: 'CHUNGNAM', char: 'C', name: '충청남도', shortName: '충남', landmark: '태안노을', stampColor: '#E08E5A', stampIcon: 'sun' },
+  { code: 'SEJONG', char: 'J', name: '세종특별자치시', shortName: '세종', landmark: '호수공원', stampColor: '#6BAE92', stampIcon: 'tree' },
+  { code: 'DAEJEON', char: 'D', name: '대전광역시', shortName: '대전', landmark: '엑스포탑', stampColor: '#E3A94B', stampIcon: 'star' },
+  { code: 'CHUNGBUK', char: 'B', name: '충청북도', shortName: '충북', landmark: '단양팔경', stampColor: '#6A9B76', stampIcon: 'mountain' },
+  { code: 'JEONBUK', char: 'F', name: '전북특별자치도', shortName: '전북', landmark: '한옥마을', stampColor: '#D97A7A', stampIcon: 'castle' },
+  { code: 'GWANGJU', char: 'Q', name: '광주광역시', shortName: '광주', landmark: '무등산', stampColor: '#8A74C9', stampIcon: 'mountain' },
+  { code: 'JEONNAM', char: 'M', name: '전라남도', shortName: '전남', landmark: '여수밤바다', stampColor: '#5578C2', stampIcon: 'star' },
+  { code: 'GYEONGBUK', char: 'K', name: '경상북도', shortName: '경북', landmark: '첨성대', stampColor: '#C48A5A', stampIcon: 'tower' },
+  { code: 'DAEGU', char: 'E', name: '대구광역시', shortName: '대구', landmark: '팔공산', stampColor: '#D67B96', stampIcon: 'mountain' },
+  { code: 'ULSAN', char: 'U', name: '울산광역시', shortName: '울산', landmark: '간절곶', stampColor: '#4E9CA8', stampIcon: 'sun' },
+  { code: 'GYEONGNAM', char: 'N', name: '경상남도', shortName: '경남', landmark: '통영바다', stampColor: '#5D96C9', stampIcon: 'wave' },
+  { code: 'BUSAN', char: 'P', name: '부산광역시', shortName: '부산', landmark: '광안대교', stampColor: '#5285D1', stampIcon: 'wave' },
+  { code: 'JEJU', char: 'Z', name: '제주특별자치도', shortName: '제주', landmark: '한라산', stampColor: '#E5895C', stampIcon: 'mountain' },
+  { code: 'ULLEUNG', char: 'L', name: '울릉도', shortName: '울릉', landmark: '성인봉', stampColor: '#49A69B', stampIcon: 'mountain' },
+  { code: 'DOKDO', char: 'O', name: '독도', shortName: '독도', landmark: '동도·서도', stampColor: '#5975C9', stampIcon: 'star' },
 ]
 
 export const TOTAL_REGION_COUNT = REGION_META_LIST.length
@@ -264,6 +264,9 @@ function buildKoreaRegions() {
       code: meta.code,
       name: meta.name,
       shortName: meta.shortName,
+      landmark: meta.landmark,
+      stampColor: meta.stampColor,
+      stampIcon: meta.stampIcon,
       cells,
       path,
       bbox,
@@ -328,14 +331,78 @@ export function summarizeTravelLogs(logs = []) {
     visitedCount += 1
   }
 
-  const progressPercent = Math.round((visitedCount / TOTAL_REGION_COUNT) * 100)
+  const progress = calculateTravelProgress(visitedCount, TOTAL_REGION_COUNT)
 
   return {
     byRegion,
-    visitedCount,
-    totalCount: TOTAL_REGION_COUNT,
-    progressPercent,
+    visitedCount: progress.visitedCount,
+    totalCount: progress.totalCount,
+    progressPercent: progress.percent,
+    progressLabel: progress.rankLabel,
   }
+}
+
+/**
+ * 전국 발자취 달성률(%)과 여행 등급 라벨을 계산한다 (DL-63).
+ * - 정수 반올림 정책(0~100%)으로 통일하며, 방문 0건 초기 상태도 안전하게 처리한다.
+ */
+export function calculateTravelProgress(visitedCount = 0, totalCount = TOTAL_REGION_COUNT) {
+  const safeTotal = Math.max(1, Number(totalCount) || TOTAL_REGION_COUNT)
+  const safeVisited = Math.min(safeTotal, Math.max(0, Number(visitedCount) || 0))
+  const percent = Math.round((safeVisited / safeTotal) * 100)
+
+  let rankLabel = '첫 발자취 대기 중'
+  if (percent >= 100) rankLabel = '전국 완전 정복'
+  else if (percent >= 75) rankLabel = '전국 정복 직전'
+  else if (percent >= 50) rankLabel = '전국 누비는 커플'
+  else if (percent >= 25) rankLabel = '발자취 수집가'
+  else if (safeVisited > 0) rankLabel = '설레는 첫 여행'
+
+  return {
+    visitedCount: safeVisited,
+    totalCount: safeTotal,
+    percent,
+    rankLabel,
+  }
+}
+
+/**
+ * 지역 스탬프 도감 팝업용 19개 지역 스탬프 목록을 생성한다 (DL-63).
+ * - 획득 스탬프는 최초 방문일·방문 횟수·대표 사진을 포함하고, 미획득 스탬프는 잠금 상태로 표시한다.
+ */
+export function buildStampBookEntries(summary) {
+  const byRegion = summary?.byRegion ?? {}
+  return KOREA_REGIONS.map((region) => {
+    const info = byRegion[region.code]
+    const acquired = Boolean(info?.visited)
+    return {
+      code: region.code,
+      name: region.name,
+      shortName: region.shortName,
+      landmark: region.landmark,
+      stampColor: region.stampColor,
+      stampIcon: region.stampIcon,
+      acquired,
+      visitCount: info?.visitCount ?? 0,
+      firstVisitedDate: info?.firstVisitedDate ?? null,
+      latestVisitedDate: info?.latestVisitedDate ?? null,
+      grassLevel: info?.grassLevel ?? GRASS_LEVELS[0],
+      coverPhotoUrl: info?.coverPhotoUrl ?? null,
+    }
+  })
+}
+
+export function filterStampEntries(entries = [], filter = 'all') {
+  if (filter === 'acquired') return entries.filter((e) => e.acquired)
+  if (filter === 'unacquired') return entries.filter((e) => !e.acquired)
+  return entries
+}
+
+export function formatShortDate(dateStr) {
+  if (!dateStr || typeof dateStr !== 'string') return ''
+  const [y, m, d] = dateStr.split('-')
+  if (!y || !m || !d) return dateStr
+  return `${y}.${m}.${d}`
 }
 
 export function formatVisitDate(dateStr) {
