@@ -68,6 +68,9 @@ public enum ErrorCode {
     NO_SNACK(HttpStatus.CONFLICT, "간식이 없어요"),
     PET_IS_EGG(HttpStatus.CONFLICT, "아직 알이에요. 알이 깬 뒤에 해 주세요"),
 
+    // 공부방
+    STUDY_TODO_NOT_FOUND(HttpStatus.NOT_FOUND, "할 일을 찾을 수 없어요"),
+
     // 공유 캘린더
     CALENDAR_EVENT_NOT_FOUND(HttpStatus.NOT_FOUND, "일정을 찾을 수 없어요"),
     NOT_MY_PERSONAL_EVENT(HttpStatus.FORBIDDEN, "상대방의 개인 일정은 수정하거나 삭제할 수 없어요"),
