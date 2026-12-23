@@ -7,10 +7,12 @@ import { colors } from '../../theme/colors.js'
 import { buildStampBookEntries, getRegionByCode, summarizeTravelLogs } from '../../utils/koreaMap.js'
 import TopBar from '../home/TopBar.js'
 import KoreaPuzzleMap from './KoreaPuzzleMap.js'
+import RegionLogsModal from './RegionLogsModal.js'
 import RegionPreviewCard from './RegionPreviewCard.js'
 import StampBookModal from './StampBookModal.js'
+import TravelLogFormModal from './TravelLogFormModal.js'
 import TravelProgressCard from './TravelProgressCard.js'
-import { createInitialTravelLogs, TRAVEL_COLORS } from './travelMock.js'
+import { createInitialTravelLogs, createTravelLog, TRAVEL_COLORS } from './travelMock.js'
 
 const DEFAULT_COINS = 1240
 
@@ -34,10 +36,12 @@ export default function TravelScreen({
   onPressAddRegionLog,
 }) {
   const insets = useSafeAreaInsets()
-  const [logs] = useState(() => initialLogs ?? createInitialTravelLogs())
+  const [logs, setLogs] = useState(() => initialLogs ?? createInitialTravelLogs())
   const [viewMode, setViewMode] = useState('photo')
   const [selectedRegionCode, setSelectedRegionCode] = useState('SEOUL')
   const [stampBookOpen, setStampBookOpen] = useState(false)
+  const [logsModalOpen, setLogsModalOpen] = useState(false)
+  const [formOpen, setFormOpen] = useState(false)
 
   const summary = useMemo(() => summarizeTravelLogs(logs), [logs])
   const stampEntries = useMemo(() => buildStampBookEntries(summary), [summary])
@@ -60,12 +64,22 @@ export default function TravelScreen({
     }
   }
 
+  const handleSelectRegion = (regionCode) => {
+    if (!regionCode) return
+    if (regionCode === selectedRegionCode && summary.byRegion[regionCode]?.visited) {
+      setLogsModalOpen(true)
+      return
+    }
+    setSelectedRegionCode(regionCode)
+  }
+
   const handleViewLogs = (region) => {
     if (onPressViewRegionLogs) {
       onPressViewRegionLogs(region)
       return
     }
-    Alert.alert(`${region.name} 여행 기록`, '지역별 상세 기록 목록은 다음 이슈(DL-64)에서 연결돼요!')
+    if (region?.code) setSelectedRegionCode(region.code)
+    setLogsModalOpen(true)
   }
 
   const handleAddLog = (region) => {
@@ -73,10 +87,27 @@ export default function TravelScreen({
       onPressAddRegionLog(region)
       return
     }
-    Alert.alert(`${region.name} 기록 남기기`, '여행 사진·일기 업로드 화면은 다음 이슈(DL-64)에서 연결돼요!')
+    if (region?.code) setSelectedRegionCode(region.code)
+    setLogsModalOpen(false)
+    setFormOpen(true)
+  }
+
+  const handleSubmitCreateLog = async (draft) => {
+    const created = await createTravelLog(draft)
+    setLogs((cur) => [created, ...cur])
+    setSelectedRegionCode(created.region)
+    setFormOpen(false)
   }
 
   const handleRequestClose = () => {
+    if (formOpen) {
+      setFormOpen(false)
+      return
+    }
+    if (logsModalOpen) {
+      setLogsModalOpen(false)
+      return
+    }
     if (stampBookOpen) {
       setStampBookOpen(false)
       return
@@ -130,7 +161,7 @@ export default function TravelScreen({
             onChangeViewMode={setViewMode}
             selectedRegionCode={selectedRegionCode}
             regionSummaryMap={summary.byRegion}
-            onSelectRegion={setSelectedRegionCode}
+            onSelectRegion={handleSelectRegion}
           />
 
           <RegionPreviewCard
@@ -153,6 +184,21 @@ export default function TravelScreen({
         selectedRegionCode={selectedRegionCode}
         onSelectRegion={setSelectedRegionCode}
         onClose={() => setStampBookOpen(false)}
+      />
+
+      <RegionLogsModal
+        visible={logsModalOpen}
+        region={selectedRegion}
+        logs={selectedSummary?.logs ?? []}
+        onPressAdd={() => handleAddLog(selectedRegion)}
+        onClose={() => setLogsModalOpen(false)}
+      />
+
+      <TravelLogFormModal
+        visible={formOpen}
+        initialRegionCode={selectedRegionCode}
+        onCancel={() => setFormOpen(false)}
+        onSubmit={handleSubmitCreateLog}
       />
     </View>
   )

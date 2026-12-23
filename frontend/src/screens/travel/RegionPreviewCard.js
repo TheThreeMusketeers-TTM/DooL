@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Image, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
-import { formatVisitDate, getGrassLevel } from '../../utils/koreaMap.js'
+import { formatVisitRange, getGrassLevel } from '../../utils/koreaMap.js'
 import { TRAVEL_COLORS } from './travelMock.js'
 
 /**
@@ -51,8 +51,10 @@ export default function RegionPreviewCard({
             </Text>
           </View>
         </View>
-        {visited && summary?.latestVisitedDate && (
-          <Text style={styles.dateText}>{formatVisitDate(summary.latestVisitedDate)}</Text>
+        {visited && latestLog?.visitDate && (
+          <Text style={styles.dateText}>
+            {formatVisitRange(latestLog.visitDate, latestLog.visitEndDate)}
+          </Text>
         )}
       </View>
 
