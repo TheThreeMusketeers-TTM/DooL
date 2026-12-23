@@ -10,14 +10,16 @@ const roomOf = ({ wall, floor, wallColor, floorColor, furniture }) => ({
 })
 
 /**
- * 홈 정보 중 상단바 코인 · 두 사람의 캐릭터 · 펫 소품 · 방. 서버 주소가 없으면 null (지금 값을 그대로 쓴다)
- * @returns {Promise<{ coins, me: { name, character }, partner: { name, character }, petAccessory, room } | null>}
+ * 홈 정보 중 디데이 · 상단바 코인 · 두 사람의 캐릭터 · 펫 소품 · 방. 서버 주소가 없으면 null (지금 값을 그대로 쓴다)
+ * @returns {Promise<{ startedOn: string|null, ddayTitle: string|null, coins, me: { name, character }, partner: { name, character }, petAccessory, room } | null>}
  */
 export async function fetchHome() {
   if (!hasServer) return null
   const home = await request('GET', '/api/home')
   const person = ({ nickname, character }) => ({ name: nickname, character })
   return {
+    startedOn: home.dday.startDate,
+    ddayTitle: home.dday.ddayTitle,
     coins: home.coins,
     me: person(home.me),
     partner: person(home.partner),
