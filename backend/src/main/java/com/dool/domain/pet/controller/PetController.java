@@ -1,5 +1,6 @@
 package com.dool.domain.pet.controller;
 
+import com.dool.domain.pet.dto.AccessoryRequest;
 import com.dool.domain.pet.dto.PetCareResponse;
 import com.dool.domain.pet.dto.PetResponse;
 import com.dool.domain.pet.dto.RenamePetRequest;
@@ -9,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -33,6 +35,11 @@ public class PetController {
     @PostMapping("/me/snack")
     public PetCareResponse feedSnack(@LoginUserId Long userId) {
         return petService.feedSnack(userId);
+    }
+
+    @PutMapping("/me/accessory")
+    public PetResponse setAccessory(@LoginUserId Long userId, @RequestBody AccessoryRequest request) {
+        return petService.setAccessory(userId, request.accessory());
     }
 
     @PatchMapping("/me/name")

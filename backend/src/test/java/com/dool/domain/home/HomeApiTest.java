@@ -112,13 +112,22 @@ class HomeApiTest {
     }
 
     @Test
-    void 표가_없는_칸은_기본값이다() throws Exception {
+    void 처음_홈은_알과_기본_방이고_편지와_알림은_0이다() throws Exception {
         home(minji)
                 .andExpect(jsonPath("$.coins").value(0))
                 .andExpect(jsonPath("$.unreadNotifications").value(0))
                 .andExpect(jsonPath("$.newLetters").value(0))
-                .andExpect(jsonPath("$.pet", nullValue()))
-                .andExpect(jsonPath("$.room", nullValue()));
+                .andExpect(jsonPath("$.pet.level").value(1))
+                .andExpect(jsonPath("$.pet.kind", nullValue()))
+                .andExpect(jsonPath("$.pet.snacks").value(0))
+                .andExpect(jsonPath("$.pet.strokesLeft").value(3))
+                .andExpect(jsonPath("$.pet.accessory", nullValue()))
+                .andExpect(jsonPath("$.room.wall").value("WALL_BASIC"))
+                .andExpect(jsonPath("$.room.floor").value("FLOOR_BASIC"))
+                .andExpect(jsonPath("$.room.wallColor").value("#FCFCFC"))
+                .andExpect(jsonPath("$.room.floorColor").value("#E3C7A2"))
+                .andExpect(jsonPath("$.room.furniture.length()").value(1))
+                .andExpect(jsonPath("$.room.furniture[0].item").value("RUG_ROUND"));
     }
 
     @Test
@@ -144,7 +153,8 @@ class HomeApiTest {
 
         home(minji).andExpect(status().isOk());
 
-        assertThat(statistics.getPrepareStatementCount()).isBetween(1L, 2L);
+        // 커플, 캐릭터(두 사람 한 번에), 펫, 쓰다듬기 횟수, 방. 사람 수가 늘어도 늘지 않는다
+        assertThat(statistics.getPrepareStatementCount()).isBetween(1L, 6L);
     }
 
     // ---------- 도우미 ----------

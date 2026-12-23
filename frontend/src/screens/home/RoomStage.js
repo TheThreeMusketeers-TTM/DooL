@@ -6,6 +6,7 @@ import { PixelCharacter, PixelPet } from '../../components/pixel'
 import { FLAT_FURNITURE, FURNITURE_SIZE, FURNITURE_SPRITES, drawableParts } from '../../pixel/sprites.js'
 import { paintFurniture } from '../../pixel/furnitureColors.js'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
+import LineIcon from '../../components/icons/LineIcon.js'
 import { colors } from '../../theme/colors.js'
 import { expRatio, isGrown } from '../../utils/petGrowth.js'
 import CircleMenu from './CircleMenu.js'
@@ -92,11 +93,11 @@ const PET_SIZE = 20
 
 const EXP_MS = 420
 
-// 알이 깨기 전에는 어떤 펫인지 모르니 이름 대신 '알'로 보여준다
-const petLabel = (pet) => (pet.level <= 1 ? '알' : pet.name)
+// 알이거나 아직 이름을 짓지 않았으면 '알'로 보여준다
+const petLabel = (pet) => (pet.level <= 1 || !pet.name ? '알' : pet.name)
 
 // 펫 이름 · 레벨 · 경험치 바. 경험치가 오르면 바가 차오르고, 레벨이 오르면 끝까지 찬 뒤 다시 시작한다.
-function PetLevelTag({ pet }) {
+function PetLevelTag({ pet, onRename }) {
   const grown = isGrown(pet.level)
   const ratio = expRatio(pet)
   const fill = useRef(new Animated.Value(ratio)).current
@@ -114,6 +115,11 @@ function PetLevelTag({ pet }) {
   return (
     <View style={[styles.tag, styles.pet, styles.petLevel]}>
       <Text style={[styles.tagText, styles.petText]}>{petLabel(pet)}</Text>
+      {pet.level > 1 && (
+        <Pressable onPress={onRename} hitSlop={10} accessibilityRole="button" accessibilityLabel="펫 이름 바꾸기">
+          <LineIcon name="edit" size={12} color={colors.text2} />
+        </Pressable>
+      )}
       <Text style={styles.level}>Lv.{pet.level}</Text>
       {grown ? (
         <Text style={styles.grown}>다 컸어요!</Text>
@@ -130,7 +136,7 @@ function PetLevelTag({ pet }) {
 // 내 캐릭터나 펫을 누르면 동그라미 버튼이 뜨고(한 번에 한쪽만), 다른 곳을 누르면 닫힌다.
 // children(상단 정보, 하단 미션 등)은 장면 위에 겹쳐 그린다.
 // petEvent: 마지막으로 일어난 펫 돌보기 일 { type: 'pat'|'snack'|'levelUp'|'message', id, text? }. id가 바뀔 때마다 연출을 한 번 보여준다.
-export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnack, children }) {
+export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnack, onPetRename, children }) {
   const [area, setArea] = useState({ width: 0, height: 0 })
   const [selected, setSelected] = useState(null) // null | 'me' | 'pet'
   const layout = sceneLayout(area.width, area.height, PixelRatio.get())
@@ -215,8 +221,8 @@ export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnac
           <View style={[styles.abs, styles.labelBox, labelAt(ROOM_SPOTS.partner)]} pointerEvents="none">
             <NameTag text={home.partner.name} variant="partner" />
           </View>
-          <View style={[styles.abs, styles.labelBox, labelAt(ROOM_SPOTS.pet)]} pointerEvents="none">
-            {petOpen ? <PetLevelTag pet={pet} /> : <NameTag text={petLabel(pet)} variant="pet" />}
+          <View style={[styles.abs, styles.labelBox, labelAt(ROOM_SPOTS.pet)]} pointerEvents={petOpen ? 'box-none' : 'none'}>
+            {petOpen ? <PetLevelTag pet={pet} onRename={onPetRename} /> : <NameTag text={petLabel(pet)} variant="pet" />}
           </View>
 
           {selected === 'me' && (

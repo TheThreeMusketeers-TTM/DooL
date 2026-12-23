@@ -5,8 +5,10 @@ import com.dool.domain.character.service.CharacterService;
 import com.dool.domain.couple.dto.DdayResponse;
 import com.dool.domain.couple.entity.Couple;
 import com.dool.domain.couple.repository.CoupleRepository;
+import com.dool.domain.decor.service.RoomService;
 import com.dool.domain.home.dto.HomeResponse;
 import com.dool.domain.home.dto.HomeResponse.Person;
+import com.dool.domain.pet.service.PetService;
 import com.dool.domain.user.entity.User;
 import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
@@ -20,11 +22,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-@Transactional(readOnly = true)
+// 펫이 아직 없는 커플은 조회하면서 알을 만들 수 있어서 읽기 전용으로 두지 않는다
+@Transactional
 public class HomeService {
 
     private final CoupleRepository coupleRepository;
     private final CharacterService characterService;
+    private final PetService petService;
+    private final RoomService roomService;
     private final Clock clock;
 
     public HomeResponse getHome(Long userId) {
@@ -38,6 +43,8 @@ public class HomeService {
                 DdayResponse.of(couple, LocalDate.now(clock)),
                 new Person(me.getId(), me.getNickname(), looks.get(me.getId())),
                 new Person(partner.getId(), partner.getNickname(), looks.get(partner.getId())),
-                couple.getCoins(), 0, 0, null, null);
+                couple.getCoins(), 0, 0,
+                petService.petOf(couple, userId),
+                roomService.roomOf(couple));
     }
 }

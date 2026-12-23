@@ -47,6 +47,10 @@ public class Pet {
     @Column(nullable = false)
     private int exp;
 
+    /** 씌운 펫 소품 (예: RIBBON). 없으면 null */
+    @Column(length = 30)
+    private String accessory;
+
     /** 커플이 함께 쓰는 간식 수 */
     @Column(nullable = false)
     private int snacks;
@@ -94,6 +98,10 @@ public class Pet {
 
     public void useSnack() {
         snacks--;
+    }
+
+    public void equipAccessory(String accessory) {
+        this.accessory = accessory;
     }
 
     public void rename(String name) {

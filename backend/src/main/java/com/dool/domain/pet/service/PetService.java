@@ -12,6 +12,7 @@ import com.dool.domain.pet.entity.PetSpecies;
 import com.dool.domain.pet.event.PetLeveledUpEvent;
 import com.dool.domain.pet.repository.PetLogRepository;
 import com.dool.domain.pet.repository.PetRepository;
+import com.dool.domain.shop.service.OwnershipService;
 import com.dool.domain.user.repository.UserRepository;
 import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
@@ -19,6 +20,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
@@ -29,10 +31,13 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class PetService {
 
+    private static final Pattern ACCESSORY_KEY = Pattern.compile("[A-Z0-9_]{1,30}");
+
     private final PetRepository petRepository;
     private final PetLogRepository petLogRepository;
     private final CoupleRepository coupleRepository;
     private final UserRepository userRepository;
+    private final OwnershipService ownershipService;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -44,8 +49,12 @@ public class PetService {
 
     @Transactional
     public PetResponse getMyPet(Long userId) {
-        Couple couple = findCouple(userId);
-        // 펫이 생기기 전에 연결된 커플은 처음 조회할 때 알을 준다
+        return petOf(findCouple(userId), userId);
+    }
+
+    /** 홈 화면에서 쓴다. 펫이 생기기 전에 연결된 커플은 처음 조회할 때 알을 준다 */
+    @Transactional
+    public PetResponse petOf(Couple couple, Long userId) {
         Pet pet = petRepository.findByCoupleId(couple.getId()).orElseGet(() -> createEgg(couple));
         return PetResponse.of(pet, strokesLeft(userId));
     }
@@ -98,6 +107,25 @@ public class PetService {
     @Transactional(readOnly = true)
     public int snacksOf(Long coupleId) {
         return petRepository.findByCoupleId(coupleId).map(Pet::getSnacks).orElse(0);
+    }
+
+    /** 펫 소품을 씌우거나 벗긴다. 커플 공용이고, 가진 소품만 씌울 수 있고, 알은 꾸미지 않는다 */
+    @Transactional
+    public PetResponse setAccessory(Long userId, String rawAccessory) {
+        String accessory = rawAccessory == null || rawAccessory.isBlank() ? null : rawAccessory.trim();
+        if (accessory != null && !ACCESSORY_KEY.matcher(accessory).matches()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        Pet pet = lockMyPet(userId);
+        if (pet.isEgg()) {
+            throw new BusinessException(ErrorCode.PET_IS_EGG);
+        }
+        if (accessory != null && !ownershipService.ownedSpriteKeysOfCouple(pet.getCouple().getId())
+                .contains("pet_accessory/" + accessory)) {
+            throw new BusinessException(ErrorCode.ITEM_NOT_AVAILABLE);
+        }
+        pet.equipAccessory(accessory);
+        return PetResponse.of(pet, strokesLeft(userId));
     }
 
     private PetCareResponse care(Pet pet, Long userId, PetAction action, int exp) {
