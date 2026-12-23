@@ -77,6 +77,29 @@ public class TravelLogService {
         return TravelLogResponse.of(saved, userId);
     }
 
+    /** 여행 기록 수정. 작성자 본인만 수정할 수 있다 */
+    @Transactional
+    public TravelLogResponse update(Long userId, Long logId, TravelLogRequest request) {
+        Couple couple = findCouple(userId);
+        TravelLog log = findLog(couple, logId);
+        if (!log.isEditableBy(userId)) {
+            throw new BusinessException(ErrorCode.NOT_MY_TRAVEL_LOG);
+        }
+        ValidatedInput input = validateInput(request);
+
+        LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+        log.update(
+                request.region(),
+                request.visitDate(),
+                request.visitEndDate(),
+                input.content(),
+                input.photoUrls(),
+                now);
+        // 새로 추가된 사진도 응답에 생성된 id가 바로 채워지도록 먼저 DB에 반영한다
+        travelLogRepository.flush();
+        return TravelLogResponse.of(log, userId);
+    }
+
     private ValidatedInput validateInput(TravelLogRequest request) {
         if (request.visitEndDate() != null && request.visitEndDate().isBefore(request.visitDate())) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);

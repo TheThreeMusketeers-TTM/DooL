@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -51,6 +52,15 @@ public class TravelLogController {
             @LoginUserId Long userId,
             @Valid @RequestBody TravelLogRequest request) {
         return travelLogService.create(userId, request);
+    }
+
+    /** 여행 기록 수정 */
+    @PatchMapping("/{logId}")
+    public TravelLogResponse update(
+            @LoginUserId Long userId,
+            @PathVariable Long logId,
+            @Valid @RequestBody TravelLogRequest request) {
+        return travelLogService.update(userId, logId, request);
     }
 
     private static TravelRegion parseOptionalRegion(String raw) {

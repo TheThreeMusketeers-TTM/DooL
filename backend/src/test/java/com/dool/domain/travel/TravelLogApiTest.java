@@ -3,6 +3,7 @@ package com.dool.domain.travel;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -46,6 +47,7 @@ class TravelLogApiTest {
     private static final LocalDateTime NOW = LocalDateTime.of(2026, 12, 23, 23, 50);
     private static final String IMAGE_1 = "/files/images/2026/12/11111111-1111-1111-1111-111111111111.jpg";
     private static final String IMAGE_2 = "/files/images/2026/12/22222222-2222-2222-2222-222222222222.png";
+    private static final String IMAGE_3 = "/files/images/2026/12/44444444-4444-4444-4444-444444444444.webp";
     private static final String VIDEO_URL = "/files/videos/2026/12/33333333-3333-3333-3333-333333333333.mp4";
 
     @MockitoBean
@@ -403,7 +405,165 @@ class TravelLogApiTest {
                 .andExpect(jsonPath("$.code").value("TRAVEL_LOG_NOT_FOUND"));
     }
 
+    // ---------- 여행 기록 수정 (U) ----------
+
+    @Test
+    void 작성자_본인이_여행_기록과_사진을_수정하면_200이_반환되고_유지된_사진의_id가_보존된다() throws Exception {
+        TravelLog saved = travelLogRepository.saveAndFlush(TravelLog.of(
+                couple, minji, TravelRegion.GANGWON,
+                LocalDate.of(2026, 10, 18), null, "강릉 바다",
+                List.of(IMAGE_1, IMAGE_2), NOW));
+        Long photo2OriginalId = saved.getPhotos().get(1).getId();
+
+        setNow(NOW.plusHours(2));
+        String body = """
+                {
+                  "region": "ULLEUNG",
+                  "visitDate": "2026-10-18",
+                  "visitEndDate": "2026-10-20",
+                  "content": "울릉도 2박 3일로 수정!",
+                  "photoUrls": [
+                    "%s",
+                    "%s"
+                  ]
+                }
+                """.formatted(IMAGE_2, IMAGE_3);
+
+        update(minji, saved.getId(), body)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(saved.getId()))
+                .andExpect(jsonPath("$.region").value("ULLEUNG"))
+                .andExpect(jsonPath("$.visitDate").value("2026-10-18"))
+                .andExpect(jsonPath("$.visitEndDate").value("2026-10-20"))
+                .andExpect(jsonPath("$.content").value("울릉도 2박 3일로 수정!"))
+                .andExpect(jsonPath("$.photos.length()").value(2))
+                .andExpect(jsonPath("$.photos[0].id").value(photo2OriginalId))
+                .andExpect(jsonPath("$.photos[0].photoUrl").value(IMAGE_2))
+                .andExpect(jsonPath("$.photos[0].sortOrder").value(0))
+                .andExpect(jsonPath("$.photos[1].id").isNumber())
+                .andExpect(jsonPath("$.photos[1].photoUrl").value(IMAGE_3))
+                .andExpect(jsonPath("$.photos[1].sortOrder").value(1))
+                .andExpect(jsonPath("$.editable").value(true))
+                .andExpect(jsonPath("$.updatedAt").value("2026-12-24T01:50:00"));
+    }
+
+    @Test
+    void 연박_기록을_당일치기_글만_있는_기록으로_수정할_수_있다() throws Exception {
+        TravelLog saved = travelLogRepository.saveAndFlush(TravelLog.of(
+                couple, minji, TravelRegion.BUSAN,
+                LocalDate.of(2026, 11, 15), LocalDate.of(2026, 11, 17), "부산 여행",
+                List.of(IMAGE_1), NOW));
+
+        String body = """
+                {
+                  "region": "BUSAN",
+                  "visitDate": "2026-11-15",
+                  "content": "사진 빼고 일기만 남기기"
+                }
+                """;
+
+        update(minji, saved.getId(), body)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.visitEndDate").doesNotExist())
+                .andExpect(jsonPath("$.content").value("사진 빼고 일기만 남기기"))
+                .andExpect(jsonPath("$.photos.length()").value(0));
+    }
+
+    @Test
+    void 상대방이_작성한_여행_기록을_수정하려_하면_403_NOT_MY_TRAVEL_LOG를_반환한다() throws Exception {
+        TravelLog minjiLog = travelLogRepository.saveAndFlush(TravelLog.of(
+                couple, minji, TravelRegion.SEOUL,
+                LocalDate.of(2026, 12, 14), null, "민지 일기", List.of(), NOW));
+
+        String body = """
+                {
+                  "region": "SEOUL",
+                  "visitDate": "2026-12-14",
+                  "content": "준호가 몰래 수정"
+                }
+                """;
+
+        update(junho, minjiLog.getId(), body)
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("NOT_MY_TRAVEL_LOG"));
+    }
+
+    @Test
+    void 다른_커플의_기록이나_없는_기록을_수정하면_404를_반환한다() throws Exception {
+        User other1 = newUser("철수", Gender.MALE);
+        User other2 = newUser("영희", Gender.FEMALE);
+        Couple otherCouple = coupleRepository.save(Couple.connect(other1, other2, NOW));
+        TravelLog otherLog = travelLogRepository.saveAndFlush(TravelLog.of(
+                otherCouple, other1, TravelRegion.JEJU,
+                LocalDate.of(2026, 8, 9), null, "남의 커플 글", List.of(), NOW));
+
+        String body = """
+                {
+                  "region": "JEJU",
+                  "visitDate": "2026-08-09",
+                  "content": "수정 시도"
+                }
+                """;
+
+        update(minji, otherLog.getId(), body)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TRAVEL_LOG_NOT_FOUND"));
+
+        update(minji, 999999L, body)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TRAVEL_LOG_NOT_FOUND"));
+    }
+
+    @Test
+    void 수정_입력값이_유효하지_않으면_400을_반환한다() throws Exception {
+        TravelLog saved = travelLogRepository.saveAndFlush(TravelLog.of(
+                couple, minji, TravelRegion.SEOUL,
+                LocalDate.of(2026, 12, 14), null, "원본", List.of(IMAGE_1), NOW));
+
+        // 일기와 사진 모두 비움
+        update(minji, saved.getId(), """
+                {
+                  "region": "SEOUL",
+                  "visitDate": "2026-12-14",
+                  "content": "",
+                  "photoUrls": []
+                }
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        // 종료일이 시작일보다 빠름
+        update(minji, saved.getId(), """
+                {
+                  "region": "SEOUL",
+                  "visitDate": "2026-12-14",
+                  "visitEndDate": "2026-12-10",
+                  "content": "날짜 오류"
+                }
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        // 업로드한 이미지가 아닌 주소
+        update(minji, saved.getId(), """
+                {
+                  "region": "SEOUL",
+                  "visitDate": "2026-12-14",
+                  "photoUrls": ["https://example.com/bad.jpg"]
+                }
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_IMAGE_URL"));
+    }
+
     // ---------- 헬퍼 ----------
+
+    private ResultActions update(User user, Long logId, String body) throws Exception {
+        return mockMvc.perform(patch("/api/travel/logs/{logId}", logId)
+                .header("Authorization", bearer(user))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
 
     private ResultActions getLogs(User user, String region) throws Exception {
         var req = get("/api/travel/logs").header("Authorization", bearer(user));
