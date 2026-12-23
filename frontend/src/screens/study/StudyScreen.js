@@ -8,6 +8,7 @@ import { clock, withTopic } from '../../utils/studyTime.js'
 import { PetBubble } from '../home/PetEffects.js'
 import TopBar from '../home/TopBar.js'
 import BoardSummary from './BoardSummary.js'
+import CorkPopup from './CorkPopup.js'
 import StudyScene from './StudyScene.js'
 import { STUDY_SPOTS } from './studyShapes.js'
 import useStudy from './useStudy.js'
@@ -42,6 +43,7 @@ export default function StudyScreen({ visible, me, partner, pet, coins, hasUnrea
   const insets = useSafeAreaInsets()
   const study = useStudy(visible)
   const [bubble, setBubble] = useState(null)
+  const [corkOpen, setCorkOpen] = useState(false)
   const [hidden, setHidden] = useState(false) // 그만하기가 안 될 때 타이머는 두고 화면만 닫은 상태
   const focus = study.me.studying && !hidden
   const barPad = Math.max(insets.bottom, 8)
@@ -56,6 +58,7 @@ export default function StudyScreen({ visible, me, partner, pet, coins, hasUnrea
     if (!visible) {
       setBubble(null)
       setHidden(false)
+      setCorkOpen(false)
     }
   }, [visible])
 
@@ -87,7 +90,7 @@ export default function StudyScreen({ visible, me, partner, pet, coins, hasUnrea
             names={{ me: me.name, partner: partner.name }}
             scale={scale}
             style={[styles.abs, at(board.x, board.y), { width: board.w * scale, height: board.h * scale }]}
-            onPress={() => Alert.alert('코르크보드', '준비 중인 화면이에요')}
+            onPress={() => setCorkOpen(true)}
           />
         </Animated.View>
         {/* 공부 중 화면에서는 내 시간이 위에 크게 나와서 내 이름표는 뺀다 */}
@@ -172,6 +175,14 @@ export default function StudyScreen({ visible, me, partner, pet, coins, hasUnrea
             </>
           )}
         </Animated.View>
+
+        <CorkPopup
+          visible={corkOpen && !focus}
+          board={study.board}
+          names={{ me: me.name, partner: partner.name }}
+          onChanged={study.reloadBoard}
+          onClose={() => setCorkOpen(false)}
+        />
       </View>
     </Modal>
   )

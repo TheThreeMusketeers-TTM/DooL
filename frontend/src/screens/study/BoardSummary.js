@@ -1,9 +1,8 @@
 import { Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
-import { hoursMinutes } from '../../utils/studyTime.js'
+import { WEEK_DAYS as DAYS, addDays, hoursMinutes } from '../../utils/studyTime.js'
 
-const DAYS = ['월', '화', '수', '목', '금', '토', '일']
 const HER = '#F2A3B8'
 const HIM = '#9CC3EA'
 const BAR_MAX_SECONDS = 4 * 3600
@@ -12,9 +11,9 @@ const BAR_MAX_SECONDS = 4 * 3600
 export default function BoardSummary({ board, names, scale, style, onPress }) {
   const k = scale / 2.93 // 시안(가로 375) 크기에 대한 비율
   const text = { fontSize: 11 * k }
-  if (!board) return <View style={style} />
+  if (!board) return <Pressable onPress={onPress} style={style} accessibilityRole="button" accessibilityLabel="코르크보드" />
 
-  const todayIndex = DAYS.findIndex((_, i) => dayOf(board.weekStart, i) === board.today)
+  const todayIndex = DAYS.findIndex((_, i) => addDays(board.weekStart, i) === board.today)
   const max = Math.max(BAR_MAX_SECONDS, ...board.me.dailySeconds, ...board.partner.dailySeconds)
   const bar = (seconds, color) => <View style={{ width: 7 * k, height: (seconds / max) * 46 * k, backgroundColor: color }} />
 
@@ -53,12 +52,6 @@ export default function BoardSummary({ board, names, scale, style, onPress }) {
       </View>
     </Pressable>
   )
-}
-
-// 월요일('YYYY-MM-DD')에서 i일 뒤
-function dayOf(weekStart, i) {
-  const [y, m, d] = weekStart.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d + i)).toISOString().slice(0, 10)
 }
 
 const styles = StyleSheet.create({
