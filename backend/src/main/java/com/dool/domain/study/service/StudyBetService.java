@@ -1,0 +1,96 @@
+package com.dool.domain.study.service;
+
+import com.dool.domain.couple.entity.Couple;
+import com.dool.domain.couple.repository.CoupleRepository;
+import com.dool.domain.study.dto.BetResponse;
+import com.dool.domain.study.entity.StudyBet;
+import com.dool.domain.study.entity.StudySession;
+import com.dool.domain.study.repository.StudyBetRepository;
+import com.dool.domain.study.repository.StudySessionRepository;
+import com.dool.domain.user.entity.User;
+import com.dool.global.error.BusinessException;
+import com.dool.global.error.ErrorCode;
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.temporal.TemporalAdjusters;
+import java.util.List;
+import java.util.stream.IntStream;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 한 주 내기. 결과는 정해진 시각에 돌리는 작업 없이, 주가 끝난 뒤 처음 조회할 때 정해서 저장한다.
+ * 커플 행을 잠가서 두 사람이 동시에 열거나 정해도 한 번만 처리한다
+ */
+@Service
+@RequiredArgsConstructor
+public class StudyBetService {
+
+    private final StudyBetRepository studyBetRepository;
+    private final StudySessionRepository studySessionRepository;
+    private final CoupleRepository coupleRepository;
+    private final Clock clock;
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public BetResponse get(Long userId) {
+        Couple couple = lockCouple(userId);
+        LocalDateTime now = LocalDateTime.now(clock);
+        LocalDate thisWeek = weekStartOf(now.toLocalDate());
+        studyBetRepository.findByCoupleIdAndSettledAtIsNullAndWeekStartBefore(couple.getId(), thisWeek)
+                .forEach(bet -> settle(couple, bet, now));
+        return responseOf(couple, thisWeek);
+    }
+
+    /** 이번 주 내기를 정하거나 바꾼다 */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public BetResponse set(Long userId, String rawContent) {
+        String content = rawContent == null ? "" : rawContent.trim();
+        if (content.isEmpty() || content.length() > StudyBet.CONTENT_MAX) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        Couple couple = lockCouple(userId);
+        LocalDate thisWeek = weekStartOf(LocalDate.now(clock));
+        studyBetRepository.findByCoupleIdAndWeekStart(couple.getId(), thisWeek)
+                .ifPresentOrElse(bet -> bet.change(content),
+                        () -> studyBetRepository.save(StudyBet.of(couple, thisWeek, content)));
+        return responseOf(couple, thisWeek);
+    }
+
+    private void settle(Couple couple, StudyBet bet, LocalDateTime now) {
+        long first = weekSeconds(couple.getUser1(), bet.getWeekStart(), now);
+        long second = weekSeconds(couple.getUser2(), bet.getWeekStart(), now);
+        User loser = first == second ? null : first < second ? couple.getUser1() : couple.getUser2();
+        bet.settle(loser, now);
+    }
+
+    private long weekSeconds(User user, LocalDate weekStart, LocalDateTime now) {
+        List<StudySession> sessions = studySessionRepository.findEndingAfter(user.getId(), weekStart.atStartOfDay());
+        return IntStream.range(0, 7)
+                .mapToLong(i -> StudyTime.secondsOn(sessions, weekStart.plusDays(i), now))
+                .sum();
+    }
+
+    private BetResponse responseOf(Couple couple, LocalDate thisWeek) {
+        return new BetResponse(thisWeek, weekOf(couple, thisWeek), weekOf(couple, thisWeek.minusWeeks(1)));
+    }
+
+    private BetResponse.Week weekOf(Couple couple, LocalDate weekStart) {
+        return studyBetRepository.findByCoupleIdAndWeekStart(couple.getId(), weekStart)
+                .map(BetResponse.Week::of)
+                .orElse(null);
+    }
+
+    private static LocalDate weekStartOf(LocalDate day) {
+        return day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+    }
+
+    private Couple lockCouple(Long userId) {
+        Long coupleId = coupleRepository.findIdByMember(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_COUPLED));
+        return coupleRepository.findByIdForUpdate(coupleId).orElseThrow();
+    }
+}
