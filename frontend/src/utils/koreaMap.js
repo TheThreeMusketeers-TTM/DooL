@@ -484,6 +484,12 @@ export function validateTravelLogInput({ region, visitDate, visitEndDate = null,
   return { valid: true, error: null }
 }
 
+/** 본인이 작성한 여행 기록인지 판별한다 (상대방이 쓴 일기는 수정·삭제 불가, DL-64) */
+export function canEditTravelLog(log, currentUserId = 'me') {
+  if (!log) return false
+  return log.creatorId === currentUserId
+}
+
 /** 사진 배열에서 index 위치의 사진을 delta(-1 또는 +1) 방향으로 한 칸 이동한다 */
 export function movePhotoInList(photos = [], index, delta) {
   const nextIndex = index + delta

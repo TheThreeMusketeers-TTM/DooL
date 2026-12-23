@@ -30,13 +30,15 @@ import PhotoViewerModal from './PhotoViewerModal.js'
 import { TRAVEL_COLORS } from './travelMock.js'
 
 /**
- * 여행 기록 등록 모달 (DL-64 1단계: 등록).
- * - 지역(19개 변경 가능), 방문 날짜(KST), 다중 사진(최대 10장, 순서 이동·삭제),
- *   여행 일기(한 줄 코멘트~긴 일기 TEXT 멀티라인)를 입력해 새 여행 기록을 등록한다.
+ * 여행 기록 등록·수정 모달 (DL-64).
+ * - initialLog가 없으면 등록 모드, 있으면 수정 모드로 동작하며 기존 값을 초기값으로 채운다.
+ * - 지역(19개 변경 가능), 방문 날짜·연박, 다중 사진(최대 10장, 순서 이동·삭제),
+ *   여행 일기(한 줄 코멘트~긴 일기 TEXT 멀티라인)를 지원한다.
  */
 export default function TravelLogFormModal({
   visible,
   initialRegionCode = 'SEOUL',
+  initialLog = null,
   onCancel,
   onSubmit,
 }) {
@@ -56,20 +58,36 @@ export default function TravelLogFormModal({
   useEffect(() => {
     if (!visible) return
     const today = todayKST()
-    setRegion(initialRegionCode || 'SEOUL')
-    setVisitDate(today)
-    setUseRange(false)
-    setVisitEndDate(today)
-    setContent('')
-    setPhotos([])
+    if (initialLog) {
+      const hasRange = Boolean(initialLog.visitEndDate && initialLog.visitEndDate > initialLog.visitDate)
+      setRegion(initialLog.region || initialRegionCode || 'SEOUL')
+      setVisitDate(initialLog.visitDate || today)
+      setUseRange(hasRange)
+      setVisitEndDate(hasRange ? initialLog.visitEndDate : initialLog.visitDate || today)
+      setContent(initialLog.content ?? '')
+      setPhotos(
+        Array.isArray(initialLog.photos)
+          ? initialLog.photos.map((p, idx) => ({ ...p, sortOrder: idx }))
+          : [],
+      )
+    } else {
+      setRegion(initialRegionCode || 'SEOUL')
+      setVisitDate(today)
+      setUseRange(false)
+      setVisitEndDate(today)
+      setContent('')
+      setPhotos([])
+    }
     setDatePickerTarget(null)
     setPickingPhoto(false)
     setViewerIndex(null)
     setSubmitting(false)
     submittingRef.current = false
-  }, [visible, initialRegionCode])
+  }, [visible, initialRegionCode, initialLog])
 
   if (!visible) return null
+
+  const isEditMode = Boolean(initialLog)
 
   const effectiveEndDate = useRange ? visitEndDate : null
   const validation = validateTravelLogInput({ region, visitDate, visitEndDate: effectiveEndDate, content, photos })
@@ -209,7 +227,7 @@ export default function TravelLogFormModal({
         >
           {/* 헤더 */}
           <View style={styles.header}>
-            <Text style={styles.title}>여행 기록 남기기</Text>
+            <Text style={styles.title}>{isEditMode ? '여행 기록 수정' : '여행 기록 남기기'}</Text>
             <Pressable
               onPress={() => !submitting && onCancel?.()}
               hitSlop={8}
@@ -448,7 +466,7 @@ export default function TravelLogFormModal({
               {submitting ? (
                 <ActivityIndicator size="small" color={colors.white} />
               ) : (
-                <Text style={styles.saveBtnText}>기록 저장</Text>
+                <Text style={styles.saveBtnText}>{isEditMode ? '수정 저장' : '기록 저장'}</Text>
               )}
             </Pressable>
           </View>

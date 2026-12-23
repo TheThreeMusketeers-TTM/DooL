@@ -3,19 +3,20 @@ import { Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-nat
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
-import { formatVisitRange, getTripDurationLabel } from '../../utils/koreaMap.js'
+import { canEditTravelLog, formatVisitRange, getTripDurationLabel } from '../../utils/koreaMap.js'
 import PhotoViewerModal from './PhotoViewerModal.js'
 import { TRAVEL_COLORS } from './travelMock.js'
 
 const COLLAPSE_THRESHOLD = 90
 
-function TravelLogCard({ log, onPressPhoto }) {
+function TravelLogCard({ log, currentUserId = 'me', onPressPhoto, onPressEdit }) {
   const [expanded, setExpanded] = useState(false)
   const [failedPhotos, setFailedPhotos] = useState({})
   const photos = Array.isArray(log.photos) ? log.photos : []
   const content = log.content ?? ''
   const isLongText = content.length > COLLAPSE_THRESHOLD || content.split('\n').length > 3
   const durationLabel = getTripDurationLabel(log.visitDate, log.visitEndDate)
+  const editable = canEditTravelLog(log, currentUserId)
 
   return (
     <View style={styles.logCard}>
@@ -29,11 +30,24 @@ function TravelLogCard({ log, onPressPhoto }) {
           )}
           <Text style={styles.logCreator}>· {log.creatorNickname ?? '우리'}</Text>
         </View>
-        {photos.length > 0 && (
-          <View style={styles.photoBadge}>
-            <Text style={styles.photoBadgeText}>사진 {photos.length}장</Text>
-          </View>
-        )}
+        <View style={styles.logHeaderRight}>
+          {photos.length > 0 && (
+            <View style={styles.photoBadge}>
+              <Text style={styles.photoBadgeText}>사진 {photos.length}장</Text>
+            </View>
+          )}
+          {editable && onPressEdit && (
+            <Pressable
+              onPress={() => onPressEdit(log)}
+              hitSlop={6}
+              style={({ pressed }) => [styles.editChip, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="여행 기록 수정"
+            >
+              <Text style={styles.editChipText}>수정</Text>
+            </Pressable>
+          )}
+        </View>
       </View>
 
       {photos.length > 0 && (
@@ -109,7 +123,9 @@ export default function RegionLogsModal({
   visible,
   region,
   logs = [],
+  currentUserId = 'me',
   onPressAdd,
+  onPressEdit,
   onClose,
 }) {
   const insets = useSafeAreaInsets()
@@ -195,7 +211,13 @@ export default function RegionLogsModal({
               </View>
             ) : (
               logs.map((log) => (
-                <TravelLogCard key={log.id} log={log} onPressPhoto={openPhotoViewer} />
+                <TravelLogCard
+                  key={log.id}
+                  log={log}
+                  currentUserId={currentUserId}
+                  onPressPhoto={openPhotoViewer}
+                  onPressEdit={onPressEdit}
+                />
               ))
             )}
           </ScrollView>
@@ -346,6 +368,23 @@ const styles = StyleSheet.create({
   photoBadgeText: {
     fontSize: 10,
     color: TRAVEL_COLORS.textMuted,
+  },
+  logHeaderRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  editChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    backgroundColor: TRAVEL_COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: TRAVEL_COLORS.primaryBorder,
+  },
+  editChipText: {
+    fontSize: 10,
+    color: TRAVEL_COLORS.primaryDark,
   },
   photoRow: {
     gap: 8,

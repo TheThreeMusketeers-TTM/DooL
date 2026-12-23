@@ -4,7 +4,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import TabBar from '../../components/TabBar.js'
 import { colors } from '../../theme/colors.js'
-import { buildStampBookEntries, getRegionByCode, summarizeTravelLogs } from '../../utils/koreaMap.js'
+import {
+  buildStampBookEntries,
+  canEditTravelLog,
+  getRegionByCode,
+  summarizeTravelLogs,
+} from '../../utils/koreaMap.js'
 import TopBar from '../home/TopBar.js'
 import KoreaPuzzleMap from './KoreaPuzzleMap.js'
 import RegionLogsModal from './RegionLogsModal.js'
@@ -12,7 +17,12 @@ import RegionPreviewCard from './RegionPreviewCard.js'
 import StampBookModal from './StampBookModal.js'
 import TravelLogFormModal from './TravelLogFormModal.js'
 import TravelProgressCard from './TravelProgressCard.js'
-import { createInitialTravelLogs, createTravelLog, TRAVEL_COLORS } from './travelMock.js'
+import {
+  createInitialTravelLogs,
+  createTravelLog,
+  TRAVEL_COLORS,
+  updateTravelLog,
+} from './travelMock.js'
 
 const DEFAULT_COINS = 1240
 
@@ -42,6 +52,7 @@ export default function TravelScreen({
   const [stampBookOpen, setStampBookOpen] = useState(false)
   const [logsModalOpen, setLogsModalOpen] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
+  const [editingLog, setEditingLog] = useState(null)
 
   const summary = useMemo(() => summarizeTravelLogs(logs), [logs])
   const stampEntries = useMemo(() => buildStampBookEntries(summary), [summary])
@@ -88,20 +99,42 @@ export default function TravelScreen({
       return
     }
     if (region?.code) setSelectedRegionCode(region.code)
+    setEditingLog(null)
     setLogsModalOpen(false)
     setFormOpen(true)
   }
 
-  const handleSubmitCreateLog = async (draft) => {
+  const handleEditLog = (log) => {
+    if (!canEditTravelLog(log)) return
+    setEditingLog(log)
+    setLogsModalOpen(false)
+    setFormOpen(true)
+  }
+
+  const closeForm = () => {
+    setFormOpen(false)
+    setEditingLog(null)
+  }
+
+  const handleSubmitLog = async (draft) => {
+    if (editingLog) {
+      if (!canEditTravelLog(editingLog)) return
+      const updated = await updateTravelLog(editingLog, draft)
+      setLogs((cur) => cur.map((item) => (item.id === updated.id ? updated : item)))
+      setSelectedRegionCode(updated.region)
+      closeForm()
+      return
+    }
+
     const created = await createTravelLog(draft)
     setLogs((cur) => [created, ...cur])
     setSelectedRegionCode(created.region)
-    setFormOpen(false)
+    closeForm()
   }
 
   const handleRequestClose = () => {
     if (formOpen) {
-      setFormOpen(false)
+      closeForm()
       return
     }
     if (logsModalOpen) {
@@ -191,14 +224,16 @@ export default function TravelScreen({
         region={selectedRegion}
         logs={selectedSummary?.logs ?? []}
         onPressAdd={() => handleAddLog(selectedRegion)}
+        onPressEdit={handleEditLog}
         onClose={() => setLogsModalOpen(false)}
       />
 
       <TravelLogFormModal
         visible={formOpen}
         initialRegionCode={selectedRegionCode}
-        onCancel={() => setFormOpen(false)}
-        onSubmit={handleSubmitCreateLog}
+        initialLog={editingLog}
+        onCancel={closeForm}
+        onSubmit={handleSubmitLog}
       />
     </View>
   )
