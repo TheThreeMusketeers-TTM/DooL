@@ -1,46 +1,113 @@
+import { useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import Svg, { Defs, G, Path, Pattern, Rect, Text as SvgText } from 'react-native-svg'
+import Svg, {
+  ClipPath,
+  Defs,
+  G,
+  Image as SvgImage,
+  Path,
+  Pattern,
+  Rect,
+  Text as SvgText,
+} from 'react-native-svg'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
 import { FONT_FAMILY } from '../../theme/fonts.js'
-import { KOREA_REGIONS, MAP_CELL_SIZE, MAP_VIEWBOX } from '../../utils/koreaMap.js'
-import { TRAVEL_COLORS } from './travelMock.js'
+import {
+  GRASS_LEVELS,
+  KOREA_REGIONS,
+  MAP_CELL_SIZE,
+  MAP_VIEWBOX,
+  getGrassLevel,
+} from '../../utils/koreaMap.js'
+import { MAP_VIEW_MODES, TRAVEL_COLORS } from './travelMock.js'
 
-const ASPECT_RATIO = MAP_VIEWBOX.width / MAP_VIEWBOX.height
+const VIEWBOX_PAD_X = 6
+const VIEWBOX_PAD_Y = 6
+const VIEWBOX_WIDTH = MAP_VIEWBOX.width + VIEWBOX_PAD_X * 2
+const VIEWBOX_HEIGHT = MAP_VIEWBOX.height + VIEWBOX_PAD_Y * 2
+const ASPECT_RATIO = VIEWBOX_WIDTH / VIEWBOX_HEIGHT
 
-// 작은 광역시는 글자 크기를 미세하게 조정해 경계 안에 깔끔하게 맞춘다
-const COMPACT_LABEL_CODES = new Set(['SEOUL', 'INCHEON', 'SEJONG', 'DAEJEON', 'GWANGJU', 'DAEGU', 'ULSAN', 'BUSAN'])
+// 작은 광역시·도서 지역은 글자 크기를 미세하게 조정해 경계 안에 깔끔하게 맞춘다
+const COMPACT_LABEL_CODES = new Set([
+  'SEOUL',
+  'INCHEON',
+  'SEJONG',
+  'DAEJEON',
+  'GWANGJU',
+  'DAEGU',
+  'ULSAN',
+  'BUSAN',
+  'ULLEUNG',
+  'DOKDO',
+])
 
 /**
- * 대한민국 17개 행정구역(시/도) 도트 퍼즐 맵 (DL-61).
- * - SVG 직교 계단 폴리곤으로 픽셀 퍼즐 맵을 렌더링하고 각 시/도 탭 선택을 지원한다.
- * - 작은 광역시도 편하게 고를 수 있도록 하단 17개 지역 퀵 선택 칩을 함께 제공한다.
+ * 대한민국 17개 행정구역(시/도) 도트 퍼즐 맵 (DL-61, DL-62).
+ * - 포토 뷰: 방문한 시/도 퍼즐 영역 안에 해당 지역의 대표 사진을 ClipPath로 렌더링 (로딩 실패 시 안전 폴백)
+ * - 잔디 뷰: 방문 횟수(0 / 1~2 / 3~5 / 6~9 / 10+)에 따른 GitHub 잔디 스타일 5단계 보라 그라데이션
  */
 export default function KoreaPuzzleMap({
+  viewMode = 'photo',
+  onChangeViewMode,
   selectedRegionCode,
   regionSummaryMap = {},
   onSelectRegion,
 }) {
-  // 선택된 지역은 가장 위에 다시 그려 테두리가 인접 시/도에 가려지지 않도록 한다
-  const orderedRegions = [...KOREA_REGIONS].sort((a, b) => {
-    if (a.code === selectedRegionCode) return 1
-    if (b.code === selectedRegionCode) return -1
-    return 0
-  })
+  // 사진 로딩 실패 시 깨진 이미지 대신 안전하게 기본 방문 배경으로 폴백한다
+  const [failedUrls, setFailedUrls] = useState({})
+
+  // 대표 사진 URL이 바뀌면 실패 상태를 자연스럽게 다시 시도할 수 있게 URL 키로 관리한다
+  const markUrlFailed = (url) => {
+    if (!url) return
+    setFailedUrls((cur) => (cur[url] ? cur : { ...cur, [url]: true }))
+  }
+
+  const isPhotoMode = viewMode === 'photo'
+  const selectedRegion = KOREA_REGIONS.find((r) => r.code === selectedRegionCode) ?? null
 
   return (
     <View style={styles.card}>
+      {/* 상단 제목 + 포토 뷰 / 잔디 뷰 세그먼트 토글 */}
       <View style={styles.cardHeader}>
-        <Text style={styles.cardTitle}>대한민국 발자취 지도</Text>
-        <Text style={styles.cardHint}>지역을 눌러 기록을 확인해요</Text>
+        <View style={styles.titleBlock}>
+          <Text style={styles.cardTitle}>대한민국 발자취 지도</Text>
+          <Text style={styles.cardHint}>
+            {isPhotoMode ? '지역별 대표 사진으로 채워져요' : '방문할수록 보라색이 진해져요'}
+          </Text>
+        </View>
+
+        <View style={styles.segmentWrap} accessibilityRole="tablist">
+          {MAP_VIEW_MODES.map((mode) => {
+            const active = viewMode === mode.key
+            return (
+              <Pressable
+                key={mode.key}
+                onPress={() => onChangeViewMode?.(mode.key)}
+                style={({ pressed }) => [
+                  styles.segmentBtn,
+                  active && styles.segmentBtnActive,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={`${mode.label}로 전환`}
+              >
+                <Text style={[styles.segmentText, active && styles.segmentTextActive]}>
+                  {mode.label}
+                </Text>
+              </Pressable>
+            )
+          })}
+        </View>
       </View>
 
       <View style={styles.mapFrame}>
         <Svg
           width="100%"
           style={styles.svg}
-          viewBox={`-6 -6 ${MAP_VIEWBOX.width + 12} ${MAP_VIEWBOX.height + 12}`}
-          accessibilityLabel="대한민국 17개 시·도 도트 퍼즐 지도"
+          viewBox={`${-VIEWBOX_PAD_X} ${-VIEWBOX_PAD_Y} ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
+          accessibilityLabel={`대한민국 17개 시·도 도트 퍼즐 지도 (${isPhotoMode ? '포토 뷰' : '잔디 뷰'})`}
         >
           <Defs>
             <Pattern
@@ -52,86 +119,127 @@ export default function KoreaPuzzleMap({
               <Rect x={0} y={0} width={MAP_CELL_SIZE} height={MAP_CELL_SIZE} fill={TRAVEL_COLORS.seaBg} />
               <Rect x={0} y={0} width={1} height={1} fill={TRAVEL_COLORS.seaGrid} />
             </Pattern>
+
+            {KOREA_REGIONS.map((region) => (
+              <ClipPath key={`clip-${region.code}`} id={`clip-${region.code}`}>
+                <Path d={region.path} clipRule="evenodd" />
+              </ClipPath>
+            ))}
           </Defs>
 
           {/* 도트 바다 배경 */}
           <Rect
-            x={-6}
-            y={-6}
-            width={MAP_VIEWBOX.width + 12}
-            height={MAP_VIEWBOX.height + 12}
+            x={-VIEWBOX_PAD_X}
+            y={-VIEWBOX_PAD_Y}
+            width={VIEWBOX_WIDTH}
+            height={VIEWBOX_HEIGHT}
             rx={10}
             fill="url(#dotSeaGrid)"
           />
 
-          {/* 울릉도·독도 도트 포인트 (탭 시 경북 선택) */}
-          <G onPress={() => onSelectRegion?.('GYEONGBUK')}>
-            <Rect
-              x={244}
-              y={104}
-              width={6}
-              height={6}
-              fill={regionSummaryMap.GYEONGBUK?.visited ? TRAVEL_COLORS.visitedFill : TRAVEL_COLORS.unvisitedFill}
-              stroke={selectedRegionCode === 'GYEONGBUK' ? TRAVEL_COLORS.selectedStroke : TRAVEL_COLORS.unvisitedStroke}
-              strokeWidth={1.2}
-            />
-            <Rect
-              x={254}
-              y={109}
-              width={4}
-              height={4}
-              fill={regionSummaryMap.GYEONGBUK?.visited ? TRAVEL_COLORS.visitedFill : TRAVEL_COLORS.unvisitedFill}
-              stroke={selectedRegionCode === 'GYEONGBUK' ? TRAVEL_COLORS.selectedStroke : TRAVEL_COLORS.unvisitedStroke}
-              strokeWidth={1}
-            />
-          </G>
-
-          {/* 17개 시·도 퍼즐 조각 */}
-          {orderedRegions.map((region) => {
+          {/* 19개 지역(17개 시·도 + 울릉도·독도) 퍼즐 조각 채우기 (포토 뷰 클리핑 vs 5단계 잔디 뷰) */}
+          {KOREA_REGIONS.map((region) => {
             const summary = regionSummaryMap[region.code]
             const visited = Boolean(summary?.visited)
-            const selected = region.code === selectedRegionCode
             const visitCount = summary?.visitCount ?? 0
+            const grass = getGrassLevel(visitCount)
+            const coverUrl = summary?.coverPhotoUrl ?? null
+            const showPhoto = isPhotoMode && visited && Boolean(coverUrl) && !failedUrls[coverUrl]
 
-            const fill = visited
-              ? visitCount >= 2
-                ? TRAVEL_COLORS.visitedFillStrong
-                : TRAVEL_COLORS.visitedFill
-              : TRAVEL_COLORS.unvisitedFill
+            const fill = isPhotoMode
+              ? visited
+                ? TRAVEL_COLORS.visitedFill
+                : TRAVEL_COLORS.unvisitedFill
+              : grass.fill
 
-            const stroke = selected
-              ? TRAVEL_COLORS.selectedStroke
-              : visited
-                ? TRAVEL_COLORS.visitedStroke
-                : TRAVEL_COLORS.unvisitedStroke
-
-            const strokeWidth = selected ? 2.4 : 1.1
+            const stroke = visited ? TRAVEL_COLORS.visitedStroke : TRAVEL_COLORS.unvisitedStroke
 
             return (
               <G key={region.code} onPress={() => onSelectRegion?.(region.code)}>
-                <Path
-                  d={region.path}
-                  fill={fill}
-                  fillRule="evenodd"
-                  stroke={stroke}
-                  strokeWidth={strokeWidth}
-                  strokeLinejoin="miter"
-                />
+                {showPhoto ? (
+                  <>
+                    <G clipPath={`url(#clip-${region.code})`}>
+                      {/* 사진 로딩 중/실패 시에도 빈 구멍이 보이지 않도록 기본 배경을 먼저 깐다 */}
+                      <Path d={region.path} fill={TRAVEL_COLORS.visitedFill} fillRule="evenodd" />
+                      <SvgImage
+                        href={{ uri: coverUrl }}
+                        x={region.bbox.x}
+                        y={region.bbox.y}
+                        width={region.bbox.width}
+                        height={region.bbox.height}
+                        preserveAspectRatio="xMidYMid slice"
+                        onError={() => markUrlFailed(coverUrl)}
+                      />
+                      <Rect
+                        x={region.bbox.x}
+                        y={region.bbox.y}
+                        width={region.bbox.width}
+                        height={region.bbox.height}
+                        fill={TRAVEL_COLORS.photoScrim}
+                      />
+                    </G>
+                    <Path
+                      d={region.path}
+                      fill="none"
+                      stroke={stroke}
+                      strokeWidth={1.2}
+                      strokeLinejoin="miter"
+                    />
+                  </>
+                ) : (
+                  <Path
+                    d={region.path}
+                    fill={fill}
+                    fillRule="evenodd"
+                    stroke={stroke}
+                    strokeWidth={1.1}
+                    strokeLinejoin="miter"
+                  />
+                )}
               </G>
             )
           })}
 
-          {/* 17개 시·도 라벨 (항상 퍼즐 위에 선명하게 표시) */}
+          {/* 선택된 지역 테두리 하이라이트 (항상 다른 시/도 경계선보다 위에 선명하게 표시) */}
+          {selectedRegion && (
+            <Path
+              d={selectedRegion.path}
+              fill="none"
+              stroke={TRAVEL_COLORS.selectedStroke}
+              strokeWidth={2.5}
+              strokeLinejoin="miter"
+              pointerEvents="none"
+            />
+          )}
+
+          {/* 17개 시·도 라벨 */}
           {KOREA_REGIONS.map((region) => {
             const summary = regionSummaryMap[region.code]
             const visited = Boolean(summary?.visited)
             const selected = region.code === selectedRegionCode
+            const visitCount = summary?.visitCount ?? 0
+            const grass = getGrassLevel(visitCount)
+            const coverUrl = summary?.coverPhotoUrl ?? null
+            const hasPhotoOverlay = isPhotoMode && visited && Boolean(coverUrl) && !failedUrls[coverUrl]
             const compact = COMPACT_LABEL_CODES.has(region.code)
-            const textColor = selected
-              ? TRAVEL_COLORS.primaryDark
-              : visited
-                ? '#3B2E72'
-                : '#6F6B63'
+            const fontSize = compact ? 7.5 : 8.5
+
+            const lightLabel = hasPhotoOverlay || (!isPhotoMode && grass.isDark)
+            const textColor = lightLabel
+              ? '#FFFFFF'
+              : selected
+                ? TRAVEL_COLORS.primaryDark
+                : isPhotoMode
+                  ? visited
+                    ? '#3B2E72'
+                    : '#6F6B63'
+                  : grass.textColor
+
+            const dotColor = selected
+              ? TRAVEL_COLORS.accentPink
+              : lightLabel
+                ? '#FFE8F0'
+                : TRAVEL_COLORS.primaryDark
 
             return (
               <G key={`label-${region.code}`} onPress={() => onSelectRegion?.(region.code)}>
@@ -141,15 +249,30 @@ export default function KoreaPuzzleMap({
                     y={region.labelPos.y - (compact ? 10.5 : 12)}
                     width={4}
                     height={4}
-                    fill={selected ? TRAVEL_COLORS.accentPink : TRAVEL_COLORS.primaryDark}
+                    fill={dotColor}
                   />
+                )}
+                {hasPhotoOverlay && (
+                  <SvgText
+                    x={region.labelPos.x}
+                    y={region.labelPos.y + 3}
+                    textAnchor="middle"
+                    fontFamily={FONT_FAMILY}
+                    fontSize={fontSize}
+                    fill="none"
+                    stroke={TRAVEL_COLORS.photoLabelStroke}
+                    strokeWidth={2.2}
+                    strokeLinejoin="round"
+                  >
+                    {region.shortName}
+                  </SvgText>
                 )}
                 <SvgText
                   x={region.labelPos.x}
                   y={region.labelPos.y + 3}
                   textAnchor="middle"
                   fontFamily={FONT_FAMILY}
-                  fontSize={compact ? 7.5 : 8.5}
+                  fontSize={fontSize}
                   fill={textColor}
                 >
                   {region.shortName}
@@ -160,21 +283,44 @@ export default function KoreaPuzzleMap({
         </Svg>
       </View>
 
-      {/* 범례 */}
-      <View style={styles.legendRow}>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendSwatch, { backgroundColor: TRAVEL_COLORS.visitedFill, borderColor: TRAVEL_COLORS.primaryBorder }]} />
-          <Text style={styles.legendText}>방문한 지역</Text>
+      {/* 뷰 모드별 하단 범례 */}
+      {isPhotoMode ? (
+        <View style={styles.legendRow}>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendSwatch, { backgroundColor: TRAVEL_COLORS.visitedFill, borderColor: TRAVEL_COLORS.primaryBorder }]} />
+            <Text style={styles.legendText}>대표 사진 · 방문</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendSwatch, { backgroundColor: TRAVEL_COLORS.unvisitedFill, borderColor: TRAVEL_COLORS.unvisitedStroke }]} />
+            <Text style={styles.legendText}>미방문</Text>
+          </View>
+          <View style={styles.legendItem}>
+            <View style={[styles.legendSwatch, { backgroundColor: TRAVEL_COLORS.primarySoft, borderColor: TRAVEL_COLORS.selectedStroke, borderWidth: 1.8 }]} />
+            <Text style={styles.legendText}>선택됨</Text>
+          </View>
         </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendSwatch, { backgroundColor: TRAVEL_COLORS.unvisitedFill, borderColor: TRAVEL_COLORS.unvisitedStroke }]} />
-          <Text style={styles.legendText}>미방문</Text>
+      ) : (
+        <View style={styles.grassLegendWrap}>
+          <Text style={styles.grassEndText}>적음</Text>
+          <View style={styles.grassSwatches}>
+            {GRASS_LEVELS.map((step) => (
+              <View key={step.level} style={styles.grassStepItem}>
+                <View
+                  style={[
+                    styles.grassSwatch,
+                    {
+                      backgroundColor: step.fill,
+                      borderColor: step.level === 0 ? TRAVEL_COLORS.unvisitedStroke : 'rgba(91,73,163,0.18)',
+                    },
+                  ]}
+                />
+                <Text style={styles.grassStepLabel}>{step.label}</Text>
+              </View>
+            ))}
+          </View>
+          <Text style={styles.grassEndText}>많음</Text>
         </View>
-        <View style={styles.legendItem}>
-          <View style={[styles.legendSwatch, { backgroundColor: TRAVEL_COLORS.primarySoft, borderColor: TRAVEL_COLORS.selectedStroke, borderWidth: 1.8 }]} />
-          <Text style={styles.legendText}>선택됨</Text>
-        </View>
-      </View>
+      )}
 
       {/* 작은 광역시도 쉽게 고를 수 있는 17개 시·도 퀵 선택 바 */}
       <ScrollView
@@ -183,7 +329,9 @@ export default function KoreaPuzzleMap({
         contentContainerStyle={styles.chipRow}
       >
         {KOREA_REGIONS.map((region) => {
-          const visited = Boolean(regionSummaryMap[region.code]?.visited)
+          const summary = regionSummaryMap[region.code]
+          const visited = Boolean(summary?.visited)
+          const grass = getGrassLevel(summary?.visitCount ?? 0)
           const selected = region.code === selectedRegionCode
           return (
             <Pressable
@@ -202,8 +350,9 @@ export default function KoreaPuzzleMap({
               <View
                 style={[
                   styles.chipDot,
-                  { backgroundColor: visited ? TRAVEL_COLORS.primary : TRAVEL_COLORS.unvisitedStroke },
-                  selected && { backgroundColor: colors.white },
+                  { backgroundColor: visited ? grass.fill : TRAVEL_COLORS.unvisitedStroke },
+                  visited && grass.level <= 1 && { borderWidth: 1, borderColor: TRAVEL_COLORS.primaryBorder },
+                  selected && { backgroundColor: colors.white, borderWidth: 0 },
                 ]}
               />
               <Text style={[styles.chipText, selected && styles.chipTextSelected]}>
@@ -229,15 +378,43 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
     marginBottom: 10,
+  },
+  titleBlock: {
+    flex: 1,
+    gap: 2,
   },
   cardTitle: {
     fontSize: 13,
     color: colors.text,
   },
   cardHint: {
+    fontSize: 10,
+    color: TRAVEL_COLORS.textMuted,
+  },
+  segmentWrap: {
+    flexDirection: 'row',
+    backgroundColor: TRAVEL_COLORS.bg,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: TRAVEL_COLORS.border,
+    padding: 2,
+  },
+  segmentBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+  },
+  segmentBtnActive: {
+    backgroundColor: TRAVEL_COLORS.primary,
+  },
+  segmentText: {
     fontSize: 11,
     color: TRAVEL_COLORS.textMuted,
+  },
+  segmentTextActive: {
+    color: colors.white,
   },
   mapFrame: {
     width: '100%',
@@ -273,6 +450,37 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: TRAVEL_COLORS.textMuted,
   },
+  grassLegendWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 10,
+  },
+  grassSwatches: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  grassStepItem: {
+    alignItems: 'center',
+    gap: 3,
+  },
+  grassSwatch: {
+    width: 16,
+    height: 12,
+    borderRadius: 3,
+    borderWidth: 1,
+  },
+  grassStepLabel: {
+    fontSize: 9,
+    color: TRAVEL_COLORS.textMuted,
+  },
+  grassEndText: {
+    fontSize: 10,
+    color: TRAVEL_COLORS.textMuted,
+    marginBottom: 12,
+  },
   chipRow: {
     paddingTop: 12,
     gap: 6,
@@ -297,9 +505,9 @@ const styles = StyleSheet.create({
     borderColor: TRAVEL_COLORS.primaryDark,
   },
   chipDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 1,
+    width: 7,
+    height: 7,
+    borderRadius: 2,
   },
   chipText: {
     fontSize: 11,

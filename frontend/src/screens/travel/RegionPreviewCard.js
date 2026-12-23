@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, View } from 'react-native'
+import { useState } from 'react'
+import { Image, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
-import { formatVisitDate } from '../../utils/koreaMap.js'
+import { formatVisitDate, getGrassLevel } from '../../utils/koreaMap.js'
 import { TRAVEL_COLORS } from './travelMock.js'
 
 /**
@@ -15,11 +16,16 @@ export default function RegionPreviewCard({
   onPressViewLogs,
   onPressAddLog,
 }) {
+  const [thumbFailed, setThumbFailed] = useState({})
+
   if (!region) return null
 
   const visited = Boolean(summary?.visited)
   const visitCount = summary?.visitCount ?? 0
+  const grass = getGrassLevel(visitCount)
   const latestLog = summary?.latestLog ?? null
+  const coverUrl = summary?.coverPhotoUrl ?? null
+  const showThumb = Boolean(coverUrl) && !thumbFailed[coverUrl]
   const photoCount = latestLog?.photos?.length ?? 0
 
   return (
@@ -27,8 +33,20 @@ export default function RegionPreviewCard({
       <View style={styles.headerRow}>
         <View style={styles.titleWrap}>
           <Text style={styles.regionName}>{region.name}</Text>
-          <View style={[styles.badge, visited ? styles.badgeVisited : styles.badgeUnvisited]}>
-            <Text style={[styles.badgeText, visited ? styles.badgeTextVisited : styles.badgeTextUnvisited]}>
+          <View
+            style={[
+              styles.badge,
+              visited
+                ? { backgroundColor: grass.fill, borderWidth: 1, borderColor: TRAVEL_COLORS.primaryBorder }
+                : styles.badgeUnvisited,
+            ]}
+          >
+            <Text
+              style={[
+                styles.badgeText,
+                visited ? { color: grass.textColor } : styles.badgeTextUnvisited,
+              ]}
+            >
               {visited ? `방문 ${visitCount}회` : '미방문'}
             </Text>
           </View>
@@ -41,13 +59,29 @@ export default function RegionPreviewCard({
       {visited && latestLog ? (
         <>
           <View style={styles.previewBox}>
-            <Text style={styles.previewContent} numberOfLines={2}>
-              {latestLog.content || '사진으로 남긴 여행 기록이에요'}
-            </Text>
-            <View style={styles.metaRow}>
-              <Text style={styles.metaText}>작성자 {latestLog.creatorNickname ?? '우리'}</Text>
-              <Text style={styles.metaDot}>·</Text>
-              <Text style={styles.metaText}>사진 {photoCount}장</Text>
+            <View style={styles.previewRow}>
+              {showThumb ? (
+                <Image
+                  source={{ uri: coverUrl }}
+                  style={styles.thumb}
+                  resizeMode="cover"
+                  onError={() => setThumbFailed((cur) => ({ ...cur, [coverUrl]: true }))}
+                />
+              ) : (
+                <View style={[styles.thumb, styles.thumbFallback]}>
+                  <Text style={styles.thumbFallbackText}>사진</Text>
+                </View>
+              )}
+              <View style={styles.previewTextWrap}>
+                <Text style={styles.previewContent} numberOfLines={2}>
+                  {latestLog.content || '사진으로 남긴 여행 기록이에요'}
+                </Text>
+                <View style={styles.metaRow}>
+                  <Text style={styles.metaText}>작성자 {latestLog.creatorNickname ?? '우리'}</Text>
+                  <Text style={styles.metaDot}>·</Text>
+                  <Text style={styles.metaText}>사진 {photoCount}장</Text>
+                </View>
+              </View>
             </View>
           </View>
 
@@ -149,8 +183,32 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: TRAVEL_COLORS.border,
-    padding: 12,
+    padding: 10,
     marginBottom: 10,
+  },
+  previewRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  thumb: {
+    width: 54,
+    height: 54,
+    borderRadius: 10,
+    backgroundColor: TRAVEL_COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: TRAVEL_COLORS.border,
+  },
+  thumbFallback: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  thumbFallbackText: {
+    fontSize: 10,
+    color: TRAVEL_COLORS.primaryDark,
+  },
+  previewTextWrap: {
+    flex: 1,
   },
   previewContent: {
     fontSize: 12,
