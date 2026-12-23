@@ -183,4 +183,5 @@ export const FLOOR_SPRITES = {
 // 방 배경 (128×184)
 export const ROOM_SPRITES = {
   ROOM_WHITE_PLAIN: require('../assets/rooms/ROOM_WHITE_PLAIN.png'),
+  STUDY_ROOM_WHITE: require('../assets/rooms/STUDY_ROOM_WHITE.png'),
 }

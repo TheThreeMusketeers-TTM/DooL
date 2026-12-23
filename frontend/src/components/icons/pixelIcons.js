@@ -1,6 +1,25 @@
 // 도트 아이콘 데이터. rows의 글자 하나가 도트 하나이고, pal에 없는 글자('.')는 투명이다.
 
 export const PIXEL_ICONS = {
+  // 방으로 돌아가는 문
+  door: {
+    rows: [
+      '.ooooooooo.',
+      'owwwwwwwwwo',
+      'owdddddddwo',
+      'owdddddddwo',
+      'owdddddddwo',
+      'owdddddddwo',
+      'owdddddydwo',
+      'owdddddddwo',
+      'owdddddddwo',
+      'owdddddddwo',
+      'owdddddddwo',
+      'owdddddddwo',
+      'ooooooooooo',
+    ],
+    pal: { o: '#5E559F', w: '#FFF6E6', d: '#9D92DA', y: '#FFD166' },
+  },
   // 편지함
   mail: {
     rows: [
