@@ -224,3 +224,12 @@ export async function deleteTravelLog(logId) {
   await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS))
   return { id: logId }
 }
+
+/**
+ * 포토 뷰 지역 대표 사진 변경 (목 구현, DL-65).
+ * 추후 DL-68(API 연결)에서 이 함수 내부만 PUT /api/travel/regions/{region}/cover 요청으로 교체한다.
+ */
+export async function updateRegionCoverPhoto(regionCode, photoId) {
+  await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS))
+  return { region: regionCode, photoId }
+}

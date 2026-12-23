@@ -284,10 +284,60 @@ export function getRegionByCode(code) {
 }
 
 /**
- * 여행 기록 목록을 17개 시/도별 요약 정보와 전국 발자취 달성률로 집계한다.
- * 추후 DL-62(포토/잔디 뷰), DL-63(달성률·스탬프 도감), DL-68(API 연결)에서 공통으로 사용한다.
+ * 특정 지역에 등록된 모든 여행 기록의 사진 목록을 최신 기록·정렬 순으로 모아 반환한다 (DL-65).
  */
-export function summarizeTravelLogs(logs = []) {
+export function collectRegionPhotos(logs = [], regionCode) {
+  if (!regionCode) return []
+  const regionLogs = logs
+    .filter((log) => log.region === regionCode)
+    .sort((a, b) => {
+      const dateCmp = String(b.visitDate ?? '').localeCompare(String(a.visitDate ?? ''))
+      if (dateCmp !== 0) return dateCmp
+      return String(b.id ?? '').localeCompare(String(a.id ?? ''))
+    })
+
+  const photos = []
+  for (const log of regionLogs) {
+    const list = Array.isArray(log.photos)
+      ? [...log.photos].sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+      : []
+    for (const photo of list) {
+      if (!photo?.photoUrl) continue
+      photos.push({
+        id: photo.id,
+        photoUrl: photo.photoUrl,
+        sortOrder: photo.sortOrder ?? 0,
+        logId: log.id,
+        visitDate: log.visitDate,
+        visitEndDate: log.visitEndDate ?? null,
+        creatorNickname: log.creatorNickname ?? '우리',
+      })
+    }
+  }
+  return photos
+}
+
+/**
+ * 여행 기록 변경(수정·삭제) 이후 더 이상 해당 지역에 존재하지 않는 대표 사진 ID를 정리한다 (DL-65).
+ */
+export function pruneRegionCoverMap(logs = [], regionCoverMap = {}) {
+  const next = {}
+  for (const [regionCode, photoId] of Object.entries(regionCoverMap || {})) {
+    if (!photoId) continue
+    const regionPhotos = collectRegionPhotos(logs, regionCode)
+    if (regionPhotos.some((p) => p.id === photoId)) {
+      next[regionCode] = photoId
+    }
+  }
+  return next
+}
+
+/**
+ * 여행 기록 목록을 19개 지역별 요약 정보와 전국 발자취 달성률로 집계한다.
+ * regionCoverMap({ [regionCode]: photoId })에 지정된 대표 사진이 존재하면 우선 사용하고,
+ * 삭제/이동 등으로 사라졌을 때는 자동으로 해당 지역의 남은 최신 사진으로 폴백한다 (DL-65).
+ */
+export function summarizeTravelLogs(logs = [], regionCoverMap = {}) {
   const byRegion = {}
   for (const region of KOREA_REGIONS) {
     byRegion[region.code] = {
@@ -298,7 +348,10 @@ export function summarizeTravelLogs(logs = []) {
       firstVisitedDate: null,
       latestVisitedDate: null,
       latestLog: null,
+      coverPhotoId: null,
       coverPhotoUrl: null,
+      isCustomCover: false,
+      photoCount: 0,
       logs: [],
     }
   }
@@ -325,9 +378,26 @@ export function summarizeTravelLogs(logs = []) {
     bucket.latestVisitedDate = bucket.logs[0].visitDate ?? null
     bucket.firstVisitedDate = bucket.logs[bucket.logs.length - 1].visitDate ?? null
 
-    // 대표 사진이 따로 없으면 가장 최근 기록의 첫 번째 사진을 기본 대표 사진으로 사용
-    const firstPhotoLog = bucket.logs.find((l) => Array.isArray(l.photos) && l.photos.length > 0)
-    bucket.coverPhotoUrl = firstPhotoLog ? firstPhotoLog.photos[0].photoUrl : null
+    const regionPhotos = collectRegionPhotos(bucket.logs, region.code)
+    bucket.photoCount = regionPhotos.length
+    const selectedCoverId = regionCoverMap?.[region.code] ?? null
+    const matchedCover = selectedCoverId
+      ? regionPhotos.find((p) => p.id === selectedCoverId) ?? null
+      : null
+
+    if (matchedCover) {
+      bucket.coverPhotoId = matchedCover.id
+      bucket.coverPhotoUrl = matchedCover.photoUrl
+      bucket.isCustomCover = true
+    } else if (regionPhotos.length > 0) {
+      bucket.coverPhotoId = regionPhotos[0].id
+      bucket.coverPhotoUrl = regionPhotos[0].photoUrl
+      bucket.isCustomCover = false
+    } else {
+      bucket.coverPhotoId = null
+      bucket.coverPhotoUrl = null
+      bucket.isCustomCover = false
+    }
     visitedCount += 1
   }
 

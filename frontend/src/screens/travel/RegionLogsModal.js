@@ -137,8 +137,11 @@ export default function RegionLogsModal({
   visible,
   region,
   logs = [],
+  coverPhotoUrl = null,
+  photoCount = 0,
   currentUserId = 'me',
   onPressAdd,
+  onPressChangeCover,
   onPressEdit,
   onPressDelete,
   onClose,
@@ -220,6 +223,33 @@ export default function RegionLogsModal({
               </Pressable>
             </View>
           </View>
+
+          {/* 포토 뷰 지역 대표 사진 변경 배너 */}
+          {onPressChangeCover && logs.length > 0 && (
+            <Pressable
+              onPress={onPressChangeCover}
+              style={({ pressed }) => [styles.coverBanner, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={`${region.shortName} 대표 사진 변경`}
+            >
+              {coverPhotoUrl ? (
+                <Image source={{ uri: coverPhotoUrl }} style={styles.coverBannerThumb} resizeMode="cover" />
+              ) : (
+                <View style={[styles.coverBannerThumb, styles.coverBannerEmpty]}>
+                  <Text style={styles.coverBannerEmptyText}>사진</Text>
+                </View>
+              )}
+              <View style={styles.coverBannerTextWrap}>
+                <Text style={styles.coverBannerTitle}>포토 뷰 지역 대표 사진</Text>
+                <Text style={styles.coverBannerSub}>
+                  {photoCount > 0 ? `올린 사진 ${photoCount}장 중에서 고르기` : '사진을 올리면 지도 퍼즐을 채울 수 있어요'}
+                </Text>
+              </View>
+              <View style={styles.coverBannerBtn}>
+                <Text style={styles.coverBannerBtnText}>변경 ›</Text>
+              </View>
+            </Pressable>
+          )}
 
           <ScrollView
             style={styles.scroll}
@@ -357,6 +387,55 @@ const styles = StyleSheet.create({
   },
   scroll: {
     flex: 1,
+  },
+  coverBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: TRAVEL_COLORS.card,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: TRAVEL_COLORS.primaryBorder,
+    padding: 9,
+    marginBottom: 10,
+  },
+  coverBannerThumb: {
+    width: 38,
+    height: 38,
+    borderRadius: 8,
+    backgroundColor: TRAVEL_COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: TRAVEL_COLORS.border,
+  },
+  coverBannerEmpty: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  coverBannerEmptyText: {
+    fontSize: 9,
+    color: TRAVEL_COLORS.primaryDark,
+  },
+  coverBannerTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  coverBannerTitle: {
+    fontSize: 11,
+    color: colors.text,
+  },
+  coverBannerSub: {
+    fontSize: 10,
+    color: TRAVEL_COLORS.textMuted,
+  },
+  coverBannerBtn: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: TRAVEL_COLORS.primarySoft,
+  },
+  coverBannerBtnText: {
+    fontSize: 10,
+    color: TRAVEL_COLORS.primaryDark,
   },
   listContent: {
     gap: 10,

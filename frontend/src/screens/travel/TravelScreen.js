@@ -7,10 +7,13 @@ import { colors } from '../../theme/colors.js'
 import {
   buildStampBookEntries,
   canEditTravelLog,
+  collectRegionPhotos,
   getRegionByCode,
+  pruneRegionCoverMap,
   summarizeTravelLogs,
 } from '../../utils/koreaMap.js'
 import TopBar from '../home/TopBar.js'
+import CoverPhotoPickerModal from './CoverPhotoPickerModal.js'
 import KoreaPuzzleMap from './KoreaPuzzleMap.js'
 import RegionLogsModal from './RegionLogsModal.js'
 import RegionPreviewCard from './RegionPreviewCard.js'
@@ -22,6 +25,7 @@ import {
   createTravelLog,
   deleteTravelLog,
   TRAVEL_COLORS,
+  updateRegionCoverPhoto,
   updateTravelLog,
 } from './travelMock.js'
 
@@ -48,18 +52,25 @@ export default function TravelScreen({
 }) {
   const insets = useSafeAreaInsets()
   const [logs, setLogs] = useState(() => initialLogs ?? createInitialTravelLogs())
+  const [regionCoverMap, setRegionCoverMap] = useState({})
   const [viewMode, setViewMode] = useState('photo')
   const [selectedRegionCode, setSelectedRegionCode] = useState('SEOUL')
   const [stampBookOpen, setStampBookOpen] = useState(false)
   const [logsModalOpen, setLogsModalOpen] = useState(false)
+  const [coverPickerOpen, setCoverPickerOpen] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
   const [editingLog, setEditingLog] = useState(null)
   const returnToLogsRef = useRef(false)
+  const coverReturnToLogsRef = useRef(false)
 
-  const summary = useMemo(() => summarizeTravelLogs(logs), [logs])
+  const summary = useMemo(() => summarizeTravelLogs(logs, regionCoverMap), [logs, regionCoverMap])
   const stampEntries = useMemo(() => buildStampBookEntries(summary), [summary])
   const selectedRegion = useMemo(() => getRegionByCode(selectedRegionCode), [selectedRegionCode])
   const selectedSummary = summary.byRegion[selectedRegionCode]
+  const selectedRegionPhotos = useMemo(
+    () => collectRegionPhotos(logs, selectedRegionCode),
+    [logs, selectedRegionCode],
+  )
 
   const fallbackAction = (label) => () => Alert.alert(label, '준비 중인 화면이에요')
 
@@ -125,18 +136,43 @@ export default function TravelScreen({
     }
   }
 
+  const handleOpenCoverPicker = (region, { returnToLogs = false } = {}) => {
+    if (region?.code) setSelectedRegionCode(region.code)
+    coverReturnToLogsRef.current = returnToLogs
+    setLogsModalOpen(false)
+    setCoverPickerOpen(true)
+  }
+
+  const closeCoverPicker = () => {
+    const shouldReopenLogs = coverReturnToLogsRef.current
+    coverReturnToLogsRef.current = false
+    setCoverPickerOpen(false)
+    if (shouldReopenLogs) {
+      setLogsModalOpen(true)
+    }
+  }
+
+  const handleSaveCoverPhoto = async (regionCode, photoId) => {
+    const updated = await updateRegionCoverPhoto(regionCode, photoId)
+    setRegionCoverMap((cur) => ({ ...cur, [updated.region]: updated.photoId }))
+    closeCoverPicker()
+  }
+
   const handleSubmitLog = async (draft) => {
     if (editingLog) {
       if (!canEditTravelLog(editingLog)) return
       const updated = await updateTravelLog(editingLog, draft)
-      setLogs((cur) => cur.map((item) => (item.id === updated.id ? updated : item)))
+      const nextLogs = logs.map((item) => (item.id === updated.id ? updated : item))
+      setLogs(nextLogs)
+      setRegionCoverMap((cur) => pruneRegionCoverMap(nextLogs, cur))
       setSelectedRegionCode(updated.region)
       closeForm()
       return
     }
 
     const created = await createTravelLog(draft)
-    setLogs((cur) => [created, ...cur])
+    const nextLogs = [created, ...logs]
+    setLogs(nextLogs)
     setSelectedRegionCode(created.region)
     closeForm()
   }
@@ -144,7 +180,9 @@ export default function TravelScreen({
   const handleDeleteLog = async (targetLog) => {
     if (!canEditTravelLog(targetLog)) return
     await deleteTravelLog(targetLog.id)
-    setLogs((cur) => cur.filter((item) => item.id !== targetLog.id))
+    const nextLogs = logs.filter((item) => item.id !== targetLog.id)
+    setLogs(nextLogs)
+    setRegionCoverMap((cur) => pruneRegionCoverMap(nextLogs, cur))
     if (editingLog?.id === targetLog.id) {
       closeForm()
     }
@@ -153,6 +191,10 @@ export default function TravelScreen({
   const handleRequestClose = () => {
     if (formOpen) {
       closeForm()
+      return
+    }
+    if (coverPickerOpen) {
+      closeCoverPicker()
       return
     }
     if (logsModalOpen) {
@@ -219,6 +261,7 @@ export default function TravelScreen({
             region={selectedRegion}
             summary={selectedSummary}
             onPressViewLogs={handleViewLogs}
+            onPressChangeCover={(region) => handleOpenCoverPicker(region, { returnToLogs: false })}
             onPressAddLog={handleAddLog}
           />
         </ScrollView>
@@ -241,10 +284,27 @@ export default function TravelScreen({
         visible={logsModalOpen}
         region={selectedRegion}
         logs={selectedSummary?.logs ?? []}
+        coverPhotoUrl={selectedSummary?.coverPhotoUrl ?? null}
+        photoCount={selectedSummary?.photoCount ?? 0}
         onPressAdd={() => handleAddLog(selectedRegion, { returnToLogs: true })}
+        onPressChangeCover={() => handleOpenCoverPicker(selectedRegion, { returnToLogs: true })}
         onPressEdit={handleEditLog}
         onPressDelete={handleDeleteLog}
         onClose={() => setLogsModalOpen(false)}
+      />
+
+      <CoverPhotoPickerModal
+        visible={coverPickerOpen}
+        region={selectedRegion}
+        photos={selectedRegionPhotos}
+        currentCoverPhotoId={selectedSummary?.coverPhotoId ?? null}
+        onSelectSave={handleSaveCoverPhoto}
+        onPressAddPhoto={(region) => {
+          coverReturnToLogsRef.current = false
+          setCoverPickerOpen(false)
+          handleAddLog(region)
+        }}
+        onCancel={closeCoverPicker}
       />
 
       <TravelLogFormModal
