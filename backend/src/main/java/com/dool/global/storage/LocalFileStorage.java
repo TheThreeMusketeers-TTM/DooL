@@ -7,6 +7,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Optional;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -40,6 +41,15 @@ public class LocalFileStorage implements FileStorage {
             throw new BusinessException(ErrorCode.FILE_UPLOAD_FAILED);
         }
         return urlPrefix + "/" + key;
+    }
+
+    @Override
+    public Optional<String> keyOf(String url) {
+        String start = urlPrefix + "/";
+        if (url == null || !url.startsWith(start)) {
+            return Optional.empty();
+        }
+        return Optional.of(url.substring(start.length()));
     }
 
     static Path rootOf(StorageProperties properties) {

@@ -6,7 +6,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -20,6 +25,9 @@ import org.springframework.web.multipart.MultipartFile;
 public class FileUploadService {
 
     private static final String OCTET_STREAM = "application/octet-stream";
+    private static final String UUID_REGEX = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+    /** newKey가 만드는 저장 이름 모양. 종류마다 폴더와 확장자가 다르다 */
+    private static final Map<UploadKind, Pattern> KEY_PATTERNS = keyPatterns();
 
     private final FileStorage fileStorage;
     private final StorageProperties properties;
@@ -48,11 +56,40 @@ public class FileUploadService {
         }
     }
 
+    /**
+     * 이 주소가 우리 저장소에 올린 그 종류(사진/영상)의 파일 주소인지.
+     * 다른 기능에서 업로드 주소를 받아 DB에 저장하기 전에 쓴다 (예: 타임랩스 클립, 추억 사진).
+     * 주소 앞부분은 저장소(FileStorage.keyOf)가 판단하므로 S3로 바꿔도 그대로 동작한다.
+     * 저장 이름이 upload가 만드는 모양({종류 폴더}/yyyy/MM/{UUID}.{확장자})과 정확히 같아야 하고,
+     * ".."이 있거나 폴더가 다르면 거부한다. 파일이 실제로 있는지는 확인하지 않는다.
+     */
+    public boolean isUploadedUrl(String url, UploadKind kind) {
+        if (url == null || url.contains("..")) {
+            return false;
+        }
+        return fileStorage.keyOf(url)
+                .map(key -> KEY_PATTERNS.get(kind).matcher(key).matches())
+                .orElse(false);
+    }
+
     /** 예: images/2026/12/3f2b9c1e-....jpg. 원래 파일 이름은 쓰지 않는다 */
     private String newKey(UploadKind kind, FileFormat format) {
         LocalDate today = LocalDate.now(clock);
         return "%s/%d/%02d/%s.%s".formatted(
                 kind.folder(), today.getYear(), today.getMonthValue(), UUID.randomUUID(), format.savedExtension());
+    }
+
+    private static Map<UploadKind, Pattern> keyPatterns() {
+        Map<UploadKind, Pattern> patterns = new EnumMap<>(UploadKind.class);
+        for (UploadKind kind : UploadKind.values()) {
+            String extensions = Arrays.stream(FileFormat.values())
+                    .filter(format -> format.kind() == kind)
+                    .map(FileFormat::savedExtension)
+                    .collect(Collectors.joining("|"));
+            patterns.put(kind, Pattern.compile(
+                    Pattern.quote(kind.folder()) + "/\\d{4}/\\d{2}/" + UUID_REGEX + "\\.(" + extensions + ")"));
+        }
+        return patterns;
     }
 
     private static String extensionOf(String filename) {
