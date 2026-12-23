@@ -1,6 +1,7 @@
 package com.dool.global.storage;
 
 import java.io.InputStream;
+import java.util.Optional;
 
 /**
  * 파일을 실제로 보관하는 곳. 지금은 서버 폴더(LocalFileStorage)이고, S3로 바꿀 때는 이 인터페이스를 구현한 클래스만 새로 만든다.
@@ -16,4 +17,10 @@ public interface FileStorage {
      * @return 앱이 파일을 열 수 있는 주소. DB에는 이 주소만 저장한다
      */
     String save(String key, InputStream in, long size, String contentType);
+
+    /**
+     * save가 돌려준 주소에서 저장 이름(key)을 꺼낸다. 이 저장소의 주소 형식이 아니면 빈 값.
+     * 주소 모양은 저장소마다 달라서(서버 폴더는 /files/..., S3는 https://...) 구현체가 정한다.
+     */
+    Optional<String> keyOf(String url);
 }

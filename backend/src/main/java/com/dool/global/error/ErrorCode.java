@@ -79,7 +79,11 @@ public enum ErrorCode {
     FILE_EMPTY(HttpStatus.BAD_REQUEST, "올릴 파일을 골라 주세요"),
     FILE_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "파일이 너무 커요"),
     UNSUPPORTED_FILE_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "올릴 수 없는 파일 형식이에요"),
-    FILE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "파일을 저장하지 못했어요. 잠시 후 다시 시도해 주세요");
+    FILE_UPLOAD_FAILED(HttpStatus.INTERNAL_SERVER_ERROR, "파일을 저장하지 못했어요. 잠시 후 다시 시도해 주세요"),
+
+    // 타임랩스
+    INVALID_CLIP_SECONDS(HttpStatus.BAD_REQUEST, "클립은 10초까지 올릴 수 있어요"),
+    INVALID_VIDEO_URL(HttpStatus.BAD_REQUEST, "업로드한 영상 주소가 아니에요. 영상을 먼저 올려 주세요");
 
     private final HttpStatus status;
     private final String message;
