@@ -20,8 +20,23 @@ spring:
   jackson:
     time-zone: Asia/Seoul
 
+  # 업로드 한도. 스프링 기본(1MB)으로는 영상이 안 올라가서 영상 최대 크기(storage.max-video-size)에 맞춘다
+  servlet:
+    multipart:
+      max-file-size: ${UPLOAD_MAX_FILE_SIZE:100MB}
+      max-request-size: ${UPLOAD_MAX_REQUEST_SIZE:105MB}
+
 server:
   port: ${PORT:8080}
+
+# 사진·영상 저장 (DL-50). 지금은 서버 폴더(local)에 저장하고 DB에는 주소만 넣는다
+# STORAGE_LOCAL_DIR 폴더는 .gitignore의 uploads/에 걸려서 깃에 올라가지 않는다
+storage:
+  type: ${STORAGE_TYPE:local}
+  local-dir: ${STORAGE_LOCAL_DIR:./uploads}
+  url-prefix: ${STORAGE_URL_PREFIX:/files}
+  max-image-size: ${UPLOAD_MAX_IMAGE_SIZE:10MB}
+  max-video-size: ${UPLOAD_MAX_VIDEO_SIZE:100MB}
 
 # 로그인 토큰(JWT). JWT_SECRET은 32자 이상. 기본값은 로컬 개발 전용이라 배포할 때는 반드시 환경 변수로 넣는다
 jwt:

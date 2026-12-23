@@ -55,6 +55,8 @@ bin/
 *.log
 application-local.yml
 application-secret.yml
+# 사진·영상 업로드 폴더 (storage.local-dir 기본값). 사용자 파일이라 절대 커밋하지 않는다
+uploads/
 
 # ===== Python =====
 __pycache__/
