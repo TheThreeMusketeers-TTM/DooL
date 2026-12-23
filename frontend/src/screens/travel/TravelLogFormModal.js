@@ -11,12 +11,11 @@ import {
   StyleSheet,
   View,
 } from 'react-native'
-import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
 import * as ImagePicker from 'expo-image-picker'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text, TextInput } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
-import { fromLocalDate, toLocalDate, todayKST } from '../../utils/dday.js'
+import { todayKST } from '../../utils/dday.js'
 import {
   KOREA_REGIONS,
   MAX_TRAVEL_CONTENT_LENGTH,
@@ -26,6 +25,7 @@ import {
   movePhotoInList,
   validateTravelLogInput,
 } from '../../utils/koreaMap.js'
+import DatePickerModal from '../../components/DatePickerModal.js'
 import PhotoViewerModal from './PhotoViewerModal.js'
 import { TRAVEL_COLORS } from './travelMock.js'
 
@@ -47,7 +47,7 @@ export default function TravelLogFormModal({
   const [visitEndDate, setVisitEndDate] = useState(() => todayKST())
   const [content, setContent] = useState('')
   const [photos, setPhotos] = useState([])
-  const [iosDatePicker, setIosDatePicker] = useState(null) // 'start' | 'end' | null
+  const [datePickerTarget, setDatePickerTarget] = useState(null) // 'start' | 'end' | null
   const [pickingPhoto, setPickingPhoto] = useState(false)
   const [viewerIndex, setViewerIndex] = useState(null)
   const [submitting, setSubmitting] = useState(false)
@@ -62,7 +62,7 @@ export default function TravelLogFormModal({
     setVisitEndDate(today)
     setContent('')
     setPhotos([])
-    setIosDatePicker(null)
+    setDatePickerTarget(null)
     setPickingPhoto(false)
     setViewerIndex(null)
     setSubmitting(false)
@@ -77,7 +77,7 @@ export default function TravelLogFormModal({
   const remainingSlots = Math.max(0, MAX_TRAVEL_PHOTOS - photos.length)
 
   const handleToggleRange = () => {
-    setIosDatePicker(null)
+    setDatePickerTarget(null)
     setUseRange((prev) => {
       const next = !prev
       if (next && (!visitEndDate || visitEndDate < visitDate)) {
@@ -95,21 +95,13 @@ export default function TravelLogFormModal({
   }
 
   const openDatePicker = (target) => {
-    const currentValue = target === 'start' ? visitDate : visitEndDate
-    if (Platform.OS === 'android') {
-      DateTimePickerAndroid.open({
-        value: toLocalDate(currentValue),
-        minimumDate: target === 'end' ? toLocalDate(visitDate) : undefined,
-        onChange: (event, value) => {
-          if (event.type !== 'set' || !value) return
-          const picked = fromLocalDate(value)
-          if (target === 'start') applyStartDate(picked)
-          else setVisitEndDate(picked)
-        },
-      })
-    } else {
-      setIosDatePicker((cur) => (cur === target ? null : target))
-    }
+    setDatePickerTarget(target)
+  }
+
+  const handleSelectCalendarDate = (picked) => {
+    if (datePickerTarget === 'start') applyStartDate(picked)
+    else if (datePickerTarget === 'end') setVisitEndDate(picked)
+    setDatePickerTarget(null)
   }
 
   const handlePickPhotos = async () => {
@@ -317,24 +309,6 @@ export default function TravelLogFormModal({
                   <Text style={styles.dateChangeText}>변경</Text>
                 </Pressable>
               )}
-
-              {Platform.OS === 'ios' && iosDatePicker && (
-                <View style={styles.iosPickerWrap}>
-                  <DateTimePicker
-                    value={toLocalDate(iosDatePicker === 'start' ? visitDate : visitEndDate)}
-                    mode="date"
-                    display="spinner"
-                    minimumDate={iosDatePicker === 'end' ? toLocalDate(visitDate) : undefined}
-                    locale="ko-KR"
-                    onChange={(_, value) => {
-                      if (!value) return
-                      const picked = fromLocalDate(value)
-                      if (iosDatePicker === 'start') applyStartDate(picked)
-                      else setVisitEndDate(picked)
-                    }}
-                  />
-                </View>
-              )}
             </View>
 
             {/* 다중 사진 선택 */}
@@ -486,6 +460,23 @@ export default function TravelLogFormModal({
           initialIndex={viewerIndex ?? 0}
           onClose={() => setViewerIndex(null)}
         />
+
+        <DatePickerModal
+          visible={datePickerTarget != null}
+          title={
+            datePickerTarget === 'end'
+              ? '종료 날짜 선택'
+              : useRange
+                ? '시작 날짜 선택'
+                : '방문 날짜 선택'
+          }
+          selectedDate={datePickerTarget === 'end' ? visitEndDate : visitDate}
+          minDate={datePickerTarget === 'end' ? visitDate : null}
+          rangeStart={useRange ? visitDate : null}
+          rangeEnd={useRange ? visitEndDate : null}
+          onSelectDate={handleSelectCalendarDate}
+          onCancel={() => setDatePickerTarget(null)}
+        />
       </KeyboardAvoidingView>
     </Modal>
   )
@@ -634,13 +625,6 @@ const styles = StyleSheet.create({
   dateChangeText: {
     fontSize: 11,
     color: TRAVEL_COLORS.primaryDark,
-  },
-  iosPickerWrap: {
-    backgroundColor: TRAVEL_COLORS.card,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: TRAVEL_COLORS.border,
-    overflow: 'hidden',
   },
   photoList: {
     gap: 8,
