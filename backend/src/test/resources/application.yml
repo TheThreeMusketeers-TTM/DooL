@@ -17,6 +17,11 @@ storage:
   max-image-size: 1KB
   max-video-size: 2KB
 
+# 소셜 로그인 테스트용 가짜 ID. .env와 상관없이 돈다 (회사 서버 호출은 테스트에서 가짜로 바꾼다)
+social:
+  kakao-app-id: "123456"
+  google-client-ids: test-web-client.apps.googleusercontent.com, test-ios-client.apps.googleusercontent.com
+
 jwt:
   secret: dool-test-secret-key-for-unit-tests-0123456789
   access-token-validity-seconds: 3600
