@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Image, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
-import { formatVisitDate, getGrassLevel } from '../../utils/koreaMap.js'
+import { formatVisitRange, getGrassLevel } from '../../utils/koreaMap.js'
 import { TRAVEL_COLORS } from './travelMock.js'
 
 /**
@@ -51,14 +51,21 @@ export default function RegionPreviewCard({
             </Text>
           </View>
         </View>
-        {visited && summary?.latestVisitedDate && (
-          <Text style={styles.dateText}>{formatVisitDate(summary.latestVisitedDate)}</Text>
+        {visited && latestLog?.visitDate && (
+          <Text style={styles.dateText}>
+            {formatVisitRange(latestLog.visitDate, latestLog.visitEndDate)}
+          </Text>
         )}
       </View>
 
       {visited && latestLog ? (
         <>
-          <View style={styles.previewBox}>
+          <Pressable
+            onPress={() => onPressViewLogs?.(region)}
+            style={({ pressed }) => [styles.previewBox, pressed && styles.pressed]}
+            accessibilityRole="button"
+            accessibilityLabel={`${region.shortName} 최신 여행 기록 및 전체 목록 보기`}
+          >
             <View style={styles.previewRow}>
               {showThumb ? (
                 <Image
@@ -82,8 +89,9 @@ export default function RegionPreviewCard({
                   <Text style={styles.metaText}>사진 {photoCount}장</Text>
                 </View>
               </View>
+              <Text style={styles.previewChevron}>›</Text>
             </View>
-          </View>
+          </Pressable>
 
           <View style={styles.buttonRow}>
             <Pressable
@@ -209,6 +217,11 @@ const styles = StyleSheet.create({
   },
   previewTextWrap: {
     flex: 1,
+  },
+  previewChevron: {
+    fontSize: 16,
+    color: TRAVEL_COLORS.textMuted,
+    paddingLeft: 2,
   },
   previewContent: {
     fontSize: 12,

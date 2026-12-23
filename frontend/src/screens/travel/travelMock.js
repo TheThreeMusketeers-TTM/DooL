@@ -92,7 +92,7 @@ export function createInitialTravelLogs() {
         '북촌 한옥마을 골목 산책 후 소금빵 맛집 정복!',
       ],
     ),
-    // 부산 6회 (잔디 Lv.3: 6~9회 진보라)
+    // 부산 6회 (잔디 Lv.3: 6~9회 진보라, 첫 번째 기록은 2박 3일 연박 예시)
     ...repeatLogs(
       'busan',
       'BUSAN',
@@ -105,7 +105,7 @@ export function createInitialTravelLogs() {
         '흰여울문화마을 바닷길 걸으며 찍은 인생샷 대방출.',
         '송정 바다 서핑 도전하고 국밥으로 마무리한 완벽한 주말!',
       ],
-    ),
+    ).map((log, idx) => (idx === 0 ? { ...log, visitEndDate: '2026-11-17' } : log)),
     // 강원 3회 (잔디 Lv.2: 3~5회 연보라)
     ...repeatLogs(
       'gangwon',
@@ -146,4 +146,81 @@ export function createInitialTravelLogs() {
       ],
     ),
   ]
+}
+
+const MOCK_DELAY_MS = 250
+let localLogSeq = 1
+let localPhotoSeq = 1
+
+/**
+ * 새 여행 기록 등록 (목 구현, DL-64).
+ * 추후 DL-68(API 연결)에서 이 함수 내부만 POST /api/travel/logs 요청으로 교체한다.
+ */
+export async function createTravelLog({
+  region,
+  visitDate,
+  visitEndDate = null,
+  content,
+  photos = [],
+  creatorId = 'me',
+  creatorNickname = '민지',
+}) {
+  await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS))
+  const trimmedContent = String(content ?? '').trim()
+  const normalizedEnd = visitEndDate && visitEndDate > visitDate ? visitEndDate : null
+  const normalizedPhotos = (Array.isArray(photos) ? photos : []).map((photo, idx) => ({
+    id: photo.id || `travel-photo-local-${Date.now()}-${localPhotoSeq++}`,
+    photoUrl: photo.photoUrl,
+    sortOrder: idx,
+  }))
+
+  return {
+    id: `travel-local-${Date.now()}-${localLogSeq++}`,
+    region,
+    visitDate,
+    ...(normalizedEnd ? { visitEndDate: normalizedEnd } : {}),
+    creatorId,
+    creatorNickname,
+    content: trimmedContent || null,
+    photos: normalizedPhotos,
+  }
+}
+
+/**
+ * 등록된 여행 기록 수정 (목 구현, DL-64).
+ * 추후 DL-68(API 연결)에서 이 함수 내부만 PATCH /api/travel/logs/:id 요청으로 교체한다.
+ */
+export async function updateTravelLog(
+  existingLog,
+  { region, visitDate, visitEndDate = null, content, photos = [] },
+) {
+  await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS))
+  const trimmedContent = String(content ?? '').trim()
+  const normalizedEnd = visitEndDate && visitEndDate > visitDate ? visitEndDate : null
+  const normalizedPhotos = (Array.isArray(photos) ? photos : []).map((photo, idx) => ({
+    id: photo.id || `travel-photo-local-${Date.now()}-${localPhotoSeq++}`,
+    photoUrl: photo.photoUrl,
+    sortOrder: idx,
+  }))
+
+  const updated = {
+    ...existingLog,
+    region,
+    visitDate,
+    content: trimmedContent || null,
+    photos: normalizedPhotos,
+  }
+  if (normalizedEnd) updated.visitEndDate = normalizedEnd
+  else delete updated.visitEndDate
+
+  return updated
+}
+
+/**
+ * 등록된 여행 기록 삭제 (목 구현, DL-64).
+ * 추후 DL-68(API 연결)에서 이 함수 내부만 DELETE /api/travel/logs/:id 요청으로 교체한다.
+ */
+export async function deleteTravelLog(logId) {
+  await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS))
+  return { id: logId }
 }

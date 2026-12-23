@@ -411,3 +411,93 @@ export function formatVisitDate(dateStr) {
   if (!y || !m || !d) return dateStr
   return `${Number(y)}년 ${Number(m)}월 ${Number(d)}일`
 }
+
+/** 연박 기간 라벨 계산 (예: 2박 3일). 당일치기이면 null */
+export function getTripDurationLabel(visitDate, visitEndDate) {
+  if (!visitDate || !visitEndDate || visitEndDate <= visitDate) return null
+  if (!isValidVisitDate(visitDate) || !isValidVisitDate(visitEndDate)) return null
+  const [sy, sm, sd] = visitDate.split('-').map(Number)
+  const [ey, em, ed] = visitEndDate.split('-').map(Number)
+  const diffDays = Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / 86400000)
+  if (diffDays <= 0) return null
+  return `${diffDays}박 ${diffDays + 1}일`
+}
+
+/** 단일/연박 방문 날짜 표시 문자열 */
+export function formatVisitRange(visitDate, visitEndDate) {
+  if (!visitDate) return ''
+  if (!visitEndDate || visitEndDate <= visitDate) return formatVisitDate(visitDate)
+  const [sy, sm, sd] = visitDate.split('-').map(Number)
+  const [ey, em, ed] = visitEndDate.split('-').map(Number)
+  if (sy === ey) {
+    return `${sy}년 ${sm}월 ${sd}일 ~ ${em}월 ${ed}일`
+  }
+  return `${sy}년 ${sm}월 ${sd}일 ~ ${ey}년 ${em}월 ${ed}일`
+}
+
+export const MAX_TRAVEL_PHOTOS = 10
+export const MAX_TRAVEL_CONTENT_LENGTH = 2000
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/
+
+export function isValidVisitDate(dateStr) {
+  if (!dateStr || typeof dateStr !== 'string' || !ISO_DATE_RE.test(dateStr)) return false
+  const [y, m, d] = dateStr.split('-').map(Number)
+  if (m < 1 || m > 12 || d < 1 || d > 31) return false
+  const dt = new Date(Date.UTC(y, m - 1, d))
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d
+}
+
+/**
+ * 여행 기록 등록·수정 입력값 검증 (DL-64).
+ * - 지역(19개 유효 코드)과 방문 시작 날짜('YYYY-MM-DD')는 필수다.
+ * - 연박 종료일(visitEndDate)은 선택이며, 입력 시 시작일보다 빠를 수 없다.
+ * - 사진 또는 여행 일기(content) 중 최소 1개 이상 입력해야 저장할 수 있다.
+ */
+export function validateTravelLogInput({ region, visitDate, visitEndDate = null, content = '', photos = [] }) {
+  if (!getRegionByCode(region)) {
+    return { valid: false, error: '유효한 지역을 선택해 주세요.' }
+  }
+  if (!isValidVisitDate(visitDate)) {
+    return { valid: false, error: '올바른 방문 날짜를 선택해 주세요.' }
+  }
+  if (visitEndDate != null && visitEndDate !== '') {
+    if (!isValidVisitDate(visitEndDate)) {
+      return { valid: false, error: '올바른 종료 날짜를 선택해 주세요.' }
+    }
+    if (visitEndDate < visitDate) {
+      return { valid: false, error: '종료 날짜는 시작 날짜보다 빠를 수 없어요.' }
+    }
+  }
+  const trimmedContent = String(content ?? '').trim()
+  const photoList = Array.isArray(photos) ? photos : []
+
+  if (trimmedContent.length > MAX_TRAVEL_CONTENT_LENGTH) {
+    return { valid: false, error: `여행 일기는 최대 ${MAX_TRAVEL_CONTENT_LENGTH}자까지 작성할 수 있어요.` }
+  }
+  if (photoList.length > MAX_TRAVEL_PHOTOS) {
+    return { valid: false, error: `사진은 최대 ${MAX_TRAVEL_PHOTOS}장까지 첨부할 수 있어요.` }
+  }
+  if (trimmedContent.length === 0 && photoList.length === 0) {
+    return { valid: false, error: '사진을 추가하거나 여행 일기를 작성해 주세요.' }
+  }
+  return { valid: true, error: null }
+}
+
+/** 본인이 작성한 여행 기록인지 판별한다 (상대방이 쓴 일기는 수정·삭제 불가, DL-64) */
+export function canEditTravelLog(log, currentUserId = 'me') {
+  if (!log) return false
+  return log.creatorId === currentUserId
+}
+
+/** 사진 배열에서 index 위치의 사진을 delta(-1 또는 +1) 방향으로 한 칸 이동한다 */
+export function movePhotoInList(photos = [], index, delta) {
+  const nextIndex = index + delta
+  if (index < 0 || index >= photos.length || nextIndex < 0 || nextIndex >= photos.length) {
+    return photos
+  }
+  const copy = [...photos]
+  const [picked] = copy.splice(index, 1)
+  copy.splice(nextIndex, 0, picked)
+  return copy.map((p, idx) => ({ ...p, sortOrder: idx }))
+}

@@ -1,16 +1,29 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import TabBar from '../../components/TabBar.js'
 import { colors } from '../../theme/colors.js'
-import { buildStampBookEntries, getRegionByCode, summarizeTravelLogs } from '../../utils/koreaMap.js'
+import {
+  buildStampBookEntries,
+  canEditTravelLog,
+  getRegionByCode,
+  summarizeTravelLogs,
+} from '../../utils/koreaMap.js'
 import TopBar from '../home/TopBar.js'
 import KoreaPuzzleMap from './KoreaPuzzleMap.js'
+import RegionLogsModal from './RegionLogsModal.js'
 import RegionPreviewCard from './RegionPreviewCard.js'
 import StampBookModal from './StampBookModal.js'
+import TravelLogFormModal from './TravelLogFormModal.js'
 import TravelProgressCard from './TravelProgressCard.js'
-import { createInitialTravelLogs, TRAVEL_COLORS } from './travelMock.js'
+import {
+  createInitialTravelLogs,
+  createTravelLog,
+  deleteTravelLog,
+  TRAVEL_COLORS,
+  updateTravelLog,
+} from './travelMock.js'
 
 const DEFAULT_COINS = 1240
 
@@ -34,10 +47,14 @@ export default function TravelScreen({
   onPressAddRegionLog,
 }) {
   const insets = useSafeAreaInsets()
-  const [logs] = useState(() => initialLogs ?? createInitialTravelLogs())
+  const [logs, setLogs] = useState(() => initialLogs ?? createInitialTravelLogs())
   const [viewMode, setViewMode] = useState('photo')
   const [selectedRegionCode, setSelectedRegionCode] = useState('SEOUL')
   const [stampBookOpen, setStampBookOpen] = useState(false)
+  const [logsModalOpen, setLogsModalOpen] = useState(false)
+  const [formOpen, setFormOpen] = useState(false)
+  const [editingLog, setEditingLog] = useState(null)
+  const returnToLogsRef = useRef(false)
 
   const summary = useMemo(() => summarizeTravelLogs(logs), [logs])
   const stampEntries = useMemo(() => buildStampBookEntries(summary), [summary])
@@ -60,23 +77,88 @@ export default function TravelScreen({
     }
   }
 
+  const handleSelectRegion = (regionCode) => {
+    if (!regionCode) return
+    if (regionCode === selectedRegionCode && summary.byRegion[regionCode]?.visited) {
+      setLogsModalOpen(true)
+      return
+    }
+    setSelectedRegionCode(regionCode)
+  }
+
   const handleViewLogs = (region) => {
     if (onPressViewRegionLogs) {
       onPressViewRegionLogs(region)
       return
     }
-    Alert.alert(`${region.name} 여행 기록`, '지역별 상세 기록 목록은 다음 이슈(DL-64)에서 연결돼요!')
+    if (region?.code) setSelectedRegionCode(region.code)
+    setLogsModalOpen(true)
   }
 
-  const handleAddLog = (region) => {
+  const handleAddLog = (region, { returnToLogs = false } = {}) => {
     if (onPressAddRegionLog) {
       onPressAddRegionLog(region)
       return
     }
-    Alert.alert(`${region.name} 기록 남기기`, '여행 사진·일기 업로드 화면은 다음 이슈(DL-64)에서 연결돼요!')
+    if (region?.code) setSelectedRegionCode(region.code)
+    returnToLogsRef.current = returnToLogs
+    setEditingLog(null)
+    setLogsModalOpen(false)
+    setFormOpen(true)
+  }
+
+  const handleEditLog = (log) => {
+    if (!canEditTravelLog(log)) return
+    returnToLogsRef.current = true
+    setEditingLog(log)
+    setLogsModalOpen(false)
+    setFormOpen(true)
+  }
+
+  const closeForm = () => {
+    const shouldReopenLogs = returnToLogsRef.current
+    returnToLogsRef.current = false
+    setFormOpen(false)
+    setEditingLog(null)
+    if (shouldReopenLogs) {
+      setLogsModalOpen(true)
+    }
+  }
+
+  const handleSubmitLog = async (draft) => {
+    if (editingLog) {
+      if (!canEditTravelLog(editingLog)) return
+      const updated = await updateTravelLog(editingLog, draft)
+      setLogs((cur) => cur.map((item) => (item.id === updated.id ? updated : item)))
+      setSelectedRegionCode(updated.region)
+      closeForm()
+      return
+    }
+
+    const created = await createTravelLog(draft)
+    setLogs((cur) => [created, ...cur])
+    setSelectedRegionCode(created.region)
+    closeForm()
+  }
+
+  const handleDeleteLog = async (targetLog) => {
+    if (!canEditTravelLog(targetLog)) return
+    await deleteTravelLog(targetLog.id)
+    setLogs((cur) => cur.filter((item) => item.id !== targetLog.id))
+    if (editingLog?.id === targetLog.id) {
+      closeForm()
+    }
   }
 
   const handleRequestClose = () => {
+    if (formOpen) {
+      closeForm()
+      return
+    }
+    if (logsModalOpen) {
+      setLogsModalOpen(false)
+      return
+    }
     if (stampBookOpen) {
       setStampBookOpen(false)
       return
@@ -130,7 +212,7 @@ export default function TravelScreen({
             onChangeViewMode={setViewMode}
             selectedRegionCode={selectedRegionCode}
             regionSummaryMap={summary.byRegion}
-            onSelectRegion={setSelectedRegionCode}
+            onSelectRegion={handleSelectRegion}
           />
 
           <RegionPreviewCard
@@ -153,6 +235,25 @@ export default function TravelScreen({
         selectedRegionCode={selectedRegionCode}
         onSelectRegion={setSelectedRegionCode}
         onClose={() => setStampBookOpen(false)}
+      />
+
+      <RegionLogsModal
+        visible={logsModalOpen}
+        region={selectedRegion}
+        logs={selectedSummary?.logs ?? []}
+        onPressAdd={() => handleAddLog(selectedRegion, { returnToLogs: true })}
+        onPressEdit={handleEditLog}
+        onPressDelete={handleDeleteLog}
+        onClose={() => setLogsModalOpen(false)}
+      />
+
+      <TravelLogFormModal
+        visible={formOpen}
+        initialRegionCode={selectedRegionCode}
+        initialLog={editingLog}
+        onCancel={closeForm}
+        onSubmit={handleSubmitLog}
+        onDelete={handleDeleteLog}
       />
     </View>
   )

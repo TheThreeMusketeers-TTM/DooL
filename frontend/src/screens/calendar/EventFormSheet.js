@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
-import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text, TextInput } from '../../components/AppText.js'
+import ConfirmDialogModal from '../../components/ConfirmDialogModal.js'
+import DatePickerModal from '../../components/DatePickerModal.js'
 import { colors } from '../../theme/colors.js'
 import { EVENT_MEMO_MAX, EVENT_TITLE_MAX, canEditCalendarEvent, formatEventRange, validateEventInput } from '../../utils/calendar.js'
-import { formatDate, fromLocalDate, toLocalDate } from '../../utils/dday.js'
+import { formatDate } from '../../utils/dday.js'
 import { CALENDAR_CATEGORIES, CALENDAR_COLORS, getCategoryMeta } from './calendarMock.js'
 
 const CATEGORY_LIST = Object.values(CALENDAR_CATEGORIES)
@@ -31,7 +32,8 @@ export default function EventFormSheet({
   const [endDate, setEndDate] = useState(initialDate)
   const [category, setCategory] = useState('DATE')
   const [memo, setMemo] = useState('')
-  const [iosPicker, setIosPicker] = useState(null) // 'start' | 'end' | null
+  const [datePickerTarget, setDatePickerTarget] = useState(null) // 'start' | 'end' | null
+  const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const submittingRef = useRef(false)
 
@@ -55,7 +57,8 @@ export default function EventFormSheet({
       setCategory('DATE')
       setMemo('')
     }
-    setIosPicker(null)
+    setDatePickerTarget(null)
+    setDeleteConfirmOpen(false)
     setSubmitting(false)
     submittingRef.current = false
   }, [visible, initialDate, initialEvent])
@@ -82,7 +85,7 @@ export default function EventFormSheet({
   const sheetHeading = isReadOnly ? '일정 상세' : isEditMode ? '일정 수정' : '새 일정 추가'
 
   const handleToggleRange = () => {
-    setIosPicker(null)
+    setDatePickerTarget(null)
     setUseRange((prev) => {
       const next = !prev
       if (next && (!endDate || endDate < eventDate)) {
@@ -100,21 +103,13 @@ export default function EventFormSheet({
   }
 
   const openDatePicker = (target) => {
-    const currentValue = target === 'start' ? eventDate : endDate
-    if (Platform.OS === 'android') {
-      DateTimePickerAndroid.open({
-        value: toLocalDate(currentValue),
-        minimumDate: target === 'end' ? toLocalDate(eventDate) : undefined,
-        onChange: (event, value) => {
-          if (event.type !== 'set' || !value) return
-          const picked = fromLocalDate(value)
-          if (target === 'start') applyStartDate(picked)
-          else setEndDate(picked)
-        },
-      })
-    } else {
-      setIosPicker((cur) => (cur === target ? null : target))
-    }
+    setDatePickerTarget(target)
+  }
+
+  const handleSelectDate = (picked) => {
+    if (datePickerTarget === 'start') applyStartDate(picked)
+    else if (datePickerTarget === 'end') setEndDate(picked)
+    setDatePickerTarget(null)
   }
 
   const handleSave = async () => {
@@ -144,6 +139,7 @@ export default function EventFormSheet({
     setSubmitting(true)
     try {
       await onDelete(initialEvent)
+      setDeleteConfirmOpen(false)
     } catch {
       Alert.alert('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.')
     } finally {
@@ -154,14 +150,7 @@ export default function EventFormSheet({
 
   const handlePressDelete = () => {
     if (!canDelete || submittingRef.current) return
-    Alert.alert(
-      '일정을 삭제할까요?',
-      `"${initialEvent.title}" 일정을 삭제하면 되돌릴 수 없어요.`,
-      [
-        { text: '취소', style: 'cancel' },
-        { text: '삭제', style: 'destructive', onPress: runDelete },
-      ],
-    )
+    setDeleteConfirmOpen(true)
   }
 
   return (
@@ -322,48 +311,21 @@ export default function EventFormSheet({
               >
                 <Text style={styles.dateBadge}>{useRange ? '시작' : '날짜'}</Text>
                 <Text style={styles.dateValue}>{formatDate(eventDate)}</Text>
-                <Text style={styles.dateAction}>{iosPicker === 'start' ? '닫기' : '변경'}</Text>
+                <Text style={styles.dateAction}>변경</Text>
               </Pressable>
 
-              {Platform.OS === 'ios' && iosPicker === 'start' && (
-                <DateTimePicker
-                  value={toLocalDate(eventDate)}
-                  mode="date"
-                  display="inline"
-                  locale="ko-KR"
-                  themeVariant="light"
-                  accentColor={CALENDAR_COLORS.primary}
-                  onChange={(_, value) => value && applyStartDate(fromLocalDate(value))}
-                />
-              )}
-
               {useRange && (
-                <>
-                  <Pressable
-                    onPress={() => openDatePicker('end')}
-                    disabled={submitting}
-                    style={[styles.dateButton, styles.endDateButton]}
-                    accessibilityRole="button"
-                    accessibilityLabel={`종료 날짜 ${formatDate(endDate)}`}
-                  >
-                    <Text style={styles.dateBadge}>종료</Text>
-                    <Text style={styles.dateValue}>{formatDate(endDate)}</Text>
-                    <Text style={styles.dateAction}>{iosPicker === 'end' ? '닫기' : '변경'}</Text>
-                  </Pressable>
-
-                  {Platform.OS === 'ios' && iosPicker === 'end' && (
-                    <DateTimePicker
-                      value={toLocalDate(endDate)}
-                      minimumDate={toLocalDate(eventDate)}
-                      mode="date"
-                      display="inline"
-                      locale="ko-KR"
-                      themeVariant="light"
-                      accentColor={CALENDAR_COLORS.primary}
-                      onChange={(_, value) => value && setEndDate(fromLocalDate(value))}
-                    />
-                  )}
-                </>
+                <Pressable
+                  onPress={() => openDatePicker('end')}
+                  disabled={submitting}
+                  style={[styles.dateButton, styles.endDateButton]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`종료 날짜 ${formatDate(endDate)}`}
+                >
+                  <Text style={styles.dateBadge}>종료</Text>
+                  <Text style={styles.dateValue}>{formatDate(endDate)}</Text>
+                  <Text style={styles.dateAction}>변경</Text>
+                </Pressable>
               )}
 
               {!validation.valid && (validation.field === 'eventDate' || validation.field === 'endDate') ? (
@@ -473,6 +435,34 @@ export default function EventFormSheet({
             </>
           )}
         </View>
+        <DatePickerModal
+          visible={datePickerTarget != null}
+          title={
+            datePickerTarget === 'end'
+              ? '종료 날짜 선택'
+              : useRange
+                ? '시작 날짜 선택'
+                : '일정 날짜 선택'
+          }
+          selectedDate={datePickerTarget === 'end' ? endDate : eventDate}
+          minDate={datePickerTarget === 'end' ? eventDate : null}
+          rangeStart={useRange ? eventDate : null}
+          rangeEnd={useRange ? endDate : null}
+          onSelectDate={handleSelectDate}
+          onCancel={() => setDatePickerTarget(null)}
+        />
+
+        <ConfirmDialogModal
+          visible={deleteConfirmOpen}
+          title="일정을 삭제할까요?"
+          message={initialEvent?.title ? `"${initialEvent.title}" 일정을 삭제하면 되돌릴 수 없어요.` : '삭제한 일정은 되돌릴 수 없어요.'}
+          confirmLabel="삭제"
+          cancelLabel="취소"
+          destructive
+          loading={submitting}
+          onCancel={() => !submitting && setDeleteConfirmOpen(false)}
+          onConfirm={runDelete}
+        />
       </KeyboardAvoidingView>
     </Modal>
   )
