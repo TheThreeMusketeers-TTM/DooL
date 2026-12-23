@@ -113,6 +113,29 @@ public class User {
         this.marketingAgreedAt = marketingAgreed ? now : null;
     }
 
+    /**
+     * 가입한 뒤에 약관 동의를 기록한다 (소셜 첫 가입은 로그인 뒤 약관 화면에서 받는다).
+     * 다시 보내도 필수 2개는 처음 동의한 시각을 그대로 둔다. 마케팅은 이번 값을 따르고, 이미 동의했으면 처음 시각을 둔다.
+     */
+    public void agreeTermsAfterSignup(boolean marketingAgreed, LocalDateTime now) {
+        if (termsAgreedAt == null) {
+            this.termsAgreedAt = now;
+        }
+        if (privacyAgreedAt == null) {
+            this.privacyAgreedAt = now;
+        }
+        if (!marketingAgreed) {
+            this.marketingAgreedAt = null;
+        } else if (marketingAgreedAt == null) {
+            this.marketingAgreedAt = now;
+        }
+    }
+
+    /** 필수 약관(이용약관, 개인정보 수집·이용)에 모두 동의했는지 */
+    public boolean hasAgreedRequiredTerms() {
+        return termsAgreedAt != null && privacyAgreedAt != null;
+    }
+
     /** 캐릭터 만들기를 마쳤는지 (닉네임과 성별이 있으면 마친 것으로 본다) */
     public boolean hasCharacter() {
         return nickname != null && gender != null;
