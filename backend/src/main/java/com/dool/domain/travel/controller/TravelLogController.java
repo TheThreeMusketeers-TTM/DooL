@@ -11,6 +11,7 @@ import com.dool.global.error.ErrorCode;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -61,6 +62,15 @@ public class TravelLogController {
             @PathVariable Long logId,
             @Valid @RequestBody TravelLogRequest request) {
         return travelLogService.update(userId, logId, request);
+    }
+
+    /** 여행 기록 삭제 */
+    @DeleteMapping("/{logId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(
+            @LoginUserId Long userId,
+            @PathVariable Long logId) {
+        travelLogService.delete(userId, logId);
     }
 
     private static TravelRegion parseOptionalRegion(String raw) {

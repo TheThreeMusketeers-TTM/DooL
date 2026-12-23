@@ -100,6 +100,17 @@ public class TravelLogService {
         return TravelLogResponse.of(log, userId);
     }
 
+    /** 여행 기록 삭제. 작성자 본인만 삭제할 수 있으며 연결된 사진도 함께 삭제된다 */
+    @Transactional
+    public void delete(Long userId, Long logId) {
+        Couple couple = findCouple(userId);
+        TravelLog log = findLog(couple, logId);
+        if (!log.isEditableBy(userId)) {
+            throw new BusinessException(ErrorCode.NOT_MY_TRAVEL_LOG);
+        }
+        travelLogRepository.delete(log);
+    }
+
     private ValidatedInput validateInput(TravelLogRequest request) {
         if (request.visitEndDate() != null && request.visitEndDate().isBefore(request.visitDate())) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);

@@ -2,6 +2,7 @@ package com.dool.domain.travel;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -13,6 +14,7 @@ import com.dool.domain.couple.repository.CoupleRepository;
 import com.dool.domain.travel.entity.TravelLog;
 import com.dool.domain.travel.entity.TravelRegion;
 import com.dool.domain.travel.repository.TravelLogRepository;
+import com.dool.domain.travel.repository.TravelPhotoRepository;
 import com.dool.domain.user.entity.Gender;
 import com.dool.domain.user.entity.Provider;
 import com.dool.domain.user.entity.User;
@@ -64,6 +66,9 @@ class TravelLogApiTest {
 
     @Autowired
     private TravelLogRepository travelLogRepository;
+
+    @Autowired
+    private TravelPhotoRepository travelPhotoRepository;
 
     @Autowired
     private JwtProvider jwtProvider;
@@ -556,7 +561,61 @@ class TravelLogApiTest {
                 .andExpect(jsonPath("$.code").value("INVALID_IMAGE_URL"));
     }
 
+    // ---------- 여행 기록 삭제 (D) ----------
+
+    @Test
+    void 작성자_본인이_여행_기록을_삭제하면_204가_반환되고_첨부_사진도_함께_삭제된다() throws Exception {
+        TravelLog saved = travelLogRepository.saveAndFlush(TravelLog.of(
+                couple, minji, TravelRegion.SEOUL,
+                LocalDate.of(2026, 12, 14), null, "삭제할 여행 기록",
+                List.of(IMAGE_1, IMAGE_2), NOW));
+
+        deleteLog(minji, saved.getId())
+                .andExpect(status().isNoContent());
+
+        travelLogRepository.flush();
+        assertThat(travelLogRepository.findById(saved.getId())).isEmpty();
+        assertThat(travelPhotoRepository.findAllByTravelLogIdOrderBySortOrderAscIdAsc(saved.getId())).isEmpty();
+    }
+
+    @Test
+    void 상대방이_작성한_여행_기록을_삭제하려_하면_403_NOT_MY_TRAVEL_LOG를_반환하고_기록이_유지된다() throws Exception {
+        TravelLog minjiLog = travelLogRepository.saveAndFlush(TravelLog.of(
+                couple, minji, TravelRegion.BUSAN,
+                LocalDate.of(2026, 11, 15), null, "민지가 쓴 부산 일기",
+                List.of(IMAGE_1), NOW));
+
+        deleteLog(junho, minjiLog.getId())
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("NOT_MY_TRAVEL_LOG"));
+
+        assertThat(travelLogRepository.findById(minjiLog.getId())).isPresent();
+    }
+
+    @Test
+    void 다른_커플의_기록이나_없는_기록을_삭제하면_404를_반환한다() throws Exception {
+        User other1 = newUser("철수", Gender.MALE);
+        User other2 = newUser("영희", Gender.FEMALE);
+        Couple otherCouple = coupleRepository.save(Couple.connect(other1, other2, NOW));
+        TravelLog otherLog = travelLogRepository.saveAndFlush(TravelLog.of(
+                otherCouple, other1, TravelRegion.JEJU,
+                LocalDate.of(2026, 8, 9), null, "남의 커플 글", List.of(), NOW));
+
+        deleteLog(minji, otherLog.getId())
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TRAVEL_LOG_NOT_FOUND"));
+
+        deleteLog(minji, 999999L)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TRAVEL_LOG_NOT_FOUND"));
+    }
+
     // ---------- 헬퍼 ----------
+
+    private ResultActions deleteLog(User user, Long logId) throws Exception {
+        return mockMvc.perform(delete("/api/travel/logs/{logId}", logId)
+                .header("Authorization", bearer(user)));
+    }
 
     private ResultActions update(User user, Long logId, String body) throws Exception {
         return mockMvc.perform(patch("/api/travel/logs/{logId}", logId)
