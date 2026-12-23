@@ -36,10 +36,10 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
   const [decorOpen, setDecorOpen] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [travelOpen, setTravelOpen] = useState(false)
-  const atHome = !shopTab && !coinOpen && !decorOpen && !calendarOpen && !travelOpen
+  const atHome = !ddayOpen && !shopTab && !coinOpen && !decorOpen && !calendarOpen && !travelOpen
   const petCare = usePetCare(home.pet, setHome, { atHome, openSnackShop: () => setShopTab('snack') })
 
-  // 홈에 들어올 때 코인 · 캐릭터 · 방을 서버 값으로 맞춘다. 상대가 꾸민 것도 이때 반영된다 (펫은 usePetCare)
+  // 홈에 들어올 때 디데이 · 코인 · 캐릭터 · 방을 서버 값으로 맞춘다. 상대가 꾸민 것도 이때 반영된다 (펫은 usePetCare)
   useEffect(() => {
     if (!atHome) return
     let current = true
@@ -48,6 +48,8 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
         if (!server || !current) return
         setHome((cur) => ({
           ...cur,
+          startedOn: server.startedOn,
+          ddayTitle: server.ddayTitle,
           coins: server.coins,
           me: { ...cur.me, name: server.me.name ?? cur.me.name, character: server.me.character },
           partner: { ...cur.partner, name: server.partner.name ?? cur.partner.name, character: server.partner.character },
@@ -97,7 +99,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
       >
         <View style={styles.top}>
           <InfoRow
-            dday={ddayCount(home.startedOn)}
+            dday={home.startedOn ? ddayCount(home.startedOn) : null}
             title={home.ddayTitle || defaultTitle}
             newLetters={home.newLetters}
             onPressDday={() => setDdayOpen(true)}
