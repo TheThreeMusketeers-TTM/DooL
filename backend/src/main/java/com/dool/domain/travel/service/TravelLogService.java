@@ -8,6 +8,7 @@ import com.dool.domain.travel.dto.TravelLogResponse;
 import com.dool.domain.travel.entity.TravelLog;
 import com.dool.domain.travel.entity.TravelRegion;
 import com.dool.domain.travel.repository.TravelLogRepository;
+import com.dool.domain.travel.repository.TravelRegionCoverRepository;
 import com.dool.domain.user.entity.User;
 import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
@@ -30,6 +31,7 @@ public class TravelLogService {
 
     private final CoupleRepository coupleRepository;
     private final TravelLogRepository travelLogRepository;
+    private final TravelRegionCoverRepository travelRegionCoverRepository;
     private final FileUploadService fileUploadService;
     private final Clock clock;
 
@@ -87,6 +89,10 @@ public class TravelLogService {
         }
         ValidatedInput input = validateInput(request);
 
+        TravelRegion previousRegion = log.getRegion();
+        boolean regionChanged = previousRegion != request.region();
+        clearCoverIfInvalidated(couple.getId(), previousRegion, log, regionChanged, input.photoUrls());
+
         LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
         log.update(
                 request.region(),
@@ -100,7 +106,7 @@ public class TravelLogService {
         return TravelLogResponse.of(log, userId);
     }
 
-    /** 여행 기록 삭제. 작성자 본인만 삭제할 수 있으며 연결된 사진도 함께 삭제된다 */
+    /** 여행 기록 삭제. 작성자 본인만 삭제할 수 있으며 연결된 사진과 대표 사진 매핑도 함께 정리된다 */
     @Transactional
     public void delete(Long userId, Long logId) {
         Couple couple = findCouple(userId);
@@ -108,7 +114,28 @@ public class TravelLogService {
         if (!log.isEditableBy(userId)) {
             throw new BusinessException(ErrorCode.NOT_MY_TRAVEL_LOG);
         }
+        clearCoverIfInvalidated(couple.getId(), log.getRegion(), log, true, List.of());
         travelLogRepository.delete(log);
+    }
+
+    /**
+     * 이 기록이 해당 지역의 대표 사진(travel_region_covers)을 가리키고 있을 때,
+     * 기록 삭제·지역 이동·대표 사진 제거가 일어나면 외래키 충돌 전에 먼저 대표 사진 매핑을 정리한다.
+     */
+    private void clearCoverIfInvalidated(
+            Long coupleId,
+            TravelRegion region,
+            TravelLog log,
+            boolean forceClearIfOwnedByLog,
+            List<String> nextPhotoUrls) {
+        travelRegionCoverRepository.findByCoupleIdAndRegion(coupleId, region)
+                .filter(cover -> cover.getPhoto().getTravelLog().getId().equals(log.getId()))
+                .filter(cover -> forceClearIfOwnedByLog
+                        || !log.willKeepPhoto(cover.getPhoto().getId(), nextPhotoUrls))
+                .ifPresent(cover -> {
+                    travelRegionCoverRepository.delete(cover);
+                    travelRegionCoverRepository.flush();
+                });
     }
 
     private ValidatedInput validateInput(TravelLogRequest request) {
