@@ -2,8 +2,10 @@ package com.dool.domain.home.dto;
 
 import com.dool.domain.character.dto.CharacterResponse;
 import com.dool.domain.couple.dto.DdayResponse;
+import com.dool.domain.decor.dto.RoomResponse;
+import com.dool.domain.pet.dto.PetResponse;
 
-/** 홈 화면 정보. 코인·편지·알림 수는 0, pet과 room은 null이고 해당 표가 생기면 채운다 */
+/** 홈 화면 정보. 편지·알림 수는 아직 0이고 해당 기능이 생기면 채운다 */
 public record HomeResponse(
         DdayResponse dday,
         Person me,
@@ -11,8 +13,8 @@ public record HomeResponse(
         long coins,
         int unreadNotifications,
         int newLetters,
-        Object pet,
-        Object room) {
+        PetResponse pet,
+        RoomResponse room) {
 
     public record Person(Long id, String nickname, CharacterResponse character) {
     }
