@@ -2,9 +2,11 @@ package com.dool.domain.travel.service;
 
 import com.dool.domain.couple.entity.Couple;
 import com.dool.domain.couple.repository.CoupleRepository;
+import com.dool.domain.travel.dto.TravelLogListResponse;
 import com.dool.domain.travel.dto.TravelLogRequest;
 import com.dool.domain.travel.dto.TravelLogResponse;
 import com.dool.domain.travel.entity.TravelLog;
+import com.dool.domain.travel.entity.TravelRegion;
 import com.dool.domain.travel.repository.TravelLogRepository;
 import com.dool.domain.user.entity.User;
 import com.dool.global.error.BusinessException;
@@ -30,6 +32,30 @@ public class TravelLogService {
     private final TravelLogRepository travelLogRepository;
     private final FileUploadService fileUploadService;
     private final Clock clock;
+
+    /**
+     * 여행 기록 목록 조회.
+     * region이 null이면 커플의 전체 기록, 지정되면 해당 지역의 기록만 방문일 최신순으로 반환한다.
+     * editable은 조회하는 사용자 본인이 작성한 기록인지에 따라 계산된다.
+     */
+    public TravelLogListResponse getLogs(Long userId, TravelRegion region) {
+        Couple couple = findCouple(userId);
+        List<TravelLog> logs = region == null
+                ? travelLogRepository.findAllByCoupleId(couple.getId())
+                : travelLogRepository.findAllByCoupleIdAndRegion(couple.getId(), region);
+
+        List<TravelLogResponse> responses = logs.stream()
+                .map(log -> TravelLogResponse.of(log, userId))
+                .toList();
+        return new TravelLogListResponse(region, responses.size(), responses);
+    }
+
+    /** 여행 기록 단건 상세 조회. 다른 커플의 기록이거나 없으면 404를 반환한다 */
+    public TravelLogResponse getLog(Long userId, Long logId) {
+        Couple couple = findCouple(userId);
+        TravelLog log = findLog(couple, logId);
+        return TravelLogResponse.of(log, userId);
+    }
 
     /** 새 여행 기록 등록. creator_id는 로그인한 사용자로 자동 기록된다 */
     @Transactional
@@ -90,6 +116,11 @@ public class TravelLogService {
     private Couple findCouple(Long userId) {
         return coupleRepository.findByMember(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_COUPLED));
+    }
+
+    private TravelLog findLog(Couple couple, Long logId) {
+        return travelLogRepository.findByIdAndCoupleId(logId, couple.getId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.TRAVEL_LOG_NOT_FOUND));
     }
 
     private static User me(Couple couple, Long userId) {

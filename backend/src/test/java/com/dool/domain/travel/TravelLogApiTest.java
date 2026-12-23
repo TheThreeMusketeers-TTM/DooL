@@ -2,6 +2,7 @@ package com.dool.domain.travel;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.BDDMockito.given;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -9,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.dool.domain.couple.entity.Couple;
 import com.dool.domain.couple.repository.CoupleRepository;
 import com.dool.domain.travel.entity.TravelLog;
+import com.dool.domain.travel.entity.TravelRegion;
 import com.dool.domain.travel.repository.TravelLogRepository;
 import com.dool.domain.user.entity.Gender;
 import com.dool.domain.user.entity.Provider;
@@ -17,8 +19,10 @@ import com.dool.domain.user.repository.UserRepository;
 import com.dool.global.auth.JwtProvider;
 import com.jayway.jsonpath.JsonPath;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -286,7 +290,133 @@ class TravelLogApiTest {
                 .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
     }
 
+    // ---------- 여행 기록 조회 (R) ----------
+
+    @Test
+    void 전체_여행_기록을_조회하면_방문일_최신순으로_반환되고_작성자별_editable이_다르게_계산된다() throws Exception {
+        User other1 = newUser("철수", Gender.MALE);
+        User other2 = newUser("영희", Gender.FEMALE);
+        Couple otherCouple = coupleRepository.save(Couple.connect(other1, other2, NOW));
+
+        travelLogRepository.save(TravelLog.of(
+                couple, minji, TravelRegion.SEOUL,
+                LocalDate.of(2026, 5, 1), null, "봄 서울", List.of(IMAGE_1, IMAGE_2), NOW));
+        travelLogRepository.save(TravelLog.of(
+                couple, junho, TravelRegion.BUSAN,
+                LocalDate.of(2026, 11, 15), LocalDate.of(2026, 11, 17), "가을 부산 2박 3일", List.of(IMAGE_2), NOW));
+        travelLogRepository.save(TravelLog.of(
+                otherCouple, other1, TravelRegion.SEOUL,
+                LocalDate.of(2026, 12, 20), null, "다른 커플 기록", List.of(), NOW));
+
+        // 민지 관점: 준호 글(0번)은 editable=false, 민지 글(1번)은 editable=true
+        getLogs(minji, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.region").doesNotExist())
+                .andExpect(jsonPath("$.totalCount").value(2))
+                .andExpect(jsonPath("$.logs.length()").value(2))
+                .andExpect(jsonPath("$.logs[0].region").value("BUSAN"))
+                .andExpect(jsonPath("$.logs[0].visitEndDate").value("2026-11-17"))
+                .andExpect(jsonPath("$.logs[0].creatorNickname").value("준호"))
+                .andExpect(jsonPath("$.logs[0].editable").value(false))
+                .andExpect(jsonPath("$.logs[1].region").value("SEOUL"))
+                .andExpect(jsonPath("$.logs[1].creatorNickname").value("민지"))
+                .andExpect(jsonPath("$.logs[1].editable").value(true))
+                .andExpect(jsonPath("$.logs[1].photos.length()").value(2))
+                .andExpect(jsonPath("$.logs[1].photos[0].photoUrl").value(IMAGE_1))
+                .andExpect(jsonPath("$.logs[1].photos[1].photoUrl").value(IMAGE_2));
+
+        // 준호 관점: 준호 글(0번)은 editable=true, 민지 글(1번)은 editable=false
+        getLogs(junho, null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.logs[0].editable").value(true))
+                .andExpect(jsonPath("$.logs[1].editable").value(false));
+    }
+
+    @Test
+    void 특정_지역으로_필터링하면_해당_지역_기록만_조회되고_기록이_없으면_빈_목록을_반환한다() throws Exception {
+        travelLogRepository.save(TravelLog.of(
+                couple, minji, TravelRegion.SEOUL,
+                LocalDate.of(2026, 6, 1), null, "여름 서울", List.of(), NOW));
+        travelLogRepository.save(TravelLog.of(
+                couple, junho, TravelRegion.SEOUL,
+                LocalDate.of(2026, 12, 1), null, "겨울 서울", List.of(IMAGE_1), NOW));
+        travelLogRepository.save(TravelLog.of(
+                couple, minji, TravelRegion.DOKDO,
+                LocalDate.of(2026, 8, 15), null, "독도 여행", List.of(), NOW));
+
+        getLogs(minji, "seoul")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.region").value("SEOUL"))
+                .andExpect(jsonPath("$.totalCount").value(2))
+                .andExpect(jsonPath("$.logs[0].content").value("겨울 서울"))
+                .andExpect(jsonPath("$.logs[1].content").value("여름 서울"));
+
+        getLogs(minji, "DOKDO")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.region").value("DOKDO"))
+                .andExpect(jsonPath("$.totalCount").value(1));
+
+        getLogs(minji, "JEJU")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.region").value("JEJU"))
+                .andExpect(jsonPath("$.totalCount").value(0))
+                .andExpect(jsonPath("$.logs.length()").value(0));
+    }
+
+    @Test
+    void 존재하지_않는_지역_코드로_조회하면_400을_반환한다() throws Exception {
+        getLogs(minji, "ATLANTIS")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    }
+
+    @Test
+    void 단건_상세_조회로_우리_커플의_기록은_볼_수_있고_다른_커플이나_없는_기록은_404를_반환한다() throws Exception {
+        TravelLog saved = travelLogRepository.save(TravelLog.of(
+                couple, minji, TravelRegion.GANGWON,
+                LocalDate.of(2026, 10, 18), null, "강릉 바다 산책", List.of(IMAGE_1, IMAGE_2), NOW));
+
+        User other1 = newUser("철수", Gender.MALE);
+        User other2 = newUser("영희", Gender.FEMALE);
+        Couple otherCouple = coupleRepository.save(Couple.connect(other1, other2, NOW));
+        TravelLog otherLog = travelLogRepository.save(TravelLog.of(
+                otherCouple, other1, TravelRegion.GANGWON,
+                LocalDate.of(2026, 10, 19), null, "남의 커플 글", List.of(), NOW));
+
+        // 파트너(준호)도 조회 가능, 단 editable은 false
+        getLog(junho, saved.getId())
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(saved.getId()))
+                .andExpect(jsonPath("$.region").value("GANGWON"))
+                .andExpect(jsonPath("$.content").value("강릉 바다 산책"))
+                .andExpect(jsonPath("$.photos.length()").value(2))
+                .andExpect(jsonPath("$.editable").value(false));
+
+        // 다른 커플 글 → 404 (존재 여부 노출 방지)
+        getLog(minji, otherLog.getId())
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TRAVEL_LOG_NOT_FOUND"));
+
+        // 없는 ID → 404
+        getLog(minji, 999999L)
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TRAVEL_LOG_NOT_FOUND"));
+    }
+
     // ---------- 헬퍼 ----------
+
+    private ResultActions getLogs(User user, String region) throws Exception {
+        var req = get("/api/travel/logs").header("Authorization", bearer(user));
+        if (region != null) {
+            req.param("region", region);
+        }
+        return mockMvc.perform(req);
+    }
+
+    private ResultActions getLog(User user, Long logId) throws Exception {
+        return mockMvc.perform(get("/api/travel/logs/{logId}", logId)
+                .header("Authorization", bearer(user)));
+    }
 
     private ResultActions create(User user, String body) throws Exception {
         return mockMvc.perform(post("/api/travel/logs")
