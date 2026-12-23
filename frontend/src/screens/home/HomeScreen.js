@@ -20,6 +20,8 @@ import CoinScreen from '../shop/CoinScreen.js'
 import DecorScreen from '../decor/DecorScreen.js'
 import CalendarScreen from '../calendar/CalendarScreen.js'
 import TravelScreen from '../travel/TravelScreen.js'
+import StudyScreen from '../study/StudyScreen.js'
+import { fetchStudyRoom } from '../../api/study.js'
 
 // 아직 만들지 않은 화면으로 가는 자리. 화면이 생기면 실제 이동으로 바꾼다.
 function goTo(screenName) {
@@ -36,7 +38,8 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
   const [decorOpen, setDecorOpen] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [travelOpen, setTravelOpen] = useState(false)
-  const atHome = !ddayOpen && !shopTab && !coinOpen && !decorOpen && !calendarOpen && !travelOpen
+  const [studyOpen, setStudyOpen] = useState(false)
+  const atHome = !ddayOpen && !shopTab && !coinOpen && !decorOpen && !calendarOpen && !travelOpen && !studyOpen
   const petCare = usePetCare(home.pet, setHome, { atHome, openSnackShop: () => setShopTab('snack') })
 
   // 홈에 들어올 때 디데이 · 코인 · 캐릭터 · 방을 서버 값으로 맞춘다. 상대가 꾸민 것도 이때 반영된다 (펫은 usePetCare)
@@ -61,6 +64,13 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
       current = false
     }
   }, [atHome])
+
+  // 타이머를 켜 둔 채 앱을 다시 열면 바로 공부 화면으로 간다
+  useEffect(() => {
+    fetchStudyRoom()
+      .then((room) => room.me.studying && setStudyOpen(true))
+      .catch(() => {})
+  }, [])
 
   // 상점 · 코인 충전 결과(코인, 간식 수)를 홈에 반영한다
   const applyWallet = ({ coins, snacks }) =>
@@ -92,7 +102,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
       <RoomStage
         home={home}
         petEvent={petCare.petEvent}
-        onStudy={() => goTo('공부방')}
+        onStudy={() => setStudyOpen(true)}
         onPetPat={petCare.pat}
         onPetSnack={petCare.snack}
         onPetRename={petCare.openNaming}
@@ -123,6 +133,25 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
           else if (tab.key === 'travel') setTravelOpen(true)
           else if (tab.key !== 'home') goTo(tab.label)
         }}
+      />
+
+      <StudyScreen
+        visible={studyOpen}
+        me={home.me}
+        partner={home.partner}
+        pet={home.pet}
+        coins={home.coins}
+        hasUnread={home.unreadNotifications > 0}
+        onPressCoin={() => {
+          setStudyOpen(false)
+          setShopTab('all')
+        }}
+        onPressBuyCoin={() => {
+          setStudyOpen(false)
+          setCoinOpen(true)
+        }}
+        onPressNotifications={() => goTo('알림')}
+        onClose={() => setStudyOpen(false)}
       />
 
       <PetNameSheet visible={petCare.namingOpen} name={home.pet.name} onCancel={petCare.closeNaming} onSave={petCare.rename} />

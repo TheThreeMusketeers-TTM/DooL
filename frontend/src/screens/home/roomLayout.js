@@ -40,17 +40,18 @@ export function fitRoom(areaWidth, areaHeight, pixelRatio = 1) {
 
 /**
  * 영역을 꽉 채우는 장면의 크기와 위치.
+ * @param {number} [maxBelow] 방 그림 아래로 이어 붙일 바닥 줄의 최대 개수. 남는 높이는 위쪽 벽이 된다
  * @returns {{ scale, cols, rows, artX, artY, left, top }}
  *   cols·rows: 장면 전체의 도트 수, artX·artY: 장면 안에서 방 그림이 놓이는 도트 위치,
  *   left·top: 영역 안에서 장면 왼쪽 위의 dp 위치 (장면이 영역보다 도트 1칸 미만 클 수 있어 가운데·아래로 맞춘다)
  */
-export function sceneLayout(areaWidth, areaHeight, pixelRatio = 1) {
+export function sceneLayout(areaWidth, areaHeight, pixelRatio = 1, maxBelow = MAX_FLOOR_BELOW) {
   const { scale } = fitRoom(areaWidth, areaHeight, pixelRatio)
   if (!scale) return null
 
   const cols = Math.max(ROOM_WIDTH, Math.ceil(areaWidth / scale - 1e-6))
   const rows = Math.max(ROOM_HEIGHT, Math.ceil(areaHeight / scale - 1e-6))
-  const below = Math.min(rows - ROOM_HEIGHT, MAX_FLOOR_BELOW)
+  const below = Math.min(rows - ROOM_HEIGHT, maxBelow)
 
   return {
     scale,
