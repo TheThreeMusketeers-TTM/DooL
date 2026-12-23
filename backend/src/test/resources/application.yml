@@ -9,6 +9,14 @@ spring:
     hibernate:
       ddl-auto: create-drop
 
+# 업로드 테스트용. 한도를 작게 잡아서 크기 초과를 작은 파일로 확인한다. 폴더는 build 안이라 깃에 안 올라간다
+storage:
+  type: local
+  local-dir: build/test-uploads
+  url-prefix: /files
+  max-image-size: 1KB
+  max-video-size: 2KB
+
 jwt:
   secret: dool-test-secret-key-for-unit-tests-0123456789
   access-token-validity-seconds: 3600
