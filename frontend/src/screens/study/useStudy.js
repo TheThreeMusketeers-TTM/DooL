@@ -20,6 +20,8 @@ export default function useStudy(open) {
     setNow(at)
   }
 
+  const loadBoard = useCallback(() => fetchStudyBoard().then(setBoard).catch(() => {}), [])
+
   const load = useCallback(() => {
     const mine = version.current
     fetchStudyRoom()
@@ -29,8 +31,8 @@ export default function useStudy(open) {
         setFailed(false)
       })
       .catch(() => setFailed(true))
-    fetchStudyBoard().then(setBoard).catch(() => {})
-  }, [])
+    loadBoard()
+  }, [loadBoard])
 
   // 열려 있는 동안 상대의 상태를 가끔 다시 읽고, 앱으로 돌아오면 바로 맞춘다
   useEffect(() => {
@@ -53,7 +55,7 @@ export default function useStudy(open) {
       version.current += 1
       apply(room)
       setFailed(false)
-      fetchStudyBoard().then(setBoard).catch(() => {})
+      loadBoard()
     } finally {
       setBusy(false)
     }
@@ -72,6 +74,7 @@ export default function useStudy(open) {
     partner: member('partner'),
     board,
     reload: load,
+    reloadBoard: loadBoard,
     start: () => send(startStudy),
     stop: () => send(stopStudy),
   }
