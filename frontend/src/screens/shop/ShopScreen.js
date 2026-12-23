@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Alert, Animated, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { SHOP_SORTS, SHOP_SUBTABS, SHOP_TABS, ShopError, fetchShopItems, purchaseItem, shopItemsFor } from '../../api/shop.js'
+import { SHOP_SORTS, SHOP_SUBTABS, SHOP_TABS, ShopError, fetchShopItems, fetchWallet, purchaseItem, shopItemsFor } from '../../api/shop.js'
 import CoinIcon from '../../components/CoinIcon.js'
 import { colors } from '../../theme/colors.js'
 import { todayKST } from '../../utils/dday.js'
@@ -186,7 +186,14 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
   const [picked, setPicked] = useState(null)
   const [buying, setBuying] = useState(false)
   const [coinOpen, setCoinOpen] = useState(false)
+  const busy = useRef(false) // 화면이 다시 그려지기 전의 연타도 막는다
   const toast = useToast()
+
+  // 코인은 상대가 쓰거나 벌 수 있어 서버 값을 다시 받는다. 실패하면 지금 값을 그대로 둔다
+  const refreshWallet = () =>
+    fetchWallet()
+      .then((wallet) => wallet && onChange(wallet))
+      .catch(() => {})
 
   const load = async () => {
     setFailed(false)
@@ -203,10 +210,12 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
     setSub('all')
     setSortOpen(false)
     load()
+    refreshWallet()
   }
 
   const buy = async () => {
-    if (buying) return
+    if (busy.current) return
+    busy.current = true
     setBuying(true)
     try {
       const result = await purchaseItem(picked, { coins, snacks })
@@ -215,10 +224,20 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
       toast.show(picked.snacks ? `간식 ${picked.snacks}개를 샀어요` : `${withObject(picked.name)} 샀어요`)
       setPicked(null)
     } catch (e) {
-      if (e instanceof ShopError && e.code === 'NOT_ENOUGH_COINS') Alert.alert('코인이 모자라요', `${coinText(e.detail.lack)}코인이 더 필요해요.`)
-      else if (e instanceof ShopError && e.code === 'OWNED') Alert.alert('이미 가지고 있어요')
+      const code = e instanceof ShopError ? e.code : null
+      // 화면의 코인이 옛 값이면 모자란 수를 알 수 없다
+      if (code === 'NOT_ENOUGH_COINS') Alert.alert('코인이 모자라요', e.detail.lack > 0 ? `${coinText(e.detail.lack)}코인이 더 필요해요.` : undefined)
+      else if (code === 'OWNED') Alert.alert('이미 가지고 있어요')
+      else if (code === 'NETWORK') Alert.alert('서버에 연결하지 못했어요', '산 것이 반영됐는지 상점을 다시 열어 확인해 주세요.')
       else Alert.alert('사지 못했어요', '잠시 후 다시 시도해 주세요.')
+      // 상대가 먼저 샀거나 코인을 썼을 수 있어 목록과 코인을 다시 받는다
+      if (code && code !== 'PURCHASE_FAILED') {
+        setPicked(null)
+        load()
+        refreshWallet()
+      }
     } finally {
+      busy.current = false
       setBuying(false)
     }
   }
