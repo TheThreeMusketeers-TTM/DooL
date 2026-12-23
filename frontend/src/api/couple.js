@@ -1,5 +1,7 @@
-// 커플 정보 저장. 디데이 수정 API(DL-11)가 생기기 전까지는 서버에 보내지 않고 성공한 것처럼 돌려준다.
-// API가 생기면 이 함수 안만 실제 요청으로 바꾼다. 화면은 실패하면 throw된 오류로 안내 문구를 띄운다.
+import { hasServer, request } from './client.js'
+
+// 커플 정보 저장. 서버 주소가 없으면 서버에 보내지 않고 성공한 것처럼 돌려준다.
+// 화면은 실패하면 throw된 오류로 안내 문구를 띄운다.
 
 const FAKE_DELAY_MS = 400
 
@@ -13,7 +15,15 @@ export const DDAY_TITLE_MAX = 20
  * @returns {Promise<{ startedOn?: string, ddayTitle?: string|null }>} 저장된 값
  */
 export async function updateDday(changes) {
-  // TODO(DL-11): PATCH /api/couples/me { startedOn, ddayTitle } — couples 테이블에 디데이 이름 칸이 필요하다
+  if (hasServer) {
+    const { startedOn, ddayTitle } = changes
+    // 서버는 보내지 않은 값(null)을 그대로 두고, 빈 문자열이면 이름을 지운다
+    const saved = await request('PATCH', '/api/couples/me', {
+      ...(startedOn && { startDate: startedOn }),
+      ...(ddayTitle !== undefined && { ddayTitle: ddayTitle ?? '' }),
+    })
+    return { startedOn: saved.startDate, ddayTitle: saved.ddayTitle }
+  }
   await new Promise((resolve) => setTimeout(resolve, FAKE_DELAY_MS))
   return { ...changes }
 }

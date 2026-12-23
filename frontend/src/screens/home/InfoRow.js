@@ -3,7 +3,7 @@ import { Text } from '../../components/AppText.js'
 import PixelIcon from '../../components/icons/PixelIcon.js'
 import { colors } from '../../theme/colors.js'
 
-// 디데이(큰 글씨, 아래에 디데이 이름. 누르면 디데이 화면) · 편지함(새 편지 수, 누르면 집 앞)
+// 디데이(큰 글씨, 아래에 디데이 이름. 누르면 디데이 화면. 사귄 날이 없으면 dday는 null) · 편지함(새 편지 수, 누르면 집 앞)
 export default function InfoRow({ dday, title, newLetters, onPressDday, onPressLetters }) {
   return (
     <View style={styles.row}>
@@ -12,9 +12,9 @@ export default function InfoRow({ dday, title, newLetters, onPressDday, onPressL
         hitSlop={6}
         style={styles.dday}
         accessibilityRole="button"
-        accessibilityLabel={`${title} D+${dday}, 디데이와 기념일 보기`}
+        accessibilityLabel={`${title} ${dday == null ? '사귄 날 입력' : `D+${dday}`}, 디데이와 기념일 보기`}
       >
-        <Text style={styles.ddayText}>D+{dday}</Text>
+        <Text style={styles.ddayText}>{dday == null ? 'D+?' : `D+${dday}`}</Text>
         {!!title && (
           <Text style={styles.title} numberOfLines={1}>
             {title}

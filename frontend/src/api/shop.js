@@ -114,7 +114,7 @@ const CATALOG = [
 // 동그란 러그는 기본 방에 깔려 있는 가구라 처음부터 준다.
 const owned = new Set([
   'hair-bob', 'hair-short', 'outfit-tee', 'bottom-shorts', 'room-rug', 'letter-basic',
-  // TODO(DL-30): 그림 시안을 꾸미기에서 바로 입혀 보려고 처음부터 준다. 서버를 붙일 때 뺀다
+  // 서버 없이 꾸미기를 바로 해 보려고 처음부터 준다
   'dress-sky', 'shoes-sneakers', 'acc-hairpin', 'pet-ribbon', 'pet-beanie', 'pet-scarf',
   'hair-long', 'hair-bun', 'hair-curly', 'outfit-hoodie', 'outfit-shirt', 'outfit-knit', 'bottom-pants', 'bottom-skirt',
   'shoes-loafers', 'shoes-boots', 'acc-glasses', 'acc-ribbon',

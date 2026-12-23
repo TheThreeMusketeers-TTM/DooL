@@ -15,7 +15,7 @@ import { ddayCount } from '../../utils/dday.js'
 import usePetCare from './usePetCare.js'
 import PetNameSheet from './PetNameSheet.js'
 import ShopScreen from '../shop/ShopScreen.js'
-import { fetchWallet } from '../../api/shop.js'
+import { fetchHome } from '../../api/home.js'
 import CoinScreen from '../shop/CoinScreen.js'
 import DecorScreen from '../decor/DecorScreen.js'
 import CalendarScreen from '../calendar/CalendarScreen.js'
@@ -36,16 +36,30 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
   const [decorOpen, setDecorOpen] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [travelOpen, setTravelOpen] = useState(false)
-  // 꾸미기는 아직 서버에 저장하지 않아서(DL-30), 닫을 때 다시 불러오면 바꾼 값이 되돌아간다
-  const atHome = !calendarOpen && !travelOpen
+  const atHome = !ddayOpen && !shopTab && !coinOpen && !decorOpen && !calendarOpen && !travelOpen
   const petCare = usePetCare(home.pet, setHome, { atHome, openSnackShop: () => setShopTab('snack') })
 
-  // 홈에 들어올 때 상단바 코인을 서버 값으로 맞춘다 (간식 수는 펫 정보와 함께 온다)
+  // 홈에 들어올 때 디데이 · 코인 · 캐릭터 · 방을 서버 값으로 맞춘다. 상대가 꾸민 것도 이때 반영된다 (펫은 usePetCare)
   useEffect(() => {
     if (!atHome) return
-    fetchWallet()
-      .then((wallet) => wallet && setHome((cur) => ({ ...cur, coins: wallet.coins })))
+    let current = true
+    fetchHome()
+      .then((server) => {
+        if (!server || !current) return
+        setHome((cur) => ({
+          ...cur,
+          startedOn: server.startedOn,
+          ddayTitle: server.ddayTitle,
+          coins: server.coins,
+          me: { ...cur.me, name: server.me.name ?? cur.me.name, character: server.me.character },
+          partner: { ...cur.partner, name: server.partner.name ?? cur.partner.name, character: server.partner.character },
+          room: { ...cur.room, ...server.room },
+        }))
+      })
       .catch(() => {})
+    return () => {
+      current = false
+    }
   }, [atHome])
 
   // 상점 · 코인 충전 결과(코인, 간식 수)를 홈에 반영한다
@@ -85,7 +99,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
       >
         <View style={styles.top}>
           <InfoRow
-            dday={ddayCount(home.startedOn)}
+            dday={home.startedOn ? ddayCount(home.startedOn) : null}
             title={home.ddayTitle || defaultTitle}
             newLetters={home.newLetters}
             onPressDday={() => setDdayOpen(true)}

@@ -52,7 +52,7 @@ function EditSheet({ visible, startedOn, title, defaultTitle, today, onCancel, o
   const pickDate = () => {
     if (Platform.OS === 'android') {
       DateTimePickerAndroid.open({
-        value: toLocalDate(draftDate),
+        value: toLocalDate(draftDate ?? today),
         maximumDate: toLocalDate(today),
         onChange: (event, value) => event.type === 'set' && value && setDraftDate(fromLocalDate(value)),
       })
@@ -98,13 +98,13 @@ function EditSheet({ visible, startedOn, title, defaultTitle, today, onCancel, o
           </View>
 
           <Text style={[styles.fieldLabel, styles.fieldGap]}>사귄 날</Text>
-          <Pressable onPress={pickDate} style={styles.dateField} accessibilityRole="button" accessibilityLabel={`사귄 날 ${formatDate(draftDate)}, 고르기`}>
-            <Text style={styles.dateText}>{formatDate(draftDate)}</Text>
-            <Text style={styles.dateHint}>{calendarOpen ? '닫기' : `D+${ddayCount(draftDate, today)}`}</Text>
+          <Pressable onPress={pickDate} style={styles.dateField} accessibilityRole="button" accessibilityLabel={`사귄 날 ${draftDate ? formatDate(draftDate) : '없음'}, 고르기`}>
+            <Text style={styles.dateText}>{draftDate ? formatDate(draftDate) : '날짜 고르기'}</Text>
+            <Text style={styles.dateHint}>{calendarOpen ? '닫기' : draftDate ? `D+${ddayCount(draftDate, today)}` : ''}</Text>
           </Pressable>
           {Platform.OS === 'ios' && calendarOpen && (
             <DateTimePicker
-              value={toLocalDate(draftDate)}
+              value={toLocalDate(draftDate ?? today)}
               maximumDate={toLocalDate(today)}
               mode="date"
               display="inline"
@@ -146,8 +146,9 @@ export default function DdayScreen({ visible, onClose, startedOn, title, default
   const [ready, setReady] = useState(false) // '오늘' 위치로 스크롤을 마쳤는지 (그 전엔 목록을 숨겨 깜빡임을 막는다)
 
   const today = todayKST()
-  const dday = ddayCount(startedOn, today)
-  const { list, nextIndex } = anniversaries(startedOn, today)
+  // 연결한 커플에게 사귄 날이 아직 없을 수 있다
+  const dday = startedOn ? ddayCount(startedOn, today) : null
+  const { list, nextIndex } = startedOn ? anniversaries(startedOn, today) : { list: [], nextIndex: 0 }
   const shownTitle = title || defaultTitle
 
   const save = async (changes) => {
@@ -215,16 +216,17 @@ export default function DdayScreen({ visible, onClose, startedOn, title, default
           <Text style={styles.title} numberOfLines={2}>
             {shownTitle}
           </Text>
-          <View style={styles.heroDday} accessible accessibilityLabel={`사귄 지 ${dday}일째`}>
-            <Text style={styles.bigDday}>D+{dday}</Text>
+          <View style={styles.heroDday} accessible accessibilityLabel={startedOn ? `사귄 지 ${dday}일째` : '사귄 날이 없어요'}>
+            <Text style={styles.bigDday}>{startedOn ? `D+${dday}` : 'D+?'}</Text>
           </View>
           <View style={styles.since}>
-            <Text style={styles.sinceText}>{formatDate(startedOn)} 부터</Text>
+            <Text style={styles.sinceText}>{startedOn ? `${formatDate(startedOn)} 부터` : '오른쪽 위에서 사귄 날을 알려 주세요'}</Text>
           </View>
         </View>
 
         <Text style={styles.sectionTitle}>기념일</Text>
-        <ScrollView
+        {/* 사귄 날이 없으면 '오늘' 줄로 옮길 기준이 없어 목록을 그리지 않는다 */}
+        {startedOn && <ScrollView
           ref={scrollRef}
           style={[styles.list, !ready && styles.hidden]}
           contentContainerStyle={{ paddingBottom: 24 + insets.bottom }}
@@ -234,7 +236,7 @@ export default function DdayScreen({ visible, onClose, startedOn, title, default
           }}
         >
           {rows}
-        </ScrollView>
+        </ScrollView>}
       </View>
 
       <EditSheet
