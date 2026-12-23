@@ -1,7 +1,8 @@
+import { hasServer, request } from './client.js'
+import { saveRoom } from './home.js'
 import { fetchShopItems } from './shop.js'
 
-// 꾸미기. 착용·방 API(DL-29)가 생기기 전까지는 서버에 보내지 않고 성공한 것처럼 돌려준다.
-// API가 생기면 이 파일의 함수 안만 실제 요청으로 바꾼다 (DL-30).
+// 꾸미기. 서버 주소가 없으면 서버에 보내지 않고 성공한 것처럼 돌려준다.
 
 const FAKE_DELAY_MS = 400
 
@@ -86,7 +87,7 @@ export const OUTFIT_COLORS = ['#FFFFFF', '#F6C3D0', '#FFE08A', '#BFE3C0', '#B9D8
  *   각 아이템: { id, name, preview, wear }
  */
 export async function fetchWardrobe(today) {
-  // TODO(DL-30): GET /api/decor/wardrobe (보유 아이템 중 꾸미기 아이템)
+  // 상점 목록의 보유 표시로 고른다
   const items = (await fetchShopItems(today)).filter((item) => item.owned && item.wear)
   const pick = ({ id, name, preview, wear }) => ({ id, name, preview, wear })
 
@@ -101,13 +102,24 @@ export async function fetchWardrobe(today) {
   return { character, pet, room }
 }
 
+const ROOM_KEYS = ['wall', 'floor', 'wallColor', 'floorColor', 'furniture']
+
 /**
- * 꾸미기 저장. 바뀐 값만 넘긴다.
+ * 꾸미기 저장. 바뀐 값만 넘긴다. 캐릭터 · 펫 소품 · 방을 차례로 보내고, 하나가 저장될 때마다 onSaved(저장된 값)를 부른다.
+ * 중간에 실패하면 오류를 던지고, 그 전에 저장된 것은 그대로 남는다.
  * @param {{ character?: { parts, colors }, petAccessory?: string|null, furniture?: Array, wall?: string, floor?: string, wallColor?: string, floorColor?: string }} changes
- * @returns {Promise<object>} 저장된 값
+ * @param {(saved: object) => void} onSaved
  */
-export async function saveDecor(changes) {
-  // TODO(DL-30): PUT /api/decor/me (캐릭터), PUT /api/pets/me/accessory, PUT /api/rooms/me
-  await new Promise((resolve) => setTimeout(resolve, FAKE_DELAY_MS))
-  return { ...changes }
+export async function saveDecor(changes, onSaved) {
+  if (!hasServer) {
+    await new Promise((resolve) => setTimeout(resolve, FAKE_DELAY_MS))
+    return onSaved({ ...changes })
+  }
+  if (changes.character) onSaved({ character: await request('PUT', '/api/characters/me', changes.character) })
+  if (changes.petAccessory !== undefined) {
+    const pet = await request('PUT', '/api/pets/me/accessory', { accessory: changes.petAccessory })
+    onSaved({ petAccessory: pet.accessory })
+  }
+  const room = Object.fromEntries(ROOM_KEYS.filter((key) => changes[key] !== undefined).map((key) => [key, changes[key]]))
+  if (Object.keys(room).length) onSaved(await saveRoom(room))
 }

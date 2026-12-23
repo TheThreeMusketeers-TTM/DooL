@@ -1,0 +1,31 @@
+import { hasServer, request } from './client.js'
+
+// 서버의 방에는 색을 바꾸지 않은 가구의 color가 null로 온다. 앱은 color가 없는 것으로 다룬다
+const roomOf = ({ wall, floor, wallColor, floorColor, furniture }) => ({
+  wall,
+  floor,
+  wallColor,
+  floorColor,
+  furniture: furniture.map(({ color, ...f }) => (color ? { ...f, color } : f)),
+})
+
+/**
+ * 홈 정보 중 상단바 코인 · 두 사람의 캐릭터 · 펫 소품 · 방. 서버 주소가 없으면 null (지금 값을 그대로 쓴다)
+ * @returns {Promise<{ coins, me: { name, character }, partner: { name, character }, petAccessory, room } | null>}
+ */
+export async function fetchHome() {
+  if (!hasServer) return null
+  const home = await request('GET', '/api/home')
+  const person = ({ nickname, character }) => ({ name: nickname, character })
+  return {
+    coins: home.coins,
+    me: person(home.me),
+    partner: person(home.partner),
+    petAccessory: home.pet.accessory,
+    room: roomOf(home.room),
+  }
+}
+
+export async function saveRoom(changes) {
+  return roomOf(await request('PUT', '/api/rooms/me', changes))
+}
