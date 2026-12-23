@@ -1,14 +1,14 @@
 /**
- * 대한민국 17개 행정구역(시/도) 도트 퍼즐 맵 데이터 및 유틸 (DL-61).
+ * 대한민국 17개 행정구역(시/도) + 울릉도·독도(총 19개 지역) 도트 퍼즐 맵 데이터 및 유틸 (DL-61, DL-62).
  *
- * - 26×36 픽셀 그리드 위에 17개 시/도를 지리적 위치에 맞게 배치하고,
+ * - 31×36 픽셀 그리드 위에 19개 지역을 지리적 위치에 맞게 배치하고,
  *   각 지역의 픽셀 셀 집합을 직교(계단형) SVG Path로 자동 변환한다.
- * - 모든 시/도가 정확히 맞물려 틈새나 겹침이 없고, 추후 포토 뷰(DL-62)의
+ * - 모든 지역이 정확히 맞물려 틈새나 겹침이 없고, 포토 뷰(DL-62)의
  *   ClipPath로도 동일한 Path와 bbox를 그대로 활용할 수 있다.
  */
 
 export const MAP_CELL_SIZE = 10
-export const MAP_COLS = 26
+export const MAP_COLS = 34
 export const MAP_ROWS = 36
 export const MAP_VIEWBOX = {
   width: MAP_COLS * MAP_CELL_SIZE,
@@ -33,51 +33,79 @@ export const REGION_META_LIST = [
   { code: 'GYEONGNAM', char: 'N', name: '경상남도', shortName: '경남' },
   { code: 'BUSAN', char: 'P', name: '부산광역시', shortName: '부산' },
   { code: 'JEJU', char: 'Z', name: '제주특별자치도', shortName: '제주' },
+  { code: 'ULLEUNG', char: 'L', name: '울릉도', shortName: '울릉' },
+  { code: 'DOKDO', char: 'O', name: '독도', shortName: '독도' },
 ]
 
 export const TOTAL_REGION_COUNT = REGION_META_LIST.length
 
-// 26열 × 36행 도트 한반도 퍼즐 맵 (각 문자는 위 REGION_META_LIST의 char와 1:1 매핑)
-const RAW_GRID = [
-  '........GGGGGGWWWWW.......',
-  '.......GGGGGGGGWWWWWW.....',
-  '......GGGGGGGGGGWWWWWW....',
-  '.....IIIGGGSSSGGWWWWWWW...',
-  '.....IIIGGSSSSGGWWWWWWWW..',
-  '.....IIIGGSSSSGGWWWWWWWW..',
-  '......IIGGGSSGGGWWWWWWWWW.',
-  '.......GGGGGGGGGGWWWWWWWWW',
-  '.......GGGGGGGGGGWWWWWWWWW',
-  '.......GGGGGGGBBBWWWWWWWWW',
-  '.....CCCCGGGGGBBBBWWWWWWWW',
-  '....CCCCCCGGGBBBBBBBKKKKKK',
-  '....CCCCCCCJJBBBBBBBKKKKKK',
-  '....CCCCCCCJJBBBBBBKKKKKKK',
-  '.....CCCCCCJJBBBBBKKKKKKKK',
-  '.....CCCCCCDDDBBBKKKKKKKKK',
-  '......CCCCCDDDDBBKKKKKKKKK',
-  '......CCCCCFFBBBBKKKKKKKKK',
-  '......FFFFFFFBBBBKKKEEKKKK',
-  '.....FFFFFFFFFBBKKKEEEKKKK',
-  '.....FFFFFFFFFFKKKKEEEKKKK',
-  '.....FFFFFFFFFFKKNEEEEKKUU',
-  '....FFFFFFFFFNNNNNNKKKKUUU',
-  '....MMMMQQQMMNNNNNNNKKUUUU',
-  '...MMMMMQQQMMNNNNNNNNNNUUU',
-  '...MMMMMQQQMMNNNNNNNNNNPPP',
-  '...MMMMMMMMMMNNNNNNNNNPPPP',
-  '..MMMMMMMMMMMNNNNNNNNPPPPP',
-  '..MMMMMMMMMM.NNNNNNN..PP..',
-  '..MMMMMMMM....NNNN........',
-  '...MMMMMM.................',
-  '....MMMM..................',
-  '..........................',
-  '.....ZZZZZZ...............',
-  '....ZZZZZZZZ..............',
-  '.....ZZZZZZ...............',
+// GitHub 잔디 스타일 5단계 보라 그라데이션 (0회 / 1~2회 / 3~5회 / 6~9회 / 10회 이상)
+export const GRASS_LEVELS = [
+  { level: 0, label: '0회', min: 0, max: 0, fill: '#ECEAE3', stroke: '#CFCBC0', textColor: '#6F6B63', isDark: false },
+  { level: 1, label: '1~2회', min: 1, max: 2, fill: '#E7E0FA', stroke: '#FFFFFF', textColor: '#503D8E', isDark: false },
+  { level: 2, label: '3~5회', min: 3, max: 5, fill: '#CBBDF3', stroke: '#FFFFFF', textColor: '#3E2D78', isDark: false },
+  { level: 3, label: '6~9회', min: 6, max: 9, fill: '#9B84E1', stroke: '#FFFFFF', textColor: '#FFFFFF', isDark: true },
+  { level: 4, label: '10회+', min: 10, max: Infinity, fill: '#634BB8', stroke: '#FFFFFF', textColor: '#FFFFFF', isDark: true },
 ]
 
-// 도트 라벨이 겹치지 않고 보기 좋게 자리 잡도록 일부 큰/감싸는 지역의 라벨 좌표만 미세 보정 (그리드 좌표 기준)
+/**
+ * 지역 방문 횟수로부터 5단계 보라 잔디 스타일 메타를 반환한다.
+ * - 0회: Lv.0 (미방문)
+ * - 1~2회: Lv.1 (연한 라벤더)
+ * - 3~5회: Lv.2 (연보라)
+ * - 6~9회: Lv.3 (중간~진보라, 밝은 텍스트)
+ * - 10회 이상: Lv.4 (딥 퍼플, 밝은 텍스트)
+ */
+export function getGrassLevel(visitCount = 0) {
+  const count = Math.max(0, Number(visitCount) || 0)
+  if (count === 0) return GRASS_LEVELS[0]
+  if (count <= 2) return GRASS_LEVELS[1]
+  if (count <= 5) return GRASS_LEVELS[2]
+  if (count <= 9) return GRASS_LEVELS[3]
+  return GRASS_LEVELS[4]
+}
+
+// 34열 × 36행 도트 한반도 퍼즐 맵 (17개 시/도 + 울릉도 L + 울릉도 동남동쪽 독도 O)
+const RAW_GRID = [
+  '........GGGGGGWWWWW...............',
+  '.......GGGGGGGGWWWWWW.............',
+  '......GGGGGGGGGGWWWWWW............',
+  '.....IIIGGGSSSGGWWWWWWW...........',
+  '.....IIIGGSSSSGGWWWWWWWW..........',
+  '.....IIIGGSSSSGGWWWWWWWW..........',
+  '......IIGGGSSGGGWWWWWWWWW.........',
+  '.......GGGGGGGGGGWWWWWWWWW........',
+  '.......GGGGGGGGGGWWWWWWWWW........',
+  '.......GGGGGGGBBBWWWWWWWWW........',
+  '.....CCCCGGGGGBBBBWWWWWWWW........',
+  '....CCCCCCGGGBBBBBBBKKKKKK.LL.....',
+  '....CCCCCCCJJBBBBBBBKKKKKK.LLL.OO.',
+  '....CCCCCCCJJBBBBBBKKKKKKK.LL..OO.',
+  '.....CCCCCCJJBBBBBKKKKKKKK........',
+  '.....CCCCCCDDDBBBKKKKKKKKK........',
+  '......CCCCCDDDDBBKKKKKKKKK........',
+  '......CCCCCFFBBBBKKKKKKKKK........',
+  '......FFFFFFFBBBBKKKEEKKKK........',
+  '.....FFFFFFFFFBBKKKEEEKKKK........',
+  '.....FFFFFFFFFFKKKKEEEKKKK........',
+  '.....FFFFFFFFFFKKNEEEEKKUU........',
+  '....FFFFFFFFFNNNNNNKKKKUUU........',
+  '....MMMMQQQMMNNNNNNNKKUUUU........',
+  '...MMMMMQQQMMNNNNNNNNNNUUU........',
+  '...MMMMMQQQMMNNNNNNNNNNPPP........',
+  '...MMMMMMMMMMNNNNNNNNNPPPP........',
+  '..MMMMMMMMMMMNNNNNNNNPPPPP........',
+  '..MMMMMMMMMM.NNNNNNN..PP..........',
+  '..MMMMMMMM....NNNN................',
+  '...MMMMMM.........................',
+  '....MMMM..........................',
+  '..................................',
+  '.....ZZZZZZ.......................',
+  '....ZZZZZZZZ......................',
+  '.....ZZZZZZ.......................',
+]
+
+// 도트 라벨이 겹치지 않고 보기 좋게 자리 잡도록 일부 지역의 라벨 좌표 미세 보정 (그리드 좌표 기준)
 const LABEL_ANCHOR_OVERRIDES = {
   GYEONGGI: { x: 10.5, y: 8.1 },
   CHUNGNAM: { x: 7.5, y: 13.6 },
@@ -94,6 +122,8 @@ const LABEL_ANCHOR_OVERRIDES = {
   ULSAN: { x: 24.5, y: 23.4 },
   BUSAN: { x: 23.9, y: 26.8 },
   JEJU: { x: 8.0, y: 34.6 },
+  ULLEUNG: { x: 28.2, y: 12.5 },
+  DOKDO: { x: 32.0, y: 13.0 },
 }
 
 const CHAR_TO_META = Object.fromEntries(REGION_META_LIST.map((r) => [r.char, r]))
@@ -261,6 +291,7 @@ export function summarizeTravelLogs(logs = []) {
       regionCode: region.code,
       visited: false,
       visitCount: 0,
+      grassLevel: GRASS_LEVELS[0],
       firstVisitedDate: null,
       latestVisitedDate: null,
       latestLog: null,
@@ -286,6 +317,7 @@ export function summarizeTravelLogs(logs = []) {
     })
     bucket.visited = true
     bucket.visitCount = bucket.logs.length
+    bucket.grassLevel = getGrassLevel(bucket.visitCount)
     bucket.latestLog = bucket.logs[0]
     bucket.latestVisitedDate = bucket.logs[0].visitDate ?? null
     bucket.firstVisitedDate = bucket.logs[bucket.logs.length - 1].visitDate ?? null

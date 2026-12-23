@@ -33,6 +33,7 @@ export default function TravelScreen({
 }) {
   const insets = useSafeAreaInsets()
   const [logs] = useState(() => initialLogs ?? createInitialTravelLogs())
+  const [viewMode, setViewMode] = useState('photo')
   const [selectedRegionCode, setSelectedRegionCode] = useState('SEOUL')
 
   const summary = useMemo(() => summarizeTravelLogs(logs), [logs])
@@ -99,6 +100,8 @@ export default function TravelScreen({
           showsVerticalScrollIndicator={false}
         >
           <KoreaPuzzleMap
+            viewMode={viewMode}
+            onChangeViewMode={setViewMode}
             selectedRegionCode={selectedRegionCode}
             regionSummaryMap={summary.byRegion}
             onSelectRegion={setSelectedRegionCode}
