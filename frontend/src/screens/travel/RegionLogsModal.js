@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
@@ -9,7 +9,7 @@ import { TRAVEL_COLORS } from './travelMock.js'
 
 const COLLAPSE_THRESHOLD = 90
 
-function TravelLogCard({ log, currentUserId = 'me', onPressPhoto, onPressEdit }) {
+function TravelLogCard({ log, currentUserId = 'me', deleting = false, onPressPhoto, onPressEdit, onPressDelete }) {
   const [expanded, setExpanded] = useState(false)
   const [failedPhotos, setFailedPhotos] = useState({})
   const photos = Array.isArray(log.photos) ? log.photos : []
@@ -17,6 +17,18 @@ function TravelLogCard({ log, currentUserId = 'me', onPressPhoto, onPressEdit })
   const isLongText = content.length > COLLAPSE_THRESHOLD || content.split('\n').length > 3
   const durationLabel = getTripDurationLabel(log.visitDate, log.visitEndDate)
   const editable = canEditTravelLog(log, currentUserId)
+
+  const confirmDelete = () => {
+    if (!editable || !onPressDelete || deleting) return
+    Alert.alert(
+      '여행 기록을 삭제할까요?',
+      '삭제한 기록과 사진은 되돌릴 수 없어요.',
+      [
+        { text: '취소', style: 'cancel' },
+        { text: '삭제', style: 'destructive', onPress: () => onPressDelete(log) },
+      ],
+    )
+  }
 
   return (
     <View style={styles.logCard}>
@@ -39,12 +51,25 @@ function TravelLogCard({ log, currentUserId = 'me', onPressPhoto, onPressEdit })
           {editable && onPressEdit && (
             <Pressable
               onPress={() => onPressEdit(log)}
+              disabled={deleting}
               hitSlop={6}
-              style={({ pressed }) => [styles.editChip, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.editChip, deleting && styles.disabled, pressed && styles.pressed]}
               accessibilityRole="button"
               accessibilityLabel="여행 기록 수정"
             >
               <Text style={styles.editChipText}>수정</Text>
+            </Pressable>
+          )}
+          {editable && onPressDelete && (
+            <Pressable
+              onPress={confirmDelete}
+              disabled={deleting}
+              hitSlop={6}
+              style={({ pressed }) => [styles.deleteChip, deleting && styles.disabled, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="여행 기록 삭제"
+            >
+              <Text style={styles.deleteChipText}>삭제</Text>
             </Pressable>
           )}
         </View>
@@ -126,10 +151,12 @@ export default function RegionLogsModal({
   currentUserId = 'me',
   onPressAdd,
   onPressEdit,
+  onPressDelete,
   onClose,
 }) {
   const insets = useSafeAreaInsets()
   const [viewerState, setViewerState] = useState({ visible: false, photos: [], initialIndex: 0 })
+  const [deletingId, setDeletingId] = useState(null)
 
   if (!region) return null
 
@@ -139,6 +166,18 @@ export default function RegionLogsModal({
 
   const closePhotoViewer = () => {
     setViewerState((cur) => ({ ...cur, visible: false }))
+  }
+
+  const handleDelete = async (targetLog) => {
+    if (!onPressDelete || deletingId) return
+    setDeletingId(targetLog.id)
+    try {
+      await onPressDelete(targetLog)
+    } catch {
+      Alert.alert('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.')
+    } finally {
+      setDeletingId(null)
+    }
   }
 
   return (
@@ -215,8 +254,10 @@ export default function RegionLogsModal({
                   key={log.id}
                   log={log}
                   currentUserId={currentUserId}
+                  deleting={deletingId === log.id}
                   onPressPhoto={openPhotoViewer}
                   onPressEdit={onPressEdit}
+                  onPressDelete={onPressDelete ? handleDelete : undefined}
                 />
               ))
             )}
@@ -385,6 +426,21 @@ const styles = StyleSheet.create({
   editChipText: {
     fontSize: 10,
     color: TRAVEL_COLORS.primaryDark,
+  },
+  deleteChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    backgroundColor: '#FDECF0',
+    borderWidth: 1,
+    borderColor: '#F3C7D1',
+  },
+  deleteChipText: {
+    fontSize: 10,
+    color: '#C84B62',
+  },
+  disabled: {
+    opacity: 0.45,
   },
   photoRow: {
     gap: 8,

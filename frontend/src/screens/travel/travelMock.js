@@ -215,3 +215,12 @@ export async function updateTravelLog(
 
   return updated
 }
+
+/**
+ * 등록된 여행 기록 삭제 (목 구현, DL-64).
+ * 추후 DL-68(API 연결)에서 이 함수 내부만 DELETE /api/travel/logs/:id 요청으로 교체한다.
+ */
+export async function deleteTravelLog(logId) {
+  await new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS))
+  return { id: logId }
+}

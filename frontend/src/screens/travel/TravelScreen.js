@@ -20,6 +20,7 @@ import TravelProgressCard from './TravelProgressCard.js'
 import {
   createInitialTravelLogs,
   createTravelLog,
+  deleteTravelLog,
   TRAVEL_COLORS,
   updateTravelLog,
 } from './travelMock.js'
@@ -132,6 +133,15 @@ export default function TravelScreen({
     closeForm()
   }
 
+  const handleDeleteLog = async (targetLog) => {
+    if (!canEditTravelLog(targetLog)) return
+    await deleteTravelLog(targetLog.id)
+    setLogs((cur) => cur.filter((item) => item.id !== targetLog.id))
+    if (editingLog?.id === targetLog.id) {
+      closeForm()
+    }
+  }
+
   const handleRequestClose = () => {
     if (formOpen) {
       closeForm()
@@ -225,6 +235,7 @@ export default function TravelScreen({
         logs={selectedSummary?.logs ?? []}
         onPressAdd={() => handleAddLog(selectedRegion)}
         onPressEdit={handleEditLog}
+        onPressDelete={handleDeleteLog}
         onClose={() => setLogsModalOpen(false)}
       />
 
@@ -234,6 +245,7 @@ export default function TravelScreen({
         initialLog={editingLog}
         onCancel={closeForm}
         onSubmit={handleSubmitLog}
+        onDelete={handleDeleteLog}
       />
     </View>
   )

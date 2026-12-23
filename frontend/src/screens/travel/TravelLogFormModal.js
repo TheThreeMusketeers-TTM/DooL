@@ -41,6 +41,7 @@ export default function TravelLogFormModal({
   initialLog = null,
   onCancel,
   onSubmit,
+  onDelete,
 }) {
   const insets = useSafeAreaInsets()
   const [region, setRegion] = useState(initialRegionCode)
@@ -88,6 +89,7 @@ export default function TravelLogFormModal({
   if (!visible) return null
 
   const isEditMode = Boolean(initialLog)
+  const canDelete = Boolean(isEditMode && onDelete)
 
   const effectiveEndDate = useRange ? visitEndDate : null
   const validation = validateTravelLogInput({ region, visitDate, visitEndDate: effectiveEndDate, content, photos })
@@ -196,6 +198,32 @@ export default function TravelLogFormModal({
       submittingRef.current = false
       setSubmitting(false)
     }
+  }
+
+  const runDelete = async () => {
+    if (!canDelete || submittingRef.current) return
+    submittingRef.current = true
+    setSubmitting(true)
+    try {
+      await onDelete(initialLog)
+    } catch {
+      Alert.alert('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.')
+    } finally {
+      submittingRef.current = false
+      setSubmitting(false)
+    }
+  }
+
+  const handlePressDelete = () => {
+    if (!canDelete || submittingRef.current) return
+    Alert.alert(
+      '여행 기록을 삭제할까요?',
+      '삭제한 기록과 사진은 되돌릴 수 없어요.',
+      [
+        { text: '취소', style: 'cancel' },
+        { text: '삭제', style: 'destructive', onPress: runDelete },
+      ],
+    )
   }
 
   return (
@@ -444,6 +472,21 @@ export default function TravelLogFormModal({
 
           {/* 하단 버튼 */}
           <View style={styles.footer}>
+            {canDelete && (
+              <Pressable
+                onPress={handlePressDelete}
+                disabled={submitting}
+                style={({ pressed }) => [
+                  styles.deleteBtn,
+                  submitting && styles.disabled,
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel="여행 기록 삭제"
+              >
+                <Text style={styles.deleteBtnText}>삭제</Text>
+              </Pressable>
+            )}
             <Pressable
               onPress={() => !submitting && onCancel?.()}
               disabled={submitting}
@@ -771,6 +814,20 @@ const styles = StyleSheet.create({
   cancelBtnText: {
     fontSize: 13,
     color: TRAVEL_COLORS.textMuted,
+  },
+  deleteBtn: {
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#F3C7D1',
+    backgroundColor: '#FDECF0',
+  },
+  deleteBtnText: {
+    fontSize: 13,
+    color: '#C84B62',
   },
   saveBtn: {
     flex: 2,
