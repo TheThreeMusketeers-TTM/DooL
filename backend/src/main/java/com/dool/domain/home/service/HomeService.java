@@ -8,12 +8,14 @@ import com.dool.domain.couple.repository.CoupleRepository;
 import com.dool.domain.decor.service.RoomService;
 import com.dool.domain.home.dto.HomeResponse;
 import com.dool.domain.home.dto.HomeResponse.Person;
+import com.dool.domain.letter.repository.LetterRepository;
 import com.dool.domain.pet.service.PetService;
 import com.dool.domain.user.entity.User;
 import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +32,7 @@ public class HomeService {
     private final CharacterService characterService;
     private final PetService petService;
     private final RoomService roomService;
+    private final LetterRepository letterRepository;
     private final Clock clock;
 
     public HomeResponse getHome(Long userId) {
@@ -43,7 +46,8 @@ public class HomeService {
                 DdayResponse.of(couple, LocalDate.now(clock)),
                 new Person(me.getId(), me.getNickname(), looks.get(me.getId())),
                 new Person(partner.getId(), partner.getNickname(), looks.get(partner.getId())),
-                couple.getCoins(), 0, 0,
+                couple.getCoins(), 0,
+                letterRepository.countByReceiverIdAndReadAtIsNullAndDeliverAtLessThanEqual(userId, LocalDateTime.now(clock)),
                 petService.petOf(couple, userId),
                 roomService.roomOf(couple));
     }
