@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Alert, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -15,6 +15,7 @@ import { ddayCount } from '../../utils/dday.js'
 import usePetCare from './usePetCare.js'
 import PetNameSheet from './PetNameSheet.js'
 import ShopScreen from '../shop/ShopScreen.js'
+import { fetchWallet } from '../../api/shop.js'
 import CoinScreen from '../shop/CoinScreen.js'
 import DecorScreen from '../decor/DecorScreen.js'
 import CalendarScreen from '../calendar/CalendarScreen.js'
@@ -35,9 +36,17 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
   const [decorOpen, setDecorOpen] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [travelOpen, setTravelOpen] = useState(false)
-  // 상점·꾸미기는 아직 서버에 저장하지 않아서(DL-24·30), 닫을 때 다시 불러오면 바꾼 값이 되돌아간다
+  // 꾸미기는 아직 서버에 저장하지 않아서(DL-30), 닫을 때 다시 불러오면 바꾼 값이 되돌아간다
   const atHome = !calendarOpen && !travelOpen
   const petCare = usePetCare(home.pet, setHome, { atHome, openSnackShop: () => setShopTab('snack') })
+
+  // 홈에 들어올 때 상단바 코인을 서버 값으로 맞춘다 (간식 수는 펫 정보와 함께 온다)
+  useEffect(() => {
+    if (!atHome) return
+    fetchWallet()
+      .then((wallet) => wallet && setHome((cur) => ({ ...cur, coins: wallet.coins })))
+      .catch(() => {})
+  }, [atHome])
 
   // 상점 · 코인 충전 결과(코인, 간식 수)를 홈에 반영한다
   const applyWallet = ({ coins, snacks }) =>

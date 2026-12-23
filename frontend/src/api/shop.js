@@ -1,5 +1,7 @@
-// 상점과 코인 충전. 상점 API(DL-22·DL-23)와 인앱 결제(DL-25)가 생기기 전까지는
-// 서버에 보내지 않고 앱 안의 목록과 규칙으로 돌려준다. API가 생기면 이 파일의 함수 안만 바꾼다 (DL-24·DL-25).
+import { ApiError, hasServer, request } from './client.js'
+
+// 상점과 코인 충전. 서버 주소가 없으면 앱 안의 목록과 규칙으로 돌려준다. 코인 충전은 아직 가짜다 (DL-25).
+// 서버를 쓸 때도 CATALOG의 그림(preview)과 출시일은 앱 것을 쓴다
 
 const FAKE_DELAY_MS = 350
 const wait = (ms = FAKE_DELAY_MS) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -132,8 +134,41 @@ function toShopItem(item, today) {
   }
 }
 
+// 앱에 그림이 없는 새 아이템은 그릴 수 없어 목록에서 뺀다
+function fromServer({ code, category, subCategory, name, price, snacks, owned, isNew, soldCount }) {
+  const local = CATALOG.find((it) => it.id === code)
+  if (!local) return []
+  return [{ ...local, tab: category.toLowerCase(), sub: subCategory?.toLowerCase(), name, price, snacks: snacks || undefined, owned, isNew, sold: soldCount }]
+}
+
+/** 서버의 코인 · 간식 수. 서버 주소가 없으면 null (지금 값을 그대로 쓴다) */
+export async function fetchWallet() {
+  if (!hasServer) return null
+  const home = await request('GET', '/api/home')
+  return { coins: home.coins, snacks: home.pet.snacks }
+}
+
+const SERVER_CODES = {
+  NOT_ENOUGH_COINS: 'NOT_ENOUGH_COINS',
+  ITEM_ALREADY_OWNED: 'OWNED',
+  ITEM_NOT_FOUND: 'NOT_FOUND',
+  ITEM_NOT_ON_SALE: 'NOT_FOUND',
+  NETWORK: 'NETWORK',
+}
+
+async function purchaseOnServer(item, wallet) {
+  try {
+    const { code, coins, snacks } = await request('POST', `/api/shop/items/${encodeURIComponent(item.id)}/purchase`)
+    return { itemId: code, coins, snacks }
+  } catch (e) {
+    if (!(e instanceof ApiError)) throw e
+    const lack = Math.max(0, item.price - wallet.coins)
+    throw new ShopError(SERVER_CODES[e.code] ?? 'PURCHASE_FAILED', { lack })
+  }
+}
+
 export class ShopError extends Error {
-  /** @param {'NOT_ENOUGH_COINS'|'OWNED'|'NOT_FOUND'|'PURCHASE_CANCELLED'|'PURCHASE_FAILED'} code */
+  /** @param {'NOT_ENOUGH_COINS'|'OWNED'|'NOT_FOUND'|'NETWORK'|'NOT_READY'|'PURCHASE_CANCELLED'|'PURCHASE_FAILED'} code */
   constructor(code, detail) {
     super(code)
     this.code = code
@@ -147,7 +182,7 @@ export class ShopError extends Error {
  * @returns {Promise<Array<{ id, tab, name, price, preview, snacks?, owned, isNew, sold }>>}
  */
 export async function fetchShopItems(today) {
-  // TODO(DL-24): GET /api/shop/items
+  if (hasServer) return (await request('GET', '/api/shop/items')).flatMap(fromServer)
   await wait()
   return CATALOG.map((item) => toShopItem(item, today))
 }
@@ -184,7 +219,7 @@ export function shopItemsFor(items, { tab, sub = 'all', sort, hideOwned = false,
  * @returns {Promise<{ coins: number, snacks: number, itemId: string }>}
  */
 export async function purchaseItem(item, wallet) {
-  // TODO(DL-24): POST /api/shop/items/{id}/purchase
+  if (hasServer) return purchaseOnServer(item, wallet)
   await wait()
   const found = CATALOG.find((it) => it.id === item.id)
   if (!found) throw new ShopError('NOT_FOUND')
@@ -213,6 +248,8 @@ export const COIN_PRODUCTS = [
  * @returns {Promise<{ coins: number, added: number }>}
  */
 export async function buyCoins(product, coins) {
+  // 가짜로 충전하면 서버에는 없는 코인이 보이므로 서버를 쓸 때는 막는다
+  if (hasServer) throw new ShopError('NOT_READY')
   // TODO(DL-25): 스토어 인앱 결제 → 서버가 영수증을 확인한 뒤 코인 지급
   await wait(700)
   const added = product.coins + product.bonus

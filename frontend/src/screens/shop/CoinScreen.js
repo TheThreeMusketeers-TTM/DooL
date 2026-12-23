@@ -56,6 +56,7 @@ export default function CoinScreen({ visible, coins, onChange, onClose }) {
       Alert.alert('충전했어요', `${coinText(result.added)}코인이 들어왔어요.`)
     } catch (e) {
       if (e instanceof ShopError && e.code === 'PURCHASE_CANCELLED') return
+      if (e instanceof ShopError && e.code === 'NOT_READY') return Alert.alert('코인 충전은 준비 중이에요')
       Alert.alert('충전하지 못했어요', '결제가 되지 않았어요. 잠시 후 다시 시도해 주세요.')
     } finally {
       setBusy(null)
