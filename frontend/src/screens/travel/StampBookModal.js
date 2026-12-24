@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Animated, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Rect } from 'react-native-svg'
 import { Text } from '../../components/AppText.js'
@@ -123,9 +123,10 @@ function PixelStampIcon({ name, color, size = 27 }) {
 }
 
 /**
- * 지역 스탬프 도감 팝업 (DL-63).
+ * 지역 스탬프 도감 팝업 (DL-63, DL-86).
  * - 19개 지역(17개 시·도 + 울릉도 + 독도)의 획득/미획득 스탬프를 3열 도트 우표 그리드로 표시한다.
- * - 스탬프를 탭하면 팝업이 닫히고 지도의 해당 지역으로 즉시 포커스가 이동한다.
+ * - 스탬프를 탭하거나 꾹 누르면 뒷배경이 어둡게 가라앉으며 스탬프 도장 자체가
+ *   스프링 애니메이션으로 크게 튀어오르는 스포트라이트 확대 뷰가 열린다.
  */
 export default function StampBookModal({
   visible,
@@ -139,9 +140,33 @@ export default function StampBookModal({
 }) {
   const insets = useSafeAreaInsets()
   const [filter, setFilter] = useState('all')
+  const [focusedCode, setFocusedCode] = useState(null)
+
+  const overlayOpacity = useRef(new Animated.Value(0)).current
+  const stampScale = useRef(new Animated.Value(0.6)).current
+  const stampTranslateY = useRef(new Animated.Value(20)).current
+  const isClosingDetailRef = useRef(false)
+
+  useEffect(() => {
+    if (!visible) {
+      setFocusedCode(null)
+      overlayOpacity.setValue(0)
+      stampScale.setValue(0.6)
+      stampTranslateY.setValue(20)
+      isClosingDetailRef.current = false
+    }
+  }, [visible, overlayOpacity, stampScale, stampTranslateY])
 
   const unacquiredCount = Math.max(0, totalCount - visitedCount)
   const filteredEntries = useMemo(() => filterStampEntries(entries, filter), [entries, filter])
+
+  const focusedIndex = useMemo(
+    () => (focusedCode ? filteredEntries.findIndex((e) => e.code === focusedCode) : -1),
+    [filteredEntries, focusedCode],
+  )
+  const focusedEntry = focusedIndex >= 0
+    ? filteredEntries[focusedIndex]
+    : (focusedCode ? entries.find((e) => e.code === focusedCode) ?? null : null)
 
   const countByFilter = {
     all: totalCount,
@@ -149,8 +174,86 @@ export default function StampBookModal({
     unacquired: unacquiredCount,
   }
 
-  const handlePressStamp = (entry) => {
+  const animatePopIn = () => {
+    isClosingDetailRef.current = false
+    overlayOpacity.setValue(0)
+    stampScale.setValue(0.58)
+    stampTranslateY.setValue(22)
+    Animated.parallel([
+      Animated.timing(overlayOpacity, {
+        toValue: 1,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+      Animated.spring(stampScale, {
+        toValue: 1,
+        friction: 6.5,
+        tension: 95,
+        useNativeDriver: true,
+      }),
+      Animated.spring(stampTranslateY, {
+        toValue: 0,
+        friction: 7,
+        tension: 90,
+        useNativeDriver: true,
+      }),
+    ]).start()
+  }
+
+  const animateStepBounce = () => {
+    stampScale.setValue(0.86)
+    Animated.spring(stampScale, {
+      toValue: 1,
+      friction: 6.5,
+      tension: 110,
+      useNativeDriver: true,
+    }).start()
+  }
+
+  const handleOpenSpotlight = (entry) => {
+    setFocusedCode(entry.code)
+    animatePopIn()
+  }
+
+  const handleCloseSpotlight = () => {
+    if (isClosingDetailRef.current) return
+    isClosingDetailRef.current = true
+    Animated.parallel([
+      Animated.timing(overlayOpacity, {
+        toValue: 0,
+        duration: 140,
+        useNativeDriver: true,
+      }),
+      Animated.timing(stampScale, {
+        toValue: 0.78,
+        duration: 140,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      isClosingDetailRef.current = false
+      setFocusedCode(null)
+    })
+  }
+
+  const handleGoToMapRegion = (entry) => {
+    isClosingDetailRef.current = false
+    setFocusedCode(null)
     onSelectRegion?.(entry.code)
+    onClose?.()
+  }
+
+  const handleStepFocused = (delta) => {
+    if (filteredEntries.length <= 1 || focusedIndex < 0) return
+    const nextIdx = (focusedIndex + delta + filteredEntries.length) % filteredEntries.length
+    setFocusedCode(filteredEntries[nextIdx].code)
+    animateStepBounce()
+  }
+
+  const handleRequestClose = () => {
+    if (focusedEntry) {
+      handleCloseSpotlight()
+      return
+    }
     onClose?.()
   }
 
@@ -160,10 +263,10 @@ export default function StampBookModal({
       transparent
       animationType="fade"
       statusBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={handleRequestClose}
     >
       <View style={styles.backdrop}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="스탬프 도감 닫기" />
+        <Pressable style={styles.fullFill} onPress={onClose} accessibilityLabel="스탬프 도감 닫기" />
 
         <View style={[styles.sheet, { marginTop: insets.top + 28, marginBottom: Math.max(insets.bottom, 16) + 16 }]}>
           {/* 헤더 */}
@@ -240,7 +343,9 @@ export default function StampBookModal({
                   return (
                     <Pressable
                       key={entry.code}
-                      onPress={() => handlePressStamp(entry)}
+                      onPress={() => handleOpenSpotlight(entry)}
+                      onLongPress={() => handleOpenSpotlight(entry)}
+                      delayLongPress={220}
                       style={({ pressed }) => [
                         styles.stampCard,
                         entry.acquired ? styles.stampCardAcquired : styles.stampCardLocked,
@@ -305,8 +410,139 @@ export default function StampBookModal({
             )}
           </ScrollView>
 
-          <Text style={styles.footerHint}>스탬프를 누르면 지도의 해당 지역으로 이동해요</Text>
+          <Text style={styles.footerHint}>스탬프를 누르거나 꾹 누르면 크게 튀어올라요</Text>
         </View>
+
+        {/* 스탬프 스포트라이트 확대 오버레이 (인스타그램 Peek & Pop 스타일) */}
+        {focusedEntry ? (
+          <Animated.View style={[styles.spotlightOverlay, { opacity: overlayOpacity }]}>
+            <Pressable
+              style={styles.fullFill}
+              onPress={handleCloseSpotlight}
+              accessibilityLabel="스탬프 확대 닫기"
+            />
+
+            <Animated.View
+              pointerEvents="box-none"
+              style={[
+                styles.spotlightStage,
+                {
+                  transform: [{ scale: stampScale }, { translateY: stampTranslateY }],
+                },
+              ]}
+            >
+              {/* 상단 상태 알약 */}
+              <View
+                style={[
+                  styles.spotlightPill,
+                  focusedEntry.acquired
+                    ? { backgroundColor: `${focusedEntry.stampColor}33`, borderColor: `${focusedEntry.stampColor}99` }
+                    : styles.spotlightPillLocked,
+                ]}
+              >
+                <Text style={styles.spotlightPillText}>
+                  {focusedEntry.acquired ? 'STAMP CLEAR' : 'LOCKED STAMP'}
+                </Text>
+              </View>
+
+              {/* 좌우 넘기기 + 초대형 도트 스탬프 메달 */}
+              <View style={styles.spotlightRow} pointerEvents="box-none">
+                {filteredEntries.length > 1 ? (
+                  <Pressable
+                    onPress={() => handleStepFocused(-1)}
+                    hitSlop={14}
+                    style={({ pressed }) => [styles.spotlightNavBtn, pressed && styles.pressed]}
+                    accessibilityRole="button"
+                    accessibilityLabel="이전 스탬프"
+                  >
+                    <Text style={styles.spotlightNavText}>‹</Text>
+                  </Pressable>
+                ) : (
+                  <View style={styles.spotlightNavSpacer} />
+                )}
+
+                <View
+                  style={[
+                    styles.spotlightMedalHalo,
+                    focusedEntry.acquired
+                      ? { backgroundColor: `${focusedEntry.stampColor}28`, borderColor: `${focusedEntry.stampColor}66` }
+                      : styles.spotlightMedalHaloLocked,
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.spotlightMedalBody,
+                      focusedEntry.acquired
+                        ? { borderColor: focusedEntry.stampColor }
+                        : styles.spotlightMedalBodyLocked,
+                    ]}
+                  >
+                    <View
+                      style={[
+                        styles.spotlightMedalInner,
+                        focusedEntry.acquired
+                          ? { borderColor: `${focusedEntry.stampColor}88`, backgroundColor: `${focusedEntry.stampColor}14` }
+                          : styles.spotlightMedalInnerLocked,
+                      ]}
+                    >
+                      <PixelStampIcon
+                        name={focusedEntry.acquired ? focusedEntry.stampIcon : 'lock'}
+                        color={focusedEntry.acquired ? focusedEntry.stampColor : '#9E9A90'}
+                        size={96}
+                      />
+                      <Text
+                        style={[
+                          styles.spotlightStampCode,
+                          focusedEntry.acquired ? { color: focusedEntry.stampColor } : styles.spotlightStampCodeLocked,
+                        ]}
+                      >
+                        DOOL · {focusedEntry.code}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+
+                {filteredEntries.length > 1 ? (
+                  <Pressable
+                    onPress={() => handleStepFocused(1)}
+                    hitSlop={14}
+                    style={({ pressed }) => [styles.spotlightNavBtn, pressed && styles.pressed]}
+                    accessibilityRole="button"
+                    accessibilityLabel="다음 스탬프"
+                  >
+                    <Text style={styles.spotlightNavText}>›</Text>
+                  </Pressable>
+                ) : (
+                  <View style={styles.spotlightNavSpacer} />
+                )}
+              </View>
+
+              {/* 스탬프 아래 플로팅 캡션 */}
+              <Text style={styles.spotlightName}>{focusedEntry.name}</Text>
+              <Text style={styles.spotlightMeta}>
+                {focusedEntry.acquired
+                  ? `${focusedEntry.landmark} · ${focusedEntry.visitCount}회 방문 · 첫 방문 ${formatShortDate(focusedEntry.firstVisitedDate)}`
+                  : `${focusedEntry.landmark} · 첫 여행 기록을 남기면 열려요`}
+              </Text>
+
+              {/* 지도에서 보기 미니멀 알약 버튼 */}
+              <Pressable
+                onPress={() => handleGoToMapRegion(focusedEntry)}
+                style={({ pressed }) => [
+                  styles.spotlightMapBtn,
+                  focusedEntry.acquired && { backgroundColor: focusedEntry.stampColor },
+                  pressed && styles.pressed,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={`${focusedEntry.name} 지도에서 보기`}
+              >
+                <Text style={styles.spotlightMapBtnText}>지도에서 보기</Text>
+              </Pressable>
+
+              <Text style={styles.spotlightDismissHint}>바깥을 누르면 도감으로 돌아가요</Text>
+            </Animated.View>
+          </Animated.View>
+        ) : null}
       </View>
     </Modal>
   )
@@ -315,9 +551,17 @@ export default function StampBookModal({
 const styles = StyleSheet.create({
   backdrop: {
     flex: 1,
+    position: 'relative',
     backgroundColor: 'rgba(26, 22, 38, 0.5)',
     justifyContent: 'center',
     paddingHorizontal: 16,
+  },
+  fullFill: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
   sheet: {
     flex: 1,
@@ -515,6 +759,147 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: TRAVEL_COLORS.textMuted,
     marginTop: 8,
+  },
+  // ---------- 스포트라이트 확대 오버레이 (DL-86) ----------
+  spotlightOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 999,
+    elevation: 30,
+    backgroundColor: 'rgba(16, 13, 28, 0.8)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  spotlightStage: {
+    width: '100%',
+    alignItems: 'center',
+  },
+  spotlightPill: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    borderWidth: 1,
+    marginBottom: 18,
+  },
+  spotlightPillLocked: {
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderColor: 'rgba(255, 255, 255, 0.25)',
+  },
+  spotlightPillText: {
+    fontSize: 10.5,
+    color: colors.white,
+    letterSpacing: 1.1,
+  },
+  spotlightRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    maxWidth: 330,
+  },
+  spotlightNavBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(255, 255, 255, 0.14)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.26)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  spotlightNavText: {
+    fontSize: 22,
+    color: colors.white,
+    lineHeight: 24,
+  },
+  spotlightNavSpacer: {
+    width: 38,
+  },
+  spotlightMedalHalo: {
+    width: 222,
+    height: 222,
+    borderRadius: 111,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000000',
+    shadowOpacity: 0.35,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 14,
+  },
+  spotlightMedalHaloLocked: {
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: 'rgba(255, 255, 255, 0.2)',
+  },
+  spotlightMedalBody: {
+    width: 200,
+    height: 200,
+    borderRadius: 100,
+    backgroundColor: '#FFFDF9',
+    borderWidth: 3,
+    borderStyle: 'dashed',
+    alignItems: 'center',
+    justifyContent: 'center',
+    transform: [{ rotate: '-4deg' }],
+  },
+  spotlightMedalBodyLocked: {
+    backgroundColor: '#EFEDE7',
+    borderColor: '#BEB9AE',
+  },
+  spotlightMedalInner: {
+    width: 176,
+    height: 176,
+    borderRadius: 88,
+    borderWidth: 1.5,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  spotlightMedalInnerLocked: {
+    borderColor: '#D4D0C7',
+    backgroundColor: '#E7E4DC',
+  },
+  spotlightStampCode: {
+    fontSize: 10,
+    letterSpacing: 1.4,
+  },
+  spotlightStampCodeLocked: {
+    color: '#959188',
+  },
+  spotlightName: {
+    marginTop: 22,
+    fontSize: 21,
+    color: colors.white,
+    letterSpacing: 0.4,
+  },
+  spotlightMeta: {
+    marginTop: 6,
+    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.82)',
+    textAlign: 'center',
+  },
+  spotlightMapBtn: {
+    marginTop: 22,
+    paddingHorizontal: 24,
+    paddingVertical: 11,
+    borderRadius: 999,
+    backgroundColor: TRAVEL_COLORS.primary,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.28)',
+  },
+  spotlightMapBtnText: {
+    fontSize: 13,
+    color: colors.white,
+  },
+  spotlightDismissHint: {
+    marginTop: 14,
+    fontSize: 10.5,
+    color: 'rgba(255, 255, 255, 0.55)',
   },
   pressed: {
     opacity: 0.78,

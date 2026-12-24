@@ -2,6 +2,8 @@ package com.dool.domain.study.service;
 
 import com.dool.domain.couple.entity.Couple;
 import com.dool.domain.couple.repository.CoupleRepository;
+import com.dool.domain.notification.entity.NotificationType;
+import com.dool.domain.notification.service.NotificationService;
 import com.dool.domain.study.dto.StudyRoomResponse;
 import com.dool.domain.study.dto.StudyWeekResponse;
 import com.dool.domain.study.entity.StudySession;
@@ -28,6 +30,7 @@ public class StudyService {
 
     private final StudySessionRepository studySessionRepository;
     private final CoupleRepository coupleRepository;
+    private final NotificationService notificationService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -42,7 +45,14 @@ public class StudyService {
         LocalDateTime now = LocalDateTime.now(clock);
         if (studySessionRepository.findByUserIdAndEndedAtIsNull(userId).isEmpty()) {
             User me = couple.partnerOf(couple.partnerOf(userId).getId());
-            studySessionRepository.save(StudySession.start(me, now));
+            boolean first = !studySessionRepository.existsByUserIdAndStartedAtGreaterThanEqual(
+                    userId, now.toLocalDate().atStartOfDay());
+            StudySession session = studySessionRepository.save(StudySession.start(me, now));
+            if (first) {
+                String name = me.getNickname() == null ? "상대가" : me.getNickname() + "님이";
+                notificationService.send(couple.partnerOf(userId), NotificationType.STUDY,
+                        name + " 공부를 시작했어요", session.getId());
+            }
         }
         return roomOf(couple, userId, now);
     }

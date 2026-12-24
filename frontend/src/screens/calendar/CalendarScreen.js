@@ -46,7 +46,7 @@ export default function CalendarScreen({
   showTabBar = true,
   onPressCoin,
   onPressBuyCoin,
-  onPressNotifications,
+ 
   onPressTab,
   onPressAddEvent,
 }) {
@@ -188,7 +188,6 @@ export default function CalendarScreen({
           hasUnread={hasUnread}
           onPressCoin={onPressCoin ?? fallbackAction('상점')}
           onPressBuyCoin={onPressBuyCoin ?? fallbackAction('코인 충전')}
-          onPressNotifications={onPressNotifications ?? fallbackAction('알림')}
         />
       )}
 

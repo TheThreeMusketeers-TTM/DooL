@@ -71,9 +71,22 @@ public enum ErrorCode {
     // 공부방
     STUDY_TODO_NOT_FOUND(HttpStatus.NOT_FOUND, "할 일을 찾을 수 없어요"),
 
+    // 편지
+    LETTER_NOT_FOUND(HttpStatus.NOT_FOUND, "편지를 찾을 수 없어요"),
+
+    // 알림
+    NOTIFICATION_NOT_FOUND(HttpStatus.NOT_FOUND, "알림을 찾을 수 없어요"),
+
     // 공유 캘린더
     CALENDAR_EVENT_NOT_FOUND(HttpStatus.NOT_FOUND, "일정을 찾을 수 없어요"),
     NOT_MY_PERSONAL_EVENT(HttpStatus.FORBIDDEN, "상대방의 개인 일정은 수정하거나 삭제할 수 없어요"),
+
+    // 여행 지도
+    TRAVEL_LOG_NOT_FOUND(HttpStatus.NOT_FOUND, "여행 기록을 찾을 수 없어요"),
+    NOT_MY_TRAVEL_LOG(HttpStatus.FORBIDDEN, "내가 작성한 여행 기록만 수정하거나 삭제할 수 있어요"),
+    INVALID_IMAGE_URL(HttpStatus.BAD_REQUEST, "업로드한 사진 주소가 아니에요. 사진을 먼저 올려 주세요"),
+    TRAVEL_PHOTO_NOT_FOUND(HttpStatus.NOT_FOUND, "여행 사진을 찾을 수 없어요"),
+    TRAVEL_PHOTO_REGION_MISMATCH(HttpStatus.BAD_REQUEST, "이 지역에 등록된 사진만 대표 사진으로 고를 수 있어요"),
 
     // 파일 업로드
     FILE_EMPTY(HttpStatus.BAD_REQUEST, "올릴 파일을 골라 주세요"),
