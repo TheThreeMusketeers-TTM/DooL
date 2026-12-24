@@ -24,6 +24,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Letter {
 
+    public static final int TITLE_MAX = 30;
     public static final int CONTENT_MAX = 1000;
 
     @Id
@@ -37,6 +38,9 @@ public class Letter {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "receiver_id", nullable = false)
     private User receiver;
+
+    @Column(nullable = false, length = TITLE_MAX)
+    private String title;
 
     @Column(nullable = false, length = CONTENT_MAX)
     private String content;
@@ -54,18 +58,19 @@ public class Letter {
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
-    private Letter(User sender, User receiver, String content, Item paper, LocalDateTime deliverAt, LocalDateTime now) {
+    private Letter(User sender, User receiver, String title, String content, Item paper, LocalDateTime deliverAt, LocalDateTime now) {
         this.sender = sender;
         this.receiver = receiver;
+        this.title = title;
         this.content = content;
         this.paper = paper;
         this.deliverAt = deliverAt;
         this.createdAt = now;
     }
 
-    public static Letter of(User sender, User receiver, String content, Item paper, LocalDateTime deliverAt,
+    public static Letter of(User sender, User receiver, String title, String content, Item paper, LocalDateTime deliverAt,
             LocalDateTime now) {
-        return new Letter(sender, receiver, content, paper, deliverAt, now);
+        return new Letter(sender, receiver, title, content, paper, deliverAt, now);
     }
 
     public void read(LocalDateTime now) {

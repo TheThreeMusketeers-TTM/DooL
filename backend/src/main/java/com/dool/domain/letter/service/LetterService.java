@@ -39,10 +39,12 @@ public class LetterService {
     /** 날짜를 정한 편지는 그날 0시에 도착한다 */
     @Transactional
     public SentLetterResponse send(Long userId, LetterRequest request) {
-        String content = request.content() == null ? "" : request.content().trim();
+        String title = trimmed(request.title());
+        String content = trimmed(request.content());
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDate deliverOn = request.deliverOn();
-        if (content.isEmpty() || content.length() > Letter.CONTENT_MAX
+        if (title.isEmpty() || title.length() > Letter.TITLE_MAX
+                || content.isEmpty() || content.length() > Letter.CONTENT_MAX
                 || (deliverOn != null && !deliverOn.isAfter(now.toLocalDate()))) {
             throw new BusinessException(ErrorCode.INVALID_INPUT);
         }
@@ -50,7 +52,7 @@ public class LetterService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_COUPLED));
         User partner = couple.partnerOf(userId);
         User me = couple.partnerOf(partner.getId());
-        Letter letter = letterRepository.save(Letter.of(me, partner, content, paperOf(couple, request.paper()),
+        Letter letter = letterRepository.save(Letter.of(me, partner, title, content, paperOf(couple, request.paper()),
                 deliverOn == null ? now : deliverOn.atStartOfDay(), now));
         return new SentLetterResponse(letter.getId(), letter.getDeliverAt());
     }
@@ -81,6 +83,10 @@ public class LetterService {
                 .orElseThrow(() -> new BusinessException(ErrorCode.LETTER_NOT_FOUND));
         letter.read(now);
         return LetterResponse.of(letter);
+    }
+
+    private static String trimmed(String text) {
+        return text == null ? "" : text.trim();
     }
 
     private Item paperOf(Couple couple, String code) {
