@@ -21,6 +21,7 @@ import DecorScreen from '../decor/DecorScreen.js'
 import CalendarScreen from '../calendar/CalendarScreen.js'
 import TravelScreen from '../travel/TravelScreen.js'
 import StudyScreen from '../study/StudyScreen.js'
+import OutsideScreen from '../outside/OutsideScreen.js'
 import { fetchStudyRoom } from '../../api/study.js'
 
 // 아직 만들지 않은 화면으로 가는 자리. 화면이 생기면 실제 이동으로 바꾼다.
@@ -39,7 +40,8 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [travelOpen, setTravelOpen] = useState(false)
   const [studyOpen, setStudyOpen] = useState(false)
-  const atHome = !ddayOpen && !shopTab && !coinOpen && !decorOpen && !calendarOpen && !travelOpen && !studyOpen
+  const [outsideOpen, setOutsideOpen] = useState(false)
+  const atHome = !ddayOpen && !shopTab && !coinOpen && !decorOpen && !calendarOpen && !travelOpen && !studyOpen && !outsideOpen
   const petCare = usePetCare(home.pet, setHome, { atHome, openSnackShop: () => setShopTab('snack') })
 
   // 홈에 들어올 때 디데이 · 코인 · 캐릭터 · 방을 서버 값으로 맞춘다. 상대가 꾸민 것도 이때 반영된다 (펫은 usePetCare)
@@ -54,6 +56,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
           startedOn: server.startedOn,
           ddayTitle: server.ddayTitle,
           coins: server.coins,
+          newLetters: server.newLetters,
           me: { ...cur.me, name: server.me.name ?? cur.me.name, character: server.me.character },
           partner: { ...cur.partner, name: server.partner.name ?? cur.partner.name, character: server.partner.character },
           room: { ...cur.room, ...server.room },
@@ -113,7 +116,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
             title={home.ddayTitle || defaultTitle}
             newLetters={home.newLetters}
             onPressDday={() => setDdayOpen(true)}
-            onPressLetters={() => goTo('집 앞')}
+            onPressLetters={() => setOutsideOpen(true)}
           />
         </View>
 
@@ -152,6 +155,37 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
         }}
         onPressNotifications={() => goTo('알림')}
         onClose={() => setStudyOpen(false)}
+      />
+
+      <OutsideScreen
+        visible={outsideOpen}
+        me={home.me}
+        pet={home.pet}
+        newLetters={home.newLetters}
+        coins={home.coins}
+        hasUnread={home.unreadNotifications > 0}
+        onUnreadLetters={(count) => setHome((cur) => ({ ...cur, newLetters: count }))}
+        onPressCoin={() => {
+          setOutsideOpen(false)
+          setShopTab('all')
+        }}
+        onPressBuyCoin={() => {
+          setOutsideOpen(false)
+          setCoinOpen(true)
+        }}
+        onPressNotifications={() => goTo('알림')}
+        onPressWrite={() => goTo('편지 쓰기')}
+        onPressTab={(tab) => {
+          if (tab.key === 'home') setOutsideOpen(false)
+          else if (tab.key === 'calendar') {
+            setOutsideOpen(false)
+            setCalendarOpen(true)
+          } else if (tab.key === 'travel') {
+            setOutsideOpen(false)
+            setTravelOpen(true)
+          } else goTo(tab.label)
+        }}
+        onClose={() => setOutsideOpen(false)}
       />
 
       <PetNameSheet visible={petCare.namingOpen} name={home.pet.name} onCancel={petCare.closeNaming} onSave={petCare.rename} />
