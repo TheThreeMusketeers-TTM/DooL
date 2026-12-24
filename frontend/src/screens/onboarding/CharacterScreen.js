@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
-import { BackHandler, Pressable, StyleSheet, View } from 'react-native'
+import { useState } from 'react'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { BODY_DEFAULTS, HAIR_COLORS, SKIN_COLORS, saveDecor } from '../../api/decor.js'
 import { Text, TextInput } from '../../components/AppText.js'
 import { PixelCharacter } from '../../components/pixel'
 import { colors } from '../../theme/colors.js'
+import { useHardwareBack } from '../../utils/useHardwareBack.js'
 import AuthButton from '../auth/AuthButton.js'
 import AuthLayout from '../auth/AuthLayout.js'
 import { authErrorMessage } from '../auth/authMessages.js'
@@ -75,14 +76,15 @@ function Swatches({ label, options, value, onChange }) {
 
 /**
  * @param {() => void} props.onBack 로그인 화면으로 (로그아웃은 부르는 쪽에서 한다)
- * @param {() => void} props.onDone 저장 성공
+ * @param {object|null} props.initial 처음에 보여 줄 선택. onDone으로 받은 값을 그대로 넘긴다
+ * @param {(made: object) => void} props.onDone 저장 성공. 고른 값을 돌려준다
  */
-export default function CharacterScreen({ onBack, onDone }) {
-  const [body, setBody] = useState('FEMALE')
-  const [pickedHair, setPickedHair] = useState(null) // 직접 고른 머리. 없으면 성별의 기본 머리
-  const [hairColor, setHairColor] = useState(HAIR_CHOICES[0].color)
-  const [skinColor, setSkinColor] = useState(SKIN_CHOICES[0].color)
-  const [nickname, setNickname] = useState('')
+export default function CharacterScreen({ initial, onBack, onDone }) {
+  const [body, setBody] = useState(initial?.body ?? 'FEMALE')
+  const [pickedHair, setPickedHair] = useState(initial?.pickedHair ?? null) // 직접 고른 머리. 없으면 성별의 기본 머리
+  const [hairColor, setHairColor] = useState(initial?.hairColor ?? HAIR_CHOICES[0].color)
+  const [skinColor, setSkinColor] = useState(initial?.skinColor ?? SKIN_CHOICES[0].color)
+  const [nickname, setNickname] = useState(initial?.nickname ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState(null)
 
@@ -93,15 +95,7 @@ export default function CharacterScreen({ onBack, onDone }) {
 
   // 저장하는 중에 나가면 저장이 끝난 뒤 화면이 엉뚱하게 넘어가서, 그동안은 뒤로 가지 않는다
   const back = () => !saving && onBack()
-  const backRef = useRef(back)
-  backRef.current = back
-  useEffect(() => {
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      backRef.current()
-      return true
-    })
-    return () => sub.remove()
-  }, [])
+  useHardwareBack(back)
 
   const submit = async () => {
     if (!trimmed || saving) return
@@ -109,7 +103,7 @@ export default function CharacterScreen({ onBack, onDone }) {
     setError(null)
     try {
       await saveDecor({ character: { nickname: trimmed, parts, colors: look } }, () => {})
-      onDone()
+      onDone({ body, pickedHair, hairColor, skinColor, nickname: trimmed })
     } catch (e) {
       setError(authErrorMessage(e))
       setSaving(false)

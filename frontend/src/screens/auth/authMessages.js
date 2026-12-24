@@ -8,6 +8,8 @@ const MESSAGES = {
   UNAUTHORIZED: '다시 로그인해 주세요',
   INVALID_TOKEN: '다시 로그인해 주세요',
   EXPIRED_TOKEN: '로그인이 만료됐어요. 다시 로그인해 주세요',
+  START_DATE_IN_FUTURE: '사귄 날은 오늘보다 뒤일 수 없어요',
+  ALREADY_COUPLED: '이미 커플로 연결돼 있어요. 앱을 다시 켜 주세요',
   SOCIAL_NOT_READY: '아직 준비 중이에요. 이메일로 시작해 주세요',
   INVALID_SOCIAL_TOKEN: '로그인 정보를 확인하지 못했어요. 다시 로그인해 주세요',
   SOCIAL_PROVIDER_ERROR: '로그인 서비스에 연결하지 못했어요. 잠시 후 다시 시도해 주세요',
