@@ -23,6 +23,7 @@ import TravelScreen from '../travel/TravelScreen.js'
 import StudyScreen from '../study/StudyScreen.js'
 import OutsideScreen from '../outside/OutsideScreen.js'
 import { fetchStudyRoom } from '../../api/study.js'
+import { MODAL_CLOSE_MS, NoticeContext } from '../notification/noticeContext.js'
 
 // 아직 만들지 않은 화면으로 가는 자리. 화면이 생기면 실제 이동으로 바꾼다.
 function goTo(screenName) {
@@ -41,6 +42,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
   const [travelOpen, setTravelOpen] = useState(false)
   const [studyOpen, setStudyOpen] = useState(false)
   const [outsideOpen, setOutsideOpen] = useState(false)
+  const [landing, setLanding] = useState(null) // 알림을 눌러 온 곳에서 바로 열 팝업: { to: 'mailbox' | 'cork', at }
   const atHome = !ddayOpen && !shopTab && !coinOpen && !decorOpen && !calendarOpen && !travelOpen && !studyOpen && !outsideOpen
   const petCare = usePetCare(home.pet, setHome, { atHome, openSnackShop: () => setShopTab('snack') })
 
@@ -56,6 +58,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
           startedOn: server.startedOn,
           ddayTitle: server.ddayTitle,
           coins: server.coins,
+          unreadNotifications: server.unreadNotifications,
           newLetters: server.newLetters,
           me: { ...cur.me, name: server.me.name ?? cur.me.name, character: server.me.character },
           partner: { ...cur.partner, name: server.partner.name ?? cur.partner.name, character: server.partner.character },
@@ -88,183 +91,213 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
       room: { ...cur.room, ...(furniture && { furniture }), ...(wall && { wall }), ...(floor && { floor }), ...(wallColor && { wallColor }), ...(floorColor && { floorColor }) },
     }))
 
+  const closeScreens = () => {
+    setStudyOpen(false)
+    setOutsideOpen(false)
+    setCalendarOpen(false)
+    setTravelOpen(false)
+  }
+
+  // 알림 종류에 맞는 화면으로 간다. 갈 화면이 없는 종류는 지금 화면에 남는다
+  const openNotice = ({ type }) => {
+    const target = { LETTER: 'outside', STUDY: 'study', BET: 'study', CALENDAR: 'calendar', PET: 'home', MISSION: 'home' }[type]
+    if (!target) return
+    const current = studyOpen ? 'study' : outsideOpen ? 'outside' : calendarOpen ? 'calendar' : travelOpen ? 'travel' : 'home'
+    const go = () => {
+      setLanding(type === 'LETTER' ? { to: 'mailbox', at: Date.now() } : type === 'BET' ? { to: 'cork', at: Date.now() } : null)
+      if (target === 'outside') setOutsideOpen(true)
+      if (target === 'study') setStudyOpen(true)
+      if (target === 'calendar') setCalendarOpen(true)
+    }
+    if (current === target || current === 'home') return go()
+    // 화면(Modal)을 닫으면서 바로 다른 화면을 열면 검은 화면이 남을 수 있어 닫힌 뒤에 연다
+    closeScreens()
+    setTimeout(go, MODAL_CLOSE_MS)
+  }
+  const setUnreadNotifications = (count) => setHome((cur) => ({ ...cur, unreadNotifications: count }))
+
   // 디데이 화면에서 저장한 값을 홈에 바로 반영한다
   const applyDdayChange = (changed) => setHome((cur) => ({ ...cur, ...changed }))
   const defaultTitle = `${home.me.name} ♥ ${home.partner.name}`
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <TopBar
-        coins={home.coins}
-        hasUnread={home.unreadNotifications > 0}
-        onPressCoin={() => setShopTab('all')}
-        onPressBuyCoin={() => setCoinOpen(true)}
-        onPressNotifications={() => goTo('알림')}
-      />
+    <NoticeContext.Provider value={{ onOpen: openNotice, onUnread: setUnreadNotifications }}>
+      <View style={[styles.screen, { paddingTop: insets.top }]}>
+        <TopBar
+          coins={home.coins}
+          hasUnread={home.unreadNotifications > 0}
+          onPressCoin={() => setShopTab('all')}
+          onPressBuyCoin={() => setCoinOpen(true)}
+        />
 
-      <RoomStage
-        home={home}
-        petEvent={petCare.petEvent}
-        onStudy={() => setStudyOpen(true)}
-        onPetPat={petCare.pat}
-        onPetSnack={petCare.snack}
-        onPetRename={petCare.openNaming}
-      >
-        <View style={styles.top}>
-          <InfoRow
-            dday={home.startedOn ? ddayCount(home.startedOn) : null}
-            title={home.ddayTitle || defaultTitle}
-            newLetters={home.newLetters}
-            onPressDday={() => setDdayOpen(true)}
-            onPressLetters={() => setOutsideOpen(true)}
-          />
-        </View>
+        <RoomStage
+          home={home}
+          petEvent={petCare.petEvent}
+          onStudy={() => {
+            setLanding(null)
+            setStudyOpen(true)
+          }}
+          onPetPat={petCare.pat}
+          onPetSnack={petCare.snack}
+          onPetRename={petCare.openNaming}
+        >
+          <View style={styles.top}>
+            <InfoRow
+              dday={home.startedOn ? ddayCount(home.startedOn) : null}
+              title={home.ddayTitle || defaultTitle}
+              newLetters={home.newLetters}
+              onPressDday={() => setDdayOpen(true)}
+              onPressLetters={() => {
+                setLanding(null)
+                setOutsideOpen(true)
+              }}
+            />
+          </View>
 
-        <View style={styles.bottom}>
-          <Pressable onPress={() => setDecorOpen(true)} style={styles.deco} accessibilityRole="button" accessibilityLabel="꾸미기">
-            <PixelIcon name="hanger" width={21} />
-            <Text style={styles.decoText}>꾸미기</Text>
-          </Pressable>
-          <MissionCard mission={home.mission} onPressAction={() => goTo('오늘의 미션')} />
-        </View>
-      </RoomStage>
+          <View style={styles.bottom}>
+            <Pressable onPress={() => setDecorOpen(true)} style={styles.deco} accessibilityRole="button" accessibilityLabel="꾸미기">
+              <PixelIcon name="hanger" width={21} />
+              <Text style={styles.decoText}>꾸미기</Text>
+            </Pressable>
+            <MissionCard mission={home.mission} onPressAction={() => goTo('오늘의 미션')} />
+          </View>
+        </RoomStage>
 
-      <TabBar
-        current="home"
-        onPressTab={(tab) => {
-          if (tab.key === 'calendar') setCalendarOpen(true)
-          else if (tab.key === 'travel') setTravelOpen(true)
-          else if (tab.key !== 'home') goTo(tab.label)
-        }}
-      />
+        <TabBar
+          current="home"
+          onPressTab={(tab) => {
+            if (tab.key === 'calendar') setCalendarOpen(true)
+            else if (tab.key === 'travel') setTravelOpen(true)
+            else if (tab.key !== 'home') goTo(tab.label)
+          }}
+        />
 
-      <StudyScreen
-        visible={studyOpen}
-        me={home.me}
-        partner={home.partner}
-        pet={home.pet}
-        coins={home.coins}
-        hasUnread={home.unreadNotifications > 0}
-        onPressCoin={() => {
-          setStudyOpen(false)
-          setShopTab('all')
-        }}
-        onPressBuyCoin={() => {
-          setStudyOpen(false)
-          setCoinOpen(true)
-        }}
-        onPressNotifications={() => goTo('알림')}
-        onClose={() => setStudyOpen(false)}
-      />
+        <StudyScreen
+          visible={studyOpen}
+          startWithCork={landing?.to === 'cork' && landing.at}
+          me={home.me}
+          partner={home.partner}
+          pet={home.pet}
+          coins={home.coins}
+          hasUnread={home.unreadNotifications > 0}
+          onPressCoin={() => {
+            setStudyOpen(false)
+            setShopTab('all')
+          }}
+          onPressBuyCoin={() => {
+            setStudyOpen(false)
+            setCoinOpen(true)
+          }}
+          onClose={() => setStudyOpen(false)}
+        />
 
-      <OutsideScreen
-        visible={outsideOpen}
-        partner={home.partner}
-        pet={home.pet}
-        newLetters={home.newLetters}
-        coins={home.coins}
-        hasUnread={home.unreadNotifications > 0}
-        onUnreadLetters={(count) => setHome((cur) => ({ ...cur, newLetters: count }))}
-        onPressCoin={() => {
-          setOutsideOpen(false)
-          setShopTab('all')
-        }}
-        onPressBuyCoin={() => {
-          setOutsideOpen(false)
-          setCoinOpen(true)
-        }}
-        onPressNotifications={() => goTo('알림')}
-        onPressTab={(tab) => {
-          if (tab.key === 'home') setOutsideOpen(false)
-          else if (tab.key === 'calendar') {
+        <OutsideScreen
+          visible={outsideOpen}
+          startWithBox={landing?.to === 'mailbox' && landing.at}
+          partner={home.partner}
+          pet={home.pet}
+          newLetters={home.newLetters}
+          coins={home.coins}
+          hasUnread={home.unreadNotifications > 0}
+          onUnreadLetters={(count) => setHome((cur) => ({ ...cur, newLetters: count }))}
+          onPressCoin={() => {
             setOutsideOpen(false)
-            setCalendarOpen(true)
-          } else if (tab.key === 'travel') {
+            setShopTab('all')
+          }}
+          onPressBuyCoin={() => {
             setOutsideOpen(false)
-            setTravelOpen(true)
-          } else goTo(tab.label)
-        }}
-        onClose={() => setOutsideOpen(false)}
-      />
+            setCoinOpen(true)
+          }}
+          onPressTab={(tab) => {
+            if (tab.key === 'home') setOutsideOpen(false)
+            else if (tab.key === 'calendar') {
+              setOutsideOpen(false)
+              setCalendarOpen(true)
+            } else if (tab.key === 'travel') {
+              setOutsideOpen(false)
+              setTravelOpen(true)
+            } else goTo(tab.label)
+          }}
+          onClose={() => setOutsideOpen(false)}
+        />
 
-      <PetNameSheet visible={petCare.namingOpen} name={home.pet.name} onCancel={petCare.closeNaming} onSave={petCare.rename} />
+        <PetNameSheet visible={petCare.namingOpen} name={home.pet.name} onCancel={petCare.closeNaming} onSave={petCare.rename} />
 
-      <DdayScreen
-        visible={ddayOpen}
-        onClose={() => setDdayOpen(false)}
-        startedOn={home.startedOn}
-        title={home.ddayTitle}
-        defaultTitle={defaultTitle}
-        onChange={applyDdayChange}
-      />
+        <DdayScreen
+          visible={ddayOpen}
+          onClose={() => setDdayOpen(false)}
+          startedOn={home.startedOn}
+          title={home.ddayTitle}
+          defaultTitle={defaultTitle}
+          onChange={applyDdayChange}
+        />
 
-      <ShopScreen
-        visible={shopTab != null}
-        initialTab={shopTab ?? 'all'}
-        coins={home.coins}
-        snacks={home.pet.snacks}
-        onChange={applyWallet}
-        onClose={() => setShopTab(null)}
-      />
-      <DecorScreen
-        visible={decorOpen}
-        me={home.me}
-        partner={home.partner}
-        pet={home.pet}
-        room={home.room}
-        coins={home.coins}
-        snacks={home.pet.snacks}
-        onWalletChange={applyWallet}
-        onSave={applyDecor}
-        onClose={() => setDecorOpen(false)}
-      />
-      <CoinScreen visible={coinOpen} coins={home.coins} onChange={applyWallet} onClose={() => setCoinOpen(false)} />
-      <CalendarScreen
-        visible={calendarOpen}
-        startedOn={home.startedOn}
-        coins={home.coins}
-        hasUnread={home.unreadNotifications > 0}
-        onPressCoin={() => {
-          setCalendarOpen(false)
-          setShopTab('all')
-        }}
-        onPressBuyCoin={() => {
-          setCalendarOpen(false)
-          setCoinOpen(true)
-        }}
-        onPressNotifications={() => goTo('알림')}
-        onPressTab={(tab) => {
-          if (tab.key === 'home') setCalendarOpen(false)
-          else if (tab.key === 'travel') {
+        <ShopScreen
+          visible={shopTab != null}
+          initialTab={shopTab ?? 'all'}
+          coins={home.coins}
+          snacks={home.pet.snacks}
+          onChange={applyWallet}
+          onClose={() => setShopTab(null)}
+        />
+        <DecorScreen
+          visible={decorOpen}
+          me={home.me}
+          partner={home.partner}
+          pet={home.pet}
+          room={home.room}
+          coins={home.coins}
+          snacks={home.pet.snacks}
+          onWalletChange={applyWallet}
+          onSave={applyDecor}
+          onClose={() => setDecorOpen(false)}
+        />
+        <CoinScreen visible={coinOpen} coins={home.coins} onChange={applyWallet} onClose={() => setCoinOpen(false)} />
+        <CalendarScreen
+          visible={calendarOpen}
+          startedOn={home.startedOn}
+          coins={home.coins}
+          hasUnread={home.unreadNotifications > 0}
+          onPressCoin={() => {
             setCalendarOpen(false)
-            setTravelOpen(true)
-          } else if (tab.key !== 'calendar') goTo(tab.label)
-        }}
-        onClose={() => setCalendarOpen(false)}
-      />
-      <TravelScreen
-        visible={travelOpen}
-        coins={home.coins}
-        hasUnread={home.unreadNotifications > 0}
-        onPressCoin={() => {
-          setTravelOpen(false)
-          setShopTab('all')
-        }}
-        onPressBuyCoin={() => {
-          setTravelOpen(false)
-          setCoinOpen(true)
-        }}
-        onPressNotifications={() => goTo('알림')}
-        onPressTab={(tab) => {
-          if (tab.key === 'home') setTravelOpen(false)
-          else if (tab.key === 'calendar') {
+            setShopTab('all')
+          }}
+          onPressBuyCoin={() => {
+            setCalendarOpen(false)
+            setCoinOpen(true)
+          }}
+          onPressTab={(tab) => {
+            if (tab.key === 'home') setCalendarOpen(false)
+            else if (tab.key === 'travel') {
+              setCalendarOpen(false)
+              setTravelOpen(true)
+            } else if (tab.key !== 'calendar') goTo(tab.label)
+          }}
+          onClose={() => setCalendarOpen(false)}
+        />
+        <TravelScreen
+          visible={travelOpen}
+          coins={home.coins}
+          hasUnread={home.unreadNotifications > 0}
+          onPressCoin={() => {
             setTravelOpen(false)
-            setCalendarOpen(true)
-          } else if (tab.key !== 'travel') goTo(tab.label)
-        }}
-        onClose={() => setTravelOpen(false)}
-      />
-    </View>
+            setShopTab('all')
+          }}
+          onPressBuyCoin={() => {
+            setTravelOpen(false)
+            setCoinOpen(true)
+          }}
+          onPressTab={(tab) => {
+            if (tab.key === 'home') setTravelOpen(false)
+            else if (tab.key === 'calendar') {
+              setTravelOpen(false)
+              setCalendarOpen(true)
+            } else if (tab.key !== 'travel') goTo(tab.label)
+          }}
+          onClose={() => setTravelOpen(false)}
+        />
+      </View>
+    </NoticeContext.Provider>
   )
 }
 

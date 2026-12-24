@@ -19,7 +19,7 @@ import { OUTSIDE_SPOTS } from './outsideShapes.js'
 const BOX = 160 // 말풍선·숫자를 가운데 맞추는 칸의 폭
 
 /** 집 앞. 우체통에서 편지를 읽고, 편지 쓰기로 간다 */
-export default function OutsideScreen({ visible, partner, pet, newLetters, coins, hasUnread, onUnreadLetters, onPressCoin, onPressBuyCoin, onPressNotifications, onPressTab, onClose }) {
+export default function OutsideScreen({ visible, partner, pet, newLetters, coins, hasUnread, onUnreadLetters, onPressCoin, onPressBuyCoin, onPressTab, onClose, startWithBox }) {
   const insets = useSafeAreaInsets()
   const [mailbox, setMailbox] = useState(null)
   const [failed, setFailed] = useState(false)
@@ -39,6 +39,10 @@ export default function OutsideScreen({ visible, partner, pet, newLetters, coins
       .then(setMailbox)
       .catch(() => setFailed(true))
   }, [])
+
+  useEffect(() => {
+    if (visible && startWithBox) setBoxOpen(true)
+  }, [visible, startWithBox])
 
   useEffect(() => {
     if (visible) load()
@@ -132,7 +136,7 @@ export default function OutsideScreen({ visible, partner, pet, newLetters, coins
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={goBack}>
       <View style={[styles.screen, { paddingTop: insets.top }]}>
-        <TopBar coins={coins} hasUnread={hasUnread} onPressCoin={onPressCoin} onPressBuyCoin={onPressBuyCoin} onPressNotifications={onPressNotifications} />
+        <TopBar coins={coins} hasUnread={hasUnread} onPressCoin={onPressCoin} onPressBuyCoin={onPressBuyCoin} />
 
         <View style={styles.stage}>
           <OutsideScene pet={pet} hasMail={unread > 0} onPressMailbox={openBox} onPressPet={tapPet} overlay={overlay} />
