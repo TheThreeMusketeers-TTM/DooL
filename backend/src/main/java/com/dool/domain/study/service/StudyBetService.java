@@ -2,6 +2,8 @@ package com.dool.domain.study.service;
 
 import com.dool.domain.couple.entity.Couple;
 import com.dool.domain.couple.repository.CoupleRepository;
+import com.dool.domain.notification.entity.NotificationType;
+import com.dool.domain.notification.service.NotificationService;
 import com.dool.domain.study.dto.BetResponse;
 import com.dool.domain.study.entity.StudyBet;
 import com.dool.domain.study.entity.StudySession;
@@ -33,6 +35,7 @@ public class StudyBetService {
     private final StudyBetRepository studyBetRepository;
     private final StudySessionRepository studySessionRepository;
     private final CoupleRepository coupleRepository;
+    private final NotificationService notificationService;
     private final Clock clock;
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -65,6 +68,9 @@ public class StudyBetService {
         long second = weekSeconds(couple.getUser2(), bet.getWeekStart(), now);
         User loser = first == second ? null : first < second ? couple.getUser1() : couple.getUser2();
         bet.settle(loser, now);
+        for (User user : List.of(couple.getUser1(), couple.getUser2())) {
+            notificationService.send(user, NotificationType.BET, "지난 내기 결과가 나왔어요", bet.getId());
+        }
     }
 
     private long weekSeconds(User user, LocalDate weekStart, LocalDateTime now) {

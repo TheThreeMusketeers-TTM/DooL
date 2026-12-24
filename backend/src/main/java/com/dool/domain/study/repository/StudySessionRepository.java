@@ -14,6 +14,8 @@ public interface StudySessionRepository extends JpaRepository<StudySession, Long
 
     List<StudySession> findByUserId(Long userId);
 
+    boolean existsByUserIdAndStartedAtGreaterThanEqual(Long userId, LocalDateTime from);
+
     /** from 뒤까지 걸쳐 있는 기록 (진행 중 포함) */
     @Query("select s from StudySession s where s.user.id = :userId and (s.endedAt is null or s.endedAt > :from)")
     List<StudySession> findEndingAfter(@Param("userId") Long userId, @Param("from") LocalDateTime from);

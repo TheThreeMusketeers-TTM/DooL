@@ -8,6 +8,8 @@ import com.dool.domain.letter.dto.MailboxResponse;
 import com.dool.domain.letter.dto.SentLetterResponse;
 import com.dool.domain.letter.entity.Letter;
 import com.dool.domain.letter.repository.LetterRepository;
+import com.dool.domain.notification.entity.NotificationType;
+import com.dool.domain.notification.service.NotificationService;
 import com.dool.domain.shop.entity.Item;
 import com.dool.domain.shop.entity.ItemCategory;
 import com.dool.domain.shop.repository.CoupleItemRepository;
@@ -34,6 +36,7 @@ public class LetterService {
     private final CoupleRepository coupleRepository;
     private final ItemRepository itemRepository;
     private final CoupleItemRepository coupleItemRepository;
+    private final NotificationService notificationService;
     private final Clock clock;
 
     /** 날짜를 정한 편지는 그날 0시에 도착한다 */
@@ -54,6 +57,9 @@ public class LetterService {
         User me = couple.partnerOf(partner.getId());
         Letter letter = letterRepository.save(Letter.of(me, partner, title, content, paperOf(couple, request.paper()),
                 deliverOn == null ? now : deliverOn.atStartOfDay(), now));
+        String sender = me.getNickname() == null ? "상대" : me.getNickname() + "님";
+        notificationService.send(partner, NotificationType.LETTER, sender + "의 편지가 도착했어요", letter.getId(),
+                letter.getDeliverAt());
         return new SentLetterResponse(letter.getId(), letter.getDeliverAt());
     }
 

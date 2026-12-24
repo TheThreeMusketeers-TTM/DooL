@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.dool.domain.couple.repository.CoupleRepository;
+import com.dool.domain.notification.repository.NotificationRepository;
 import com.dool.domain.couple.repository.InviteCodeRepository;
 import com.dool.domain.pet.repository.PetRepository;
 import com.dool.domain.study.repository.StudySessionRepository;
@@ -55,12 +56,16 @@ class StudyConcurrencyTest {
     private StudySessionRepository studySessionRepository;
 
     @Autowired
+    private NotificationRepository notificationRepository;
+
+    @Autowired
     private JwtProvider jwtProvider;
 
     private MockMvc mockMvc;
 
     @AfterEach
     void cleanUp() {
+        notificationRepository.deleteAllInBatch();
         studySessionRepository.deleteAllInBatch();
         petRepository.deleteAllInBatch();
         inviteCodeRepository.deleteAllInBatch();
