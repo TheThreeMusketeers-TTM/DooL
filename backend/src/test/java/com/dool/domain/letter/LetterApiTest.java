@@ -75,6 +75,7 @@ class LetterApiTest {
         long id = idOf(write(minji, "  안녕  ", null, null));
 
         mailbox(junho).andExpect(jsonPath("$.unread[*].content", contains("안녕")))
+                .andExpect(jsonPath("$.unread[0].title").value("제목"))
                 .andExpect(jsonPath("$.unread[0].paper").value(nullValue()));
         mailbox(minji).andExpect(jsonPath("$.unread", hasSize(0)));
         home(junho).andExpect(jsonPath("$.newLetters").value(1));
@@ -114,6 +115,12 @@ class LetterApiTest {
     }
 
     @Test
+    void 제목이_없거나_너무_길면_보낼_수_없다() throws Exception {
+        write(minji, "  ", "안녕", null, null).andExpect(status().isBadRequest());
+        write(minji, "가".repeat(31), "안녕", null, null).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void 빈_편지와_오늘_이전_날짜는_보낼_수_없다() throws Exception {
         write(minji, "   ", null, null).andExpect(status().isBadRequest());
         write(minji, "가".repeat(1001), null, null).andExpect(status().isBadRequest());
@@ -128,7 +135,12 @@ class LetterApiTest {
     }
 
     private ResultActions write(User user, String content, String paper, LocalDate deliverOn) throws Exception {
-        String body = "{\"content\":\"" + content + "\""
+        return write(user, "제목", content, paper, deliverOn);
+    }
+
+    private ResultActions write(User user, String title, String content, String paper, LocalDate deliverOn)
+            throws Exception {
+        String body = "{\"title\":\"" + title + "\",\"content\":\"" + content + "\""
                 + (paper == null ? "" : ",\"paper\":\"" + paper + "\"")
                 + (deliverOn == null ? "" : ",\"deliverOn\":\"" + deliverOn + "\"") + "}";
         return send(user, post("/api/letters").contentType(MediaType.APPLICATION_JSON).content(body));

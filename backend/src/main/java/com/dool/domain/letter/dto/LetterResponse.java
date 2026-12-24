@@ -7,13 +7,15 @@ import java.time.LocalDateTime;
 public record LetterResponse(
         Long id,
         String senderNickname,
+        String title,
         String content,
         String paper,
         LocalDateTime deliveredAt,
         LocalDateTime readAt) {
 
     public static LetterResponse of(Letter letter) {
-        return new LetterResponse(letter.getId(), letter.getSender().getNickname(), letter.getContent(),
+        return new LetterResponse(letter.getId(), letter.getSender().getNickname(),
+                letter.getTitle(), letter.getContent(),
                 letter.getPaper() == null ? null : letter.getPaper().getCode(), letter.getDeliverAt(),
                 letter.getReadAt());
     }
