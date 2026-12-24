@@ -139,6 +139,33 @@ public class TravelLog {
     }
 
     /**
+     * 수정 후에도 지정한 photoId가 이 기록에 그대로 유지되는지 미리 계산한다.
+     * 수정 시 지역 대표 사진(travel_region_covers) 외래키 충돌을 막기 위해 orphanRemoval 전에 검사할 때 쓴다.
+     */
+    public boolean willKeepPhoto(Long photoId, List<String> nextUrls) {
+        if (photoId == null || nextUrls == null || nextUrls.isEmpty()) {
+            return false;
+        }
+        Map<String, Deque<TravelPhoto>> existingByUrl = new HashMap<>();
+        for (TravelPhoto photo : this.photos) {
+            existingByUrl.computeIfAbsent(photo.getPhotoUrl(), k -> new ArrayDeque<>()).addLast(photo);
+        }
+        for (String rawUrl : nextUrls) {
+            if (rawUrl == null || rawUrl.isBlank()) {
+                continue;
+            }
+            Deque<TravelPhoto> candidates = existingByUrl.get(rawUrl.trim());
+            if (candidates != null && !candidates.isEmpty()) {
+                TravelPhoto reused = candidates.removeFirst();
+                if (photoId.equals(reused.getId())) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    /**
      * 수정 시 기존에 남아 있는 사진은 엔티티(id)를 유지한 채 sort_order만 갱신한다.
      * 추후 지역 대표 사진(DL-67)이 특정 photoId를 참조할 때도 글 수정만으로 연결이 끊어지지 않도록 한다.
      */

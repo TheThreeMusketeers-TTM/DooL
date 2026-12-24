@@ -63,3 +63,6 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+
+# 안티그래비티 로컬 룰 파일
+GEMINI.md
