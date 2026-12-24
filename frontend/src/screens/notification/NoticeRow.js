@@ -27,7 +27,7 @@ export default function NoticeRow({ item, onPress, onLongPress, selecting, selec
     >
       {selecting && <View style={[styles.check, selected && styles.checked]}>{selected && <Text style={styles.mark}>✓</Text>}</View>}
       <View style={[styles.chip, compact && styles.chipSmall, { backgroundColor: tint }]}>
-        <PixelIcon name={icon} width={compact ? 14 : 20} />
+        <PixelIcon name={icon} width={compact ? 17 : 20} />
       </View>
       <View style={styles.text}>
         <Text style={[styles.label, compact && styles.labelSmall]}>
@@ -53,9 +53,9 @@ const styles = StyleSheet.create({
   label: { fontSize: 11, color: colors.muted },
   message: { fontSize: 14, lineHeight: 20, color: colors.text },
   seen: { color: colors.muted },
-  rowSmall: { gap: 9, paddingHorizontal: 12, paddingVertical: 8 },
-  chipSmall: { width: 28, height: 28, borderRadius: 14 },
-  labelSmall: { fontSize: 9 },
-  messageSmall: { fontSize: 12, lineHeight: 16 },
+  rowSmall: { gap: 11, paddingHorizontal: 16, paddingVertical: 11 },
+  chipSmall: { width: 34, height: 34, borderRadius: 17 },
+  labelSmall: { fontSize: 10 },
+  messageSmall: { fontSize: 13, lineHeight: 18 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.danger },
 })
