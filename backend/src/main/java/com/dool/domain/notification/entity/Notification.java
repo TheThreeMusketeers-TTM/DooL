@@ -48,6 +48,9 @@ public class Notification {
 
     private LocalDateTime readAt;
 
+    /** 푸시를 처리한 시각. 설정 때문에 안 보낸 것도 적는다 */
+    private LocalDateTime pushedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -62,6 +65,10 @@ public class Notification {
     public static Notification of(User user, NotificationType type, String message, Long targetId,
             LocalDateTime createdAt) {
         return new Notification(user, type, message, targetId, createdAt);
+    }
+
+    public void pushed(LocalDateTime now) {
+        pushedAt = now;
     }
 
     public void read(LocalDateTime now) {
