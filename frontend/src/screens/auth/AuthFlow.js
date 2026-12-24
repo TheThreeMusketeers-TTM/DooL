@@ -13,11 +13,13 @@ import TermsScreen from './TermsScreen.js'
 //          └ 이메일로 가입하기 ─────────▶ onFinish('CHARACTER')
 
 /**
+ * @param {'LOGIN'|'TERMS'} props.initialScreen 처음 보여 줄 화면. 약관 동의 전에 앱을 껐다 켠 사람은 TERMS부터
+ * @param {string} props.initialProvider TERMS부터 시작할 때 가입한 방법
  * @param {(step: 'CHARACTER'|'COUPLE'|'HOME') => void} props.onFinish 로그인 완료. 캐릭터 만들기 / 커플 연결 / 홈
  */
-export default function AuthFlow({ onFinish }) {
-  const [screen, setScreen] = useState('LOGIN') // LOGIN | EMAIL_LOGIN | SIGNUP | TERMS
-  const [provider, setProvider] = useState(null) // 약관 화면 안내용
+export default function AuthFlow({ initialScreen = 'LOGIN', initialProvider = null, onFinish }) {
+  const [screen, setScreen] = useState(initialScreen) // LOGIN | EMAIL_LOGIN | SIGNUP | TERMS
+  const [provider, setProvider] = useState(initialProvider) // 약관 화면 안내용
 
   const goLogin = () => setScreen('LOGIN')
 

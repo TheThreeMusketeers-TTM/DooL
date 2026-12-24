@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native'
+import { Animated, Easing, StyleSheet, View } from 'react-native'
 import Svg, { Ellipse, Path } from 'react-native-svg'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
 import { colors } from '../../theme/colors.js'
+import { useReduceMotion } from '../../utils/useReduceMotion.js'
 import DesignPeng, { DESIGN_PENG_HEIGHT, DESIGN_PENG_WIDTH } from './DesignPeng.js'
 
 // 로그인 화면 가운데 장면: 두 캐릭터 사이에서 알이 흔들리다 금이 가고, 작은 펭펭 → 큰 펭펭으로 자란다.
@@ -107,16 +108,6 @@ function frames(value, keyframes, easing = LINEAR, unit = '') {
 
 /** 단계가 바뀔 때 새 그림이 start%에 살짝 통통 튀며 커지는 크기 키프레임 */
 const bounceIn = (start) => ({ 0: 0.6, [start]: 0.6, [start + 3]: 1.15, [start + 5]: 0.95, [start + 7]: 1, 100: 1 })
-
-function useReduceMotion() {
-  const [reduce, setReduce] = useState(false)
-  useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled().then(setReduce).catch(() => {})
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setReduce)
-    return () => sub.remove()
-  }, [])
-  return reduce
-}
 
 function useLoop(duration, run) {
   const value = useRef(new Animated.Value(0)).current
