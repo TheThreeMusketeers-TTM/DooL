@@ -45,7 +45,7 @@ export default function TravelScreen({
   showTabBar = true,
   onPressCoin,
   onPressBuyCoin,
-  onPressNotifications,
+ 
   onPressTab,
   onPressViewRegionLogs,
   onPressAddRegionLog,
@@ -216,7 +216,6 @@ export default function TravelScreen({
           hasUnread={hasUnread}
           onPressCoin={onPressCoin ?? fallbackAction('상점')}
           onPressBuyCoin={onPressBuyCoin ?? fallbackAction('코인 충전')}
-          onPressNotifications={onPressNotifications ?? fallbackAction('알림')}
         />
       )}
 

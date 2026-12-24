@@ -39,7 +39,7 @@ function timerTags(study, at) {
 }
 
 /** 공부방. 공부하는 동안에는 화면 전체가 타이머로 바뀌고 다른 화면으로 갈 수 없다 */
-export default function StudyScreen({ visible, me, partner, pet, coins, hasUnread, onPressCoin, onPressBuyCoin, onPressNotifications, onClose }) {
+export default function StudyScreen({ visible, me, partner, pet, coins, hasUnread, onPressCoin, onPressBuyCoin, onClose, startWithCork }) {
   const insets = useSafeAreaInsets()
   const study = useStudy(visible)
   const [bubble, setBubble] = useState(null)
@@ -53,6 +53,10 @@ export default function StudyScreen({ visible, me, partner, pet, coins, hasUnrea
   useEffect(() => {
     Animated.timing(dim, { toValue: focus ? 1 : 0, duration: FADE_MS, useNativeDriver: true }).start()
   }, [dim, focus])
+
+  useEffect(() => {
+    if (visible && startWithCork) setCorkOpen(true)
+  }, [visible, startWithCork])
 
   useEffect(() => {
     if (!visible) {
@@ -110,7 +114,7 @@ export default function StudyScreen({ visible, me, partner, pet, coins, hasUnrea
         <Animated.View style={[StyleSheet.absoluteFill, styles.night, { opacity: dim }]} pointerEvents="none" />
 
         <Animated.View style={{ opacity: light }} pointerEvents={focus ? 'none' : 'auto'}>
-          <TopBar coins={coins} hasUnread={hasUnread} onPressCoin={onPressCoin} onPressBuyCoin={onPressBuyCoin} onPressNotifications={onPressNotifications} />
+          <TopBar coins={coins} hasUnread={hasUnread} onPressCoin={onPressCoin} onPressBuyCoin={onPressBuyCoin} />
         </Animated.View>
 
         <View style={styles.stage}>
