@@ -3,14 +3,14 @@ import { Animated, Easing, Pressable, ScrollView, StyleSheet, View, useWindowDim
 import { Text } from '../../components/AppText.js'
 import PixelCanvas from '../../components/pixel/PixelCanvas.js'
 import { colors } from '../../theme/colors.js'
-import { LETTER_PAPER, stretchLetter } from '../../pixel/letterPaper.js'
+import { LETTER_PAPER, TITLE_LIFT } from '../../pixel/letterPaper.js'
 import { LETTER_SPRITES } from '../../pixel/sprites.js'
-import { usePixelImage } from '../../pixel/useComposedImage.js'
-import { monthDay, signature } from './letterDate.js'
+import { monthDay } from './letterDate.js'
 import { paperKey } from './paperKey.js'
+import useLetterPaper from './useLetterPaper.js'
 
 /** 읽는 중인 편지. 지금 화면 위에 편지지 한 장만 떠오른다. 바깥을 누르면 닫힌다 */
-export default function LetterView({ letter, to, onClose }) {
+export default function LetterView({ letter, onClose }) {
   const window = useWindowDimensions()
   const width = Math.min(window.width - 48, 340)
   const scale = width / LETTER_PAPER.width
@@ -19,12 +19,9 @@ export default function LetterView({ letter, to, onClose }) {
   const key = paperKey(letter.paper)
   const paper = LETTER_SPRITES[key]
   const [textLines, setTextLines] = useState(0)
-  const lines = Math.max(minLines, textLines + 2) // 마지막 두 줄은 빈 줄과 보낸 사람
-  const next = usePixelImage(`letter|${key}|${lines}`, [paper.source], ([art]) => stretchLetter(art, lines))
-  // 긴 편지는 줄 수를 잰 뒤 늘린 그림으로 바뀐다. 그 사이에 종이가 사라지지 않게 앞 그림을 쥐고 있는다
-  const last = useRef(null)
-  if (next) last.current = next
-  const image = last.current
+  // textLines는 내용만 센 값. 첫 줄은 제목, 마지막 두 줄은 빈 줄과 날짜
+  const lines = Math.max(minLines, textLines + 3)
+  const image = useLetterPaper(key, lines)
 
   // 그림과 글이 모두 준비된 뒤에 떠오른다
   const ready = !!image && textLines > 0
@@ -53,12 +50,14 @@ export default function LetterView({ letter, to, onClose }) {
           <View style={{ width, height }}>
             {image && <PixelCanvas image={image} width={image.width()} height={image.height()} scale={scale} />}
             <View style={[styles.writing, { top: top * scale, left: textX * scale, width: (textRight - textX) * scale }]}>
-              <Text style={line} allowFontScaling={false} onTextLayout={(e) => setTextLines(e.nativeEvent.lines.length)}>
-                <Text style={styles.title}>{letter.title}</Text>
-                {`\n${to}에게\n${letter.content}`}
+              <Text style={[line, { fontSize: band * scale * 0.6, marginTop: -TITLE_LIFT * scale, marginBottom: TITLE_LIFT * scale }]} numberOfLines={1} adjustsFontSizeToFit allowFontScaling={false}>
+                {letter.title}
               </Text>
-              <Text style={[line, styles.sign, { top: (lines - 1 - textLines) * band * scale }]} allowFontScaling={false}>
-                {monthDay(letter.deliveredAt)}, {signature(letter.senderNickname)}
+              <Text style={line} allowFontScaling={false} onTextLayout={(e) => setTextLines(e.nativeEvent.lines.length)}>
+                {letter.content}
+              </Text>
+              <Text style={[line, styles.sign, { top: (lines - 2 - textLines) * band * scale }]} allowFontScaling={false}>
+                {monthDay(letter.deliveredAt)}
               </Text>
             </View>
           </View>
@@ -76,6 +75,5 @@ const styles = StyleSheet.create({
   close: { alignSelf: 'flex-end', width: 34, height: 34, marginBottom: 8, alignItems: 'center', justifyContent: 'center', borderRadius: 17, backgroundColor: colors.white },
   closeText: { fontSize: 15, color: colors.text2 },
   writing: { position: 'absolute' },
-  title: { color: colors.text },
   sign: { alignSelf: 'flex-end' },
 })

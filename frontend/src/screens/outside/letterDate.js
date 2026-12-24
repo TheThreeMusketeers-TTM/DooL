@@ -10,4 +10,3 @@ const closed = (name) => {
   return code >= 0 && code <= 11171 && code % 28 !== 0
 }
 export const subject = (name) => `${name}${closed(name) ? '이' : '가'}`
-export const signature = (name) => `${name}${closed(name) ? '이가' : '가'}`
