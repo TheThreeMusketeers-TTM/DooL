@@ -27,6 +27,8 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     Optional<Notification> findByIdAndUserIdAndCreatedAtLessThanEqual(Long id, Long userId, LocalDateTime now);
 
+    List<Notification> findByPushedAtIsNullAndCreatedAtLessThanEqual(LocalDateTime now);
+
     int countByUserIdAndReadAtIsNullAndCreatedAtLessThanEqual(Long userId, LocalDateTime now);
 
     @Modifying
