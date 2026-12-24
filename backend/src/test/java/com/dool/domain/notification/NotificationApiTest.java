@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.dool.domain.couple.entity.Couple;
 import com.dool.domain.couple.repository.CoupleRepository;
+import com.dool.domain.notification.entity.NotificationType;
 import com.dool.domain.notification.service.NotificationService;
 import com.dool.domain.pet.event.PetLeveledUpEvent;
 import com.dool.domain.user.entity.Provider;
@@ -85,9 +86,9 @@ class NotificationApiTest {
         letter(null);
         letter(TODAY.plusDays(3));
 
-        list(junho).andExpect(jsonPath("$", hasSize(1)))
-                .andExpect(jsonPath("$[0].type").value("LETTER"));
-        list(minji).andExpect(jsonPath("$", hasSize(0)));
+        list(junho).andExpect(jsonPath("$.items", hasSize(1)))
+                .andExpect(jsonPath("$.items[0].type").value("LETTER"));
+        list(minji).andExpect(jsonPath("$.items", hasSize(0)));
         home(junho).andExpect(jsonPath("$.unreadNotifications").value(1));
 
         long id = firstId(junho);
@@ -96,7 +97,7 @@ class NotificationApiTest {
 
         setNow(TODAY.plusDays(3).atTime(0, 0));
 
-        list(junho).andExpect(jsonPath("$", hasSize(2)));
+        list(junho).andExpect(jsonPath("$.items", hasSize(2)));
         home(junho).andExpect(jsonPath("$.unreadNotifications").value(1));
     }
 
@@ -113,6 +114,47 @@ class NotificationApiTest {
     }
 
     @Test
+    void 고른_알림만_지우고_남의_알림은_지우지_못한다() throws Exception {
+        letter(null);
+        letter(null);
+        long id = firstId(junho);
+
+        delete(minji, "[" + id + "]").andExpect(status().isNoContent());
+        list(junho).andExpect(jsonPath("$.items", hasSize(2)));
+
+        delete(junho, "[" + id + "]").andExpect(status().isNoContent());
+        list(junho).andExpect(jsonPath("$.items", hasSize(1)));
+        delete(junho, "[]").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 스무개씩_이어_받고_읽음으로_거른다() throws Exception {
+        for (int i = 0; i < 25; i++) {
+            notificationService.send(junho, NotificationType.LETTER, "알림 " + i, null);
+        }
+        String body = list(junho).andExpect(jsonPath("$.items", hasSize(20)))
+                .andExpect(jsonPath("$.hasNext").value(true))
+                .andExpect(jsonPath("$.unreadCount").value(25))
+                .andReturn().getResponse().getContentAsString();
+        String beforeAt = com.jayway.jsonpath.JsonPath.read(body, "$.items[19].createdAt");
+        int beforeId = com.jayway.jsonpath.JsonPath.read(body, "$.items[19].id");
+
+        // 앞쪽 것을 지워도 다음 묶음은 빠지지 않는다
+        delete(junho, "[" + firstId(junho) + "]");
+        send(junho, get("/api/notifications").param("beforeAt", beforeAt).param("beforeId", "" + beforeId))
+                .andExpect(jsonPath("$.items", hasSize(5)))
+                .andExpect(jsonPath("$.hasNext").value(false));
+
+        send(junho, post("/api/notifications/" + firstId(junho) + "/read"));
+        send(junho, get("/api/notifications").param("filter", "read")).andExpect(jsonPath("$.items", hasSize(1)));
+        send(junho, get("/api/notifications").param("filter", "unread"))
+                .andExpect(jsonPath("$.unreadCount").value(23));
+        send(junho, get("/api/notifications").param("type", "STUDY")).andExpect(jsonPath("$.items", hasSize(0)));
+        send(junho, get("/api/notifications").param("type", "LETTER")).andExpect(jsonPath("$.items", hasSize(20)));
+        send(junho, get("/api/notifications").param("filter", "x")).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void 상대의_공부는_하루_첫_번째만_알린다() throws Exception {
         for (int i = 0; i < 2; i++) {
             send(minji, post("/api/study/start")).andExpect(status().isOk());
@@ -120,8 +162,8 @@ class NotificationApiTest {
             send(minji, post("/api/study/stop")).andExpect(status().isOk());
         }
 
-        list(junho).andExpect(jsonPath("$[*].type", contains("STUDY")));
-        list(minji).andExpect(jsonPath("$", hasSize(0)));
+        list(junho).andExpect(jsonPath("$.items[*].type", contains("STUDY")));
+        list(minji).andExpect(jsonPath("$.items", hasSize(0)));
     }
 
     @Test
@@ -133,16 +175,16 @@ class NotificationApiTest {
         send(minji, get("/api/study/bet")).andExpect(status().isOk());
         send(junho, get("/api/study/bet")).andExpect(status().isOk());
 
-        list(minji).andExpect(jsonPath("$[*].type", contains("BET")));
-        list(junho).andExpect(jsonPath("$[*].type", contains("BET")));
+        list(minji).andExpect(jsonPath("$.items[*].type", contains("BET")));
+        list(junho).andExpect(jsonPath("$.items[*].type", contains("BET")));
     }
 
     @Test
     void 펫_레벨업은_두_사람에게_알린다() throws Exception {
         eventPublisher.publishEvent(new PetLeveledUpEvent(couple.getId(), 1L, 3));
 
-        list(minji).andExpect(jsonPath("$[0].message").value("펫이 Lv.3이 됐어요"));
-        list(junho).andExpect(jsonPath("$[*].type", contains("PET")));
+        list(minji).andExpect(jsonPath("$.items[0].message").value("펫이 Lv.3이 됐어요"));
+        list(junho).andExpect(jsonPath("$.items[*].type", contains("PET")));
     }
 
     @Test
@@ -152,7 +194,7 @@ class NotificationApiTest {
         setNow(TODAY.plusDays(31).atTime(4, 0));
         notificationService.deleteOld();
 
-        list(junho).andExpect(jsonPath("$", hasSize(0)));
+        list(junho).andExpect(jsonPath("$.items", hasSize(0)));
     }
 
     private void letter(LocalDate deliverOn) throws Exception {
@@ -162,13 +204,18 @@ class NotificationApiTest {
                 .andExpect(status().isCreated());
     }
 
+    private ResultActions delete(User user, String ids) throws Exception {
+        return send(user, post("/api/notifications/delete").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ids\":" + ids + "}"));
+    }
+
     private ResultActions list(User user) throws Exception {
         return send(user, get("/api/notifications")).andExpect(status().isOk());
     }
 
     private long firstId(User user) throws Exception {
         String body = list(user).andReturn().getResponse().getContentAsString();
-        return ((Number) com.jayway.jsonpath.JsonPath.read(body, "$[0].id")).longValue();
+        return ((Number) com.jayway.jsonpath.JsonPath.read(body, "$.items[0].id")).longValue();
     }
 
     private ResultActions home(User user) throws Exception {
