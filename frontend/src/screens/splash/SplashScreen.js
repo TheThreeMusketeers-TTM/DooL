@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
-import { Animated, Easing, Image, Pressable, StyleSheet, View } from 'react-native'
+import { useEffect, useState } from 'react'
+import { Animated, Image, Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Ellipse } from 'react-native-svg'
 import { Text } from '../../components/AppText.js'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
 import { colors } from '../../theme/colors.js'
 import { useReduceMotion } from '../../utils/useReduceMotion.js'
+import { useWave } from '../../utils/useWave.js'
 
 // 앱을 켜면 처음 보이는 화면. 크기와 간격은 디자인 "완전 최종 · 스플래시"(390×844) 값이다.
 
@@ -23,26 +24,6 @@ const shift = ({ x, y }) => ({ position: 'absolute', left: -x * SCALE, top: -y *
 const GROUND = { width: 300, height: 44 } // 바닥 타원
 
 const DOT_DELAYS_MS = [0, 250, 500]
-const easeInOut = Easing.inOut(Easing.ease)
-
-/** 0 → 1 → 0을 되풀이하는 값. run이 false면 0에 멈춰 있다 */
-function useWave(duration, run, delay = 0) {
-  const value = useRef(new Animated.Value(0)).current
-  useEffect(() => {
-    if (!run) {
-      value.setValue(0)
-      return undefined
-    }
-    const half = (toValue) => Animated.timing(value, { toValue, duration: duration / 2, easing: easeInOut, useNativeDriver: true })
-    const loop = Animated.loop(Animated.sequence([half(1), half(0)]))
-    const timer = setTimeout(() => loop.start(), delay)
-    return () => {
-      clearTimeout(timer)
-      loop.stop()
-    }
-  }, [value, duration, run, delay])
-  return value
-}
 
 function Character({ look, label }) {
   return (

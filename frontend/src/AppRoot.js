@@ -5,13 +5,15 @@ import AuthFlow from './screens/auth/AuthFlow.js'
 import { authErrorMessage } from './screens/auth/authMessages.js'
 import HomeScreen from './screens/home/HomeScreen.js'
 import CharacterScreen from './screens/onboarding/CharacterScreen.js'
+import StartDateScreen from './screens/onboarding/StartDateScreen.js'
 import ComingSoonScreen from './screens/splash/ComingSoonScreen.js'
 import SplashScreen from './screens/splash/SplashScreen.js'
 
 // 앱의 첫 화면을 고른다. 화면 이동 라이브러리가 정해지기 전이라 상태값(step)으로 화면만 바꾼다.
 //
-//   스플래시 ─▶ 로그인·약관(AuthFlow) ─▶ 캐릭터 만들기 ─▶ 커플 연결 ─▶ 홈
+//   스플래시 ─▶ 로그인·약관(AuthFlow) ─▶ 캐릭터 만들기 ─▶ 사귄 날짜 ─▶ 커플 연결 ─▶ 홈
 //            └ 이미 끝난 단계는 건너뛴다 (auth/startStep.js)
+// 사귄 날짜는 캐릭터를 만든 직후에만 보여 준다. 정했는지 서버에서 알 수 없어서, 앱을 다시 켜면 커플 연결로 간다.
 
 const SPLASH_MIN_MS = 1500 // 확인이 빨리 끝나도 화면에 보인 뒤 이만큼은 보여 준다
 const SHOWN_FALLBACK_MS = 3000 // 보였다는 신호가 오지 않아도 스플래시에 갇히지 않게 한다
@@ -25,6 +27,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 export default function AppRoot({ fontsReady }) {
   const [start, setStart] = useState(null) // 처음 갈 곳. null이면 아직 확인하는 중
   const [moved, setMoved] = useState(null) // 첫 화면 다음에 옮겨 간 곳
+  const [character, setCharacter] = useState(null) // 방금 만든 캐릭터. 사귄 날짜에서 뒤로 가면 다시 보여 준다
   const [shown, setShown] = useState(false) // 스플래시가 화면에 보이기 시작했는지
   const [waited, setWaited] = useState(false) // 보인 뒤 최소 시간이 지났는지
   const [held, setHeld] = useState(SPLASH_HOLD)
@@ -57,6 +60,7 @@ export default function AppRoot({ fontsReady }) {
   // 저장된 토큰을 지우고 로그인 화면으로. 다음에 앱을 켜도 로그인부터 시작한다
   const logout = async () => {
     await clearToken().catch(() => {})
+    setCharacter(null)
     setMoved('LOGIN')
   }
 
@@ -79,8 +83,19 @@ export default function AppRoot({ fontsReady }) {
     case 'TERMS':
       return <AuthFlow initialScreen={step} initialProvider={start.provider} onFinish={setMoved} />
     case 'CHARACTER':
-      return <CharacterScreen onBack={logout} onDone={() => setMoved('COUPLE')} />
-    // 진짜 화면이 생기면 바꾼다: 커플 연결 DL-39·40
+      return (
+        <CharacterScreen
+          initial={character}
+          onBack={logout}
+          onDone={(made) => {
+            setCharacter(made)
+            setMoved('START_DATE')
+          }}
+        />
+      )
+    case 'START_DATE':
+      return <StartDateScreen onBack={() => setMoved('CHARACTER')} onDone={() => setMoved('COUPLE')} />
+    // 진짜 화면이 생기면 바꾼다: 커플 연결 DL-40
     case 'COUPLE':
       return <ComingSoonScreen title="커플 연결" onNext={() => setMoved('HOME')} />
     default:

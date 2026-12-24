@@ -12,7 +12,7 @@ const FAKE_WRONG_PASSWORD = 'wrong1234'
 // 가짜 모드에서 로그인·가입한 사람: 방금 가입해서 캐릭터도 커플도 없다
 const FAKE_ME = { termsAgreed: true, hasCharacter: false, connected: false }
 // 가짜 모드에서 앱을 켰을 때 첫 화면. 다른 화면을 보려면 .env.local에 EXPO_PUBLIC_FAKE_STEP을 적는다
-const STEPS = ['LOGIN', 'TERMS', 'CHARACTER', 'COUPLE', 'HOME']
+const STEPS = ['LOGIN', 'TERMS', 'CHARACTER', 'START_DATE', 'COUPLE', 'HOME']
 export const FAKE_START_STEP = STEPS.find((step) => step === process.env.EXPO_PUBLIC_FAKE_STEP) ?? 'HOME'
 
 export const PROVIDER_LABELS = { kakao: '카카오', naver: '네이버', google: 'Google' }

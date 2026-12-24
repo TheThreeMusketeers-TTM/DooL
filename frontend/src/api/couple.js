@@ -27,3 +27,15 @@ export async function updateDday(changes) {
   await new Promise((resolve) => setTimeout(resolve, FAKE_DELAY_MS))
   return { ...changes }
 }
+
+/**
+ * 연결 전 사귄 날 저장 (온보딩 사귄 날짜 화면). 커플로 연결되면 서버가 두 사람 날짜를 합친다.
+ * 실패: START_DATE_IN_FUTURE, ALREADY_COUPLED, NETWORK
+ * @param {string} startedOn 'YYYY-MM-DD'
+ * @returns {Promise<string>} 저장된 날짜
+ */
+export async function saveStartDate(startedOn) {
+  if (hasServer) return (await request('PUT', '/api/couples/start-date', { startDate: startedOn })).startDate
+  await new Promise((resolve) => setTimeout(resolve, FAKE_DELAY_MS))
+  return startedOn
+}
