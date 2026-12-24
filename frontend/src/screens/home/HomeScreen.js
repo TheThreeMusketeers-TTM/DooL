@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Alert, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -24,6 +24,8 @@ import StudyScreen from '../study/StudyScreen.js'
 import OutsideScreen from '../outside/OutsideScreen.js'
 import { fetchStudyRoom } from '../../api/study.js'
 import { MODAL_CLOSE_MS, NoticeContext } from '../notification/noticeContext.js'
+import { listenPush, registerDevice } from '../../push/device.js'
+import { readNotification } from '../../api/notifications.js'
 
 // 아직 만들지 않은 화면으로 가는 자리. 화면이 생기면 실제 이동으로 바꾼다.
 function goTo(screenName) {
@@ -96,13 +98,17 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
     setOutsideOpen(false)
     setCalendarOpen(false)
     setTravelOpen(false)
+    setShopTab(null)
+    setCoinOpen(false)
+    setDecorOpen(false)
+    setDdayOpen(false)
   }
 
   // 알림 종류에 맞는 화면으로 간다. 갈 화면이 없는 종류는 지금 화면에 남는다
   const openNotice = ({ type }) => {
     const target = { LETTER: 'outside', STUDY: 'study', BET: 'study', CALENDAR: 'calendar', PET: 'home', MISSION: 'home' }[type]
     if (!target) return
-    const current = studyOpen ? 'study' : outsideOpen ? 'outside' : calendarOpen ? 'calendar' : travelOpen ? 'travel' : 'home'
+    const current = studyOpen ? 'study' : outsideOpen ? 'outside' : calendarOpen ? 'calendar' : travelOpen ? 'travel' : atHome ? 'home' : 'other'
     const go = () => {
       setLanding(type === 'LETTER' ? { to: 'mailbox', at: Date.now() } : type === 'BET' ? { to: 'cork', at: Date.now() } : null)
       if (target === 'outside') setOutsideOpen(true)
@@ -115,6 +121,20 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
     setTimeout(go, MODAL_CLOSE_MS)
   }
   const setUnreadNotifications = (count) => setHome((cur) => ({ ...cur, unreadNotifications: count }))
+
+  // 푸시 구독은 한 번만 하고, 누를 때는 지금 화면을 아는 최신 openNotice를 쓴다
+  const openNoticeRef = useRef(openNotice)
+  openNoticeRef.current = openNotice
+  useEffect(() => {
+    registerDevice()
+    return listenPush({
+      onReceive: () => setHome((cur) => ({ ...cur, unreadNotifications: cur.unreadNotifications + 1 })),
+      onTap: (data) => {
+        if (data?.id) readNotification(data.id).catch(() => {})
+        openNoticeRef.current(data ?? {})
+      },
+    })
+  }, [])
 
   // 디데이 화면에서 저장한 값을 홈에 바로 반영한다
   const applyDdayChange = (changed) => setHome((cur) => ({ ...cur, ...changed }))
