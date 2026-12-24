@@ -1,0 +1,16 @@
+// 로그인·가입 실패 안내 문구. 서버 에러 코드(ApiError.code) → 화면에 보일 말
+const MESSAGES = {
+  NETWORK: '서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요',
+  LOGIN_FAILED: '이메일 또는 비밀번호가 맞지 않아요',
+  EMAIL_ALREADY_EXISTS: '이미 가입된 이메일이에요',
+  INVALID_PASSWORD_FORMAT: '8자 이상, 영문과 숫자를 섞어 주세요',
+  REQUIRED_TERMS_NOT_AGREED: '필수 약관에 동의해 주세요',
+  SOCIAL_NOT_READY: '아직 준비 중이에요. 이메일로 시작해 주세요',
+  INVALID_SOCIAL_TOKEN: '로그인 정보를 확인하지 못했어요. 다시 로그인해 주세요',
+  SOCIAL_PROVIDER_ERROR: '로그인 서비스에 연결하지 못했어요. 잠시 후 다시 시도해 주세요',
+  SOCIAL_LOGIN_NOT_CONFIGURED: '지금은 이 방법으로 로그인할 수 없어요',
+}
+
+export function authErrorMessage(error) {
+  return MESSAGES[error?.code] ?? '잠시 후 다시 시도해 주세요'
+}
