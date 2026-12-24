@@ -35,6 +35,11 @@ export const DEFAULT_COUPLE = { me: DEFAULT_LOOKS.FEMALE, partner: DEFAULT_LOOKS
 
 const getLook = (who) => request('GET', `/api/characters/${who}`).catch(() => null)
 
+/** 내가 꾸민 캐릭터 { parts, colors }. 못 받으면 기본 캐릭터 */
+export async function loadMyLook() {
+  return ((await canAskServer()) && (await getLook('me'))) || DEFAULT_COUPLE.me
+}
+
 /**
  * 스플래시에 그릴 두 사람. 로그인한 사람은 직접 꾸민 캐릭터, 못 받은 쪽은 기본 캐릭터.
  * @returns {Promise<{ me: object, partner: object }>} 각각 { parts, colors }

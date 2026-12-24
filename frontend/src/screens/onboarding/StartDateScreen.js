@@ -45,14 +45,15 @@ const EGG = { x: 3, y: 6, w: 12, h: 14 }
 
 /**
  * @param {() => void} props.onBack 캐릭터 만들기로
- * @param {() => void} props.onDone 저장했거나 나중에 정하기로 했을 때
+ * @param {string|null} props.initial 이미 저장한 날짜 'YYYY-MM-DD'. 커플 연결에서 뒤로 왔을 때 다시 보여 준다
+ * @param {(date: string|null) => void} props.onDone 저장했거나(날짜) 나중에 정하기로 했을 때(null)
  */
-export default function StartDateScreen({ onBack, onDone }) {
+export default function StartDateScreen({ initial = null, onBack, onDone }) {
   const insets = useSafeAreaInsets()
   const [todayText] = useState(() => todayKST())
   const today = parseDateString(todayText)
   // 고른 그대로 둔다. 31일을 고르고 2월을 지나 3월로 가면 다시 31일이 된다
-  const [picked, setPicked] = useState(today)
+  const [picked, setPicked] = useState(() => parseDateString(initial ?? todayText))
   const [saving, setSaving] = useState(false)
   const [leaving, setLeaving] = useState(false) // "나중에 정할게요" 안내를 보여 주는 중
   const [error, setError] = useState(null)
@@ -75,28 +76,42 @@ export default function StartDateScreen({ onBack, onDone }) {
   // 안내를 잠깐 보여 준 뒤 넘어간다. 그 사이에 뒤로 가면 화면이 사라지면서 취소된다
   useEffect(() => {
     if (!leaving) return undefined
-    const timer = setTimeout(onDone, LATER_NOTICE_MS)
+    const timer = setTimeout(() => onDone(null), LATER_NOTICE_MS)
     return () => clearTimeout(timer)
     // AppRoot가 다시 그려져 onDone이 새로 와도 시간을 처음부터 세지 않는다
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [leaving])
 
-  const later = () => {
+  /** 저장에 성공하면 true. 실패하면 안내를 띄운다 */
+  const save = async (value) => {
+    setSaving(true)
+    setError(null)
+    try {
+      await saveStartDate(value)
+      return true
+    } catch (e) {
+      // 그 사이 짝꿍이 내 코드로 연결했다. 커플 연결 화면이 알아채고 연결 완료로 보낸다
+      if (e.code === 'ALREADY_COUPLED') onDone(initial)
+      else {
+        setError(authErrorMessage(e))
+        setSaving(false)
+      }
+      return false
+    }
+  }
+
+  // 전에 저장한 날짜가 있을 때만 서버에서 비운다
+  const later = async () => {
+    if (busy) return
+    if (initial && !(await save(null))) return
+    setSaving(false)
     setError(null)
     setLeaving(true)
   }
 
   const submit = async () => {
     if (busy) return
-    setSaving(true)
-    setError(null)
-    try {
-      await saveStartDate(date)
-      onDone()
-    } catch (e) {
-      setError(authErrorMessage(e))
-      setSaving(false)
-    }
+    if (await save(date)) onDone(date)
   }
 
   const footer = (

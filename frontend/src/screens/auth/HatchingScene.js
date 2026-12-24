@@ -270,7 +270,7 @@ export default function HatchingScene({ style }) {
 const styles = StyleSheet.create({
   card: { borderRadius: 32, overflow: 'hidden' },
   // 바탕(primarySoft)과 구분되게 primaryLine을 연하게 깐다
-  cardTint: { ...StyleSheet.absoluteFillObject, backgroundColor: colors.primaryLine, opacity: 0.5 },
+  cardTint: { ...StyleSheet.absoluteFill, backgroundColor: colors.primaryLine, opacity: 0.5 },
   haloOuter: { position: 'absolute', top: 44, alignSelf: 'center', width: 300, height: 300, borderRadius: 150, backgroundColor: colors.white, opacity: 0.55 },
   haloInner: { position: 'absolute', top: 84, alignSelf: 'center', width: 220, height: 220, borderRadius: 110, backgroundColor: colors.white },
   sparkle: { position: 'absolute' },
