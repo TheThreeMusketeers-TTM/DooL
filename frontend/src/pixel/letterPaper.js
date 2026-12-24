@@ -16,16 +16,21 @@ export const LETTER_PAPER = {
   textRight: 87, // 글씨가 넘지 않을 가로 위치
 }
 
+// 제목은 첫 줄에서 이만큼(도트) 위로 띄워 내용과 떨어뜨린다
+export const TITLE_LIFT = 4
+
 /**
  * 편지지를 lines줄짜리로 늘리거나 줄인 픽셀 (머리 + 줄칸 묶음 × lines + 꼬리).
  * @param {{ data: Uint8Array, width: number, height: number }} art 편지지 PNG 픽셀
  * @param {number} lines 줄칸 수 (1 이상)
+ * @param {boolean} [plainTitle] true면 제목이 들어가는 첫 줄의 밑줄을 지운다
  */
-export function stretchLetter(art, lines) {
+export function stretchLetter(art, lines, plainTitle = false) {
   const { top, band, bottom } = LETTER_PAPER
   const rows = []
   for (let y = 0; y < top; y++) rows.push(y)
   for (let k = 0; k < Math.max(1, lines); k++) for (let j = 0; j < band; j++) rows.push(top + j)
+  if (plainTitle) rows[top + band - 1] = top // 밑줄이 있는 줄을 빈 줄로
   for (let y = bottom; y < art.height; y++) rows.push(y)
 
   const rowBytes = art.width * 4
