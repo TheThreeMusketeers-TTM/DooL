@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
+import LineIcon from '../../components/icons/LineIcon.js'
 import { colors } from '../../theme/colors.js'
 import { deleteNotifications, fetchNotifications, readAllNotifications, readNotification } from '../../api/notifications.js'
 import NoticeRow from './NoticeRow.js'
+import NotificationSettings from './NotificationSettings.js'
 
 const TABS = [
   { key: 'all', label: '전체', empty: '아직 알림이 없어요' },
@@ -29,6 +31,7 @@ export default function NotificationScreen({ visible, onUnread, onOpen, onClose 
   const [picked, setPicked] = useState(null) // 고르는 중이면 고른 id 배열, 아니면 null
   const latest = useRef(0) // 탭을 바꾼 뒤에 늦게 온 응답은 버린다
   const loadingMore = useRef(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   const items = page?.items ?? []
   const unread = page?.unreadCount ?? 0
@@ -73,6 +76,7 @@ export default function NotificationScreen({ visible, onUnread, onOpen, onClose 
       setType(null)
       setPage(null)
       setPicked(null)
+      setSettingsOpen(false)
     }
     // 열 때 한 번만 불러온다
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -127,17 +131,10 @@ export default function NotificationScreen({ visible, onUnread, onOpen, onClose 
           <Pressable onPress={onClose} hitSlop={12} accessibilityRole="button" accessibilityLabel="뒤로">
             <Text style={styles.back}>‹</Text>
           </Pressable>
-          <Text style={styles.heading}>{selecting ? `${picked.length}개 선택` : '알림'}</Text>
-          {!selecting && unread > 0 && (
-            <Pressable onPress={readAll} hitSlop={10} style={styles.action} accessibilityRole="button">
-              <Text style={styles.actionText}>모두 읽음 표시</Text>
-            </Pressable>
-          )}
-          {items.length > 0 && (
-            <Pressable onPress={() => setPicked(selecting ? null : [])} hitSlop={10} style={styles.action} accessibilityRole="button">
-              <Text style={styles.cancelText}>{selecting ? '취소' : '선택'}</Text>
-            </Pressable>
-          )}
+          <Text style={styles.heading}>알림</Text>
+          <Pressable onPress={() => setSettingsOpen(true)} hitSlop={8} style={styles.gear} accessibilityRole="button" accessibilityLabel="알림 설정">
+            <LineIcon name="settings" size={22} color={colors.text2} />
+          </Pressable>
         </View>
 
         <View style={styles.tabs} accessibilityRole="tablist">
@@ -160,6 +157,20 @@ export default function NotificationScreen({ visible, onUnread, onOpen, onClose 
             ))}
           </ScrollView>
         </View>
+
+        {items.length > 0 && (
+          <View style={styles.toolbar}>
+            <Text style={styles.summary}>{selecting ? `${picked.length}개 선택` : unread > 0 ? `안 읽은 알림 ${unread}개` : '모두 읽었어요'}</Text>
+            {!selecting && unread > 0 && (
+              <Pressable onPress={readAll} style={[styles.tool, styles.toolMain]} accessibilityRole="button">
+                <Text style={styles.actionText}>모두 읽음 표시</Text>
+              </Pressable>
+            )}
+            <Pressable onPress={() => setPicked(selecting ? null : [])} style={styles.tool} accessibilityRole="button">
+              <Text style={styles.cancelText}>{selecting ? '취소' : '선택'}</Text>
+            </Pressable>
+          </View>
+        )}
 
         <FlatList
           data={items}
@@ -195,6 +206,7 @@ export default function NotificationScreen({ visible, onUnread, onOpen, onClose 
             </Pressable>
           </View>
         )}
+        <NotificationSettings visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
       </View>
     </Modal>
   )
@@ -205,7 +217,11 @@ const styles = StyleSheet.create({
   nav: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10 },
   back: { fontSize: 30, lineHeight: 32, color: colors.text },
   heading: { flex: 1, fontSize: 18, color: colors.text },
-  action: { paddingVertical: 4 },
+  gear: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.line },
+  summary: { flex: 1, fontSize: 13, color: colors.text2 },
+  tool: { minHeight: 34, paddingHorizontal: 14, borderRadius: 10, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
+  toolMain: { borderColor: colors.primarySoft, backgroundColor: colors.primarySoft },
   actionText: { fontSize: 13, color: colors.primaryText },
   cancelText: { fontSize: 13, color: colors.text2 },
   tabs: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.line },

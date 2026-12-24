@@ -7,7 +7,7 @@ import { fetchNotifications, readNotification } from '../../api/notifications.js
 import { NoticeContext } from './noticeContext.js'
 import NoticeRow from './NoticeRow.js'
 
-const RECENT = 3
+const RECENT = 4
 
 /** 종 아래에 뜨는 최근 알림. 나머지는 전체 보기에서 본다 */
 export default function NotificationPopup({ visible, onOpen, onSeeAll, onClose }) {
@@ -45,7 +45,10 @@ export default function NotificationPopup({ visible, onOpen, onSeeAll, onClose }
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <Pressable style={[StyleSheet.absoluteFill, styles.dim]} onPress={onClose} accessibilityLabel="닫기" />
       <View style={[styles.box, { top: insets.top + 50 }]}>
-        <Text style={styles.heading}>알림</Text>
+        <View style={styles.head}>
+          <Text style={styles.heading}>알림</Text>
+          {page?.unreadCount > 0 && <Text style={styles.count}>안 읽음 {page.unreadCount}</Text>}
+        </View>
         <ScrollView style={styles.scroll}>
           {!page && (
             <Pressable onPress={failed ? load : undefined}>
@@ -67,10 +70,12 @@ export default function NotificationPopup({ visible, onOpen, onSeeAll, onClose }
 
 const styles = StyleSheet.create({
   dim: { backgroundColor: 'rgba(30, 26, 40, 0.25)' },
-  box: { position: 'absolute', right: 12, width: 304, maxHeight: '60%', borderRadius: 14, overflow: 'hidden', backgroundColor: colors.white, ...floatShadow },
-  heading: { paddingHorizontal: 12, paddingTop: 10, paddingBottom: 4, fontSize: 13, color: colors.text },
+  box: { position: 'absolute', left: 12, right: 12, maxHeight: '70%', borderRadius: 18, overflow: 'hidden', backgroundColor: colors.white, ...floatShadow },
+  head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingTop: 14, paddingBottom: 8 },
+  heading: { fontSize: 16, color: colors.text },
+  count: { fontSize: 12, color: colors.primaryText },
   scroll: { flexShrink: 1 },
-  message: { paddingVertical: 20, textAlign: 'center', fontSize: 12, color: colors.muted },
-  all: { paddingVertical: 9, alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.line },
-  allText: { fontSize: 12, color: colors.primaryText },
+  message: { paddingVertical: 28, textAlign: 'center', fontSize: 13, color: colors.muted },
+  all: { paddingVertical: 13, alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.line },
+  allText: { fontSize: 14, color: colors.primaryText },
 })
