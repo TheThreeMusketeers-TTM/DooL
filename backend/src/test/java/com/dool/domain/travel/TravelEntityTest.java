@@ -8,8 +8,10 @@ import com.dool.domain.couple.repository.CoupleRepository;
 import com.dool.domain.travel.entity.TravelLog;
 import com.dool.domain.travel.entity.TravelPhoto;
 import com.dool.domain.travel.entity.TravelRegion;
+import com.dool.domain.travel.entity.TravelRegionCover;
 import com.dool.domain.travel.repository.TravelLogRepository;
 import com.dool.domain.travel.repository.TravelPhotoRepository;
+import com.dool.domain.travel.repository.TravelRegionCoverRepository;
 import com.dool.domain.user.entity.Gender;
 import com.dool.domain.user.entity.Provider;
 import com.dool.domain.user.entity.User;
@@ -49,6 +51,9 @@ class TravelEntityTest {
 
     @Autowired
     private TravelPhotoRepository travelPhotoRepository;
+
+    @Autowired
+    private TravelRegionCoverRepository travelRegionCoverRepository;
 
     private User minji;
     private User junho;
@@ -229,5 +234,53 @@ class TravelEntityTest {
         List<TravelLog> seoulOnly = travelLogRepository.findAllByCoupleIdAndRegion(couple.getId(), TravelRegion.SEOUL);
         assertThat(seoulOnly).extracting(TravelLog::getContent)
                 .containsExactly("겨울 서울", "봄 서울");
+    }
+
+    @Test
+    void 지역_대표_사진을_저장하고_변경하면_커플과_지역당_1건으로_유지된다() {
+        TravelLog saved = travelLogRepository.save(TravelLog.of(
+                couple, minji, TravelRegion.SEOUL,
+                LocalDate.of(2026, 12, 14), null, "서울 여행",
+                List.of(PHOTO_1, PHOTO_2), NOW));
+        flushAndClear();
+
+        List<TravelPhoto> photos = travelPhotoRepository.findAllByTravelLogIdOrderBySortOrderAscIdAsc(saved.getId());
+        TravelRegionCover cover = travelRegionCoverRepository.save(
+                TravelRegionCover.of(couple, TravelRegion.SEOUL, photos.get(0), NOW));
+        flushAndClear();
+
+        TravelRegionCover found = travelRegionCoverRepository.findByCoupleIdAndRegion(couple.getId(), TravelRegion.SEOUL)
+                .orElseThrow();
+        assertThat(found.getId()).isEqualTo(cover.getId());
+        assertThat(found.getPhoto().getId()).isEqualTo(photos.get(0).getId());
+        assertThat(found.getPhoto().getPhotoUrl()).isEqualTo(PHOTO_1);
+
+        TravelPhoto secondPhoto = travelPhotoRepository.findByIdAndCoupleId(photos.get(1).getId(), couple.getId())
+                .orElseThrow();
+        found.changePhoto(secondPhoto, NOW.plusHours(1));
+        flushAndClear();
+
+        TravelRegionCover updated = travelRegionCoverRepository.findByCoupleIdAndRegion(couple.getId(), TravelRegion.SEOUL)
+                .orElseThrow();
+        assertThat(updated.getPhoto().getId()).isEqualTo(photos.get(1).getId());
+        assertThat(updated.getUpdatedAt()).isEqualTo(NOW.plusHours(1));
+        assertThat(travelRegionCoverRepository.findAllByCoupleId(couple.getId())).hasSize(1);
+    }
+
+    @Test
+    void willKeepPhoto는_수정_후_사진이_유지되는지_정확히_판별한다() {
+        TravelLog saved = travelLogRepository.save(TravelLog.of(
+                couple, minji, TravelRegion.BUSAN,
+                LocalDate.of(2026, 11, 15), null, "부산",
+                List.of(PHOTO_1, PHOTO_2), NOW));
+        flushAndClear();
+
+        TravelLog loaded = travelLogRepository.findByIdAndCoupleId(saved.getId(), couple.getId()).orElseThrow();
+        Long photo1Id = loaded.getPhotos().get(0).getId();
+        Long photo2Id = loaded.getPhotos().get(1).getId();
+
+        assertThat(loaded.willKeepPhoto(photo2Id, List.of(PHOTO_2, PHOTO_3))).isTrue();
+        assertThat(loaded.willKeepPhoto(photo1Id, List.of(PHOTO_2, PHOTO_3))).isFalse();
+        assertThat(loaded.willKeepPhoto(photo1Id, List.of())).isFalse();
     }
 }
