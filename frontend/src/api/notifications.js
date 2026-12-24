@@ -66,3 +66,27 @@ export async function deleteNotifications(ids) {
   mock = mock.filter((n) => !ids.includes(n.id))
   return null
 }
+
+let mockSettings = { pushOn: true, quietStart: null, quietEnd: null, types: { LETTER: true, STUDY: true, BET: true, PET: true } }
+
+/** @returns {Promise<{ pushOn: boolean, quietStart: string|null, quietEnd: string|null, types: Record<string, boolean> }>} */
+export async function fetchNotificationSettings() {
+  if (hasServer) return request('GET', '/api/notifications/settings')
+  return mockSettings
+}
+
+export async function saveNotificationSettings(settings) {
+  if (hasServer) return request('PUT', '/api/notifications/settings', settings)
+  mockSettings = settings
+  return mockSettings
+}
+
+export async function registerPushToken(token) {
+  if (hasServer) return request('POST', '/api/notifications/tokens', { token })
+  return null
+}
+
+export async function unregisterPushToken(token) {
+  if (hasServer) return request('POST', '/api/notifications/tokens/delete', { token })
+  return null
+}
