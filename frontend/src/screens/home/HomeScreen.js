@@ -159,7 +159,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
 
       <OutsideScreen
         visible={outsideOpen}
-        me={home.me}
+        partner={home.partner}
         pet={home.pet}
         newLetters={home.newLetters}
         coins={home.coins}
@@ -174,7 +174,6 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
           setCoinOpen(true)
         }}
         onPressNotifications={() => goTo('알림')}
-        onPressWrite={() => goTo('편지 쓰기')}
         onPressTab={(tab) => {
           if (tab.key === 'home') setOutsideOpen(false)
           else if (tab.key === 'calendar') {

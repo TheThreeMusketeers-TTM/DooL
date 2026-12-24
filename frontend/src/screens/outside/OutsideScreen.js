@@ -13,12 +13,13 @@ import LetterArchive from './LetterArchive.js'
 import LetterView from './LetterView.js'
 import MailboxSheet from './MailboxSheet.js'
 import OutsideScene from './OutsideScene.js'
+import WriteLetter from './WriteLetter.js'
 import { OUTSIDE_SPOTS } from './outsideShapes.js'
 
 const BOX = 160 // 말풍선·숫자를 가운데 맞추는 칸의 폭
 
 /** 집 앞. 우체통에서 편지를 읽고, 편지 쓰기로 간다 */
-export default function OutsideScreen({ visible, me, pet, newLetters, coins, hasUnread, onUnreadLetters, onPressCoin, onPressBuyCoin, onPressNotifications, onPressWrite, onPressTab, onClose }) {
+export default function OutsideScreen({ visible, partner, pet, newLetters, coins, hasUnread, onUnreadLetters, onPressCoin, onPressBuyCoin, onPressNotifications, onPressTab, onClose }) {
   const insets = useSafeAreaInsets()
   const [mailbox, setMailbox] = useState(null)
   const [failed, setFailed] = useState(false)
@@ -27,6 +28,7 @@ export default function OutsideScreen({ visible, me, pet, newLetters, coins, has
   const opening = useRef(false)
   const [archiveOpen, setArchiveOpen] = useState(false)
   const [bubble, setBubble] = useState(null)
+  const [writing, setWriting] = useState(false)
 
   // 받아 오기 전에는 홈이 알고 있던 새 편지 수를 보여준다
   const unread = mailbox ? mailbox.unread.length : newLetters
@@ -46,6 +48,7 @@ export default function OutsideScreen({ visible, me, pet, newLetters, coins, has
       setLetter(null)
       setArchiveOpen(false)
       setBubble(null)
+      setWriting(false)
     }
   }, [visible, load])
 
@@ -81,7 +84,7 @@ export default function OutsideScreen({ visible, me, pet, newLetters, coins, has
     if (!unread) setBubble({ id: Date.now(), text: '새로운 편지가 없어요' })
   }
 
-  const letterView = letter && <LetterView key={letter.id} letter={letter} to={me.name} onClose={() => setLetter(null)} />
+  const letterView = letter && <LetterView key={letter.id} letter={letter} onClose={() => setLetter(null)} />
 
   // 뒤로 가기는 위에 덮인 것부터 닫는다
   const goBack = () => {
@@ -137,7 +140,7 @@ export default function OutsideScreen({ visible, me, pet, newLetters, coins, has
             <PixelIcon name="house" width={24} />
             <Text style={styles.homeText}>집으로</Text>
           </Pressable>
-          <Pressable onPress={onPressWrite} style={styles.write} accessibilityRole="button">
+          <Pressable onPress={() => setWriting(true)} style={styles.write} accessibilityRole="button">
             <PixelIcon name="pencil" width={20} />
             <Text style={styles.writeText}>편지 쓰기</Text>
           </Pressable>
@@ -150,6 +153,7 @@ export default function OutsideScreen({ visible, me, pet, newLetters, coins, has
         </MailboxSheet>
         {archiveOpen && <LetterArchive mailbox={mailbox} failed={failed} onRetry={load} onOpen={open} onClose={() => setArchiveOpen(false)} />}
         {!boxOpen && letterView}
+        <WriteLetter visible={writing} partner={partner} onClose={() => setWriting(false)} />
       </View>
     </Modal>
   )

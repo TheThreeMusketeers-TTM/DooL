@@ -41,3 +41,10 @@ export async function readLetter(id) {
   mock.letters = mock.letters.map((l) => (l.id === id ? { ...l, readAt: l.readAt ?? fromNow(0) } : l))
   return mock.letters.find((l) => l.id === id)
 }
+
+/** 상대에게 편지를 보낸다. deliverOn('YYYY-MM-DD')이 없으면 바로 도착한다. @returns {Promise<{ id, deliverAt }>} */
+export async function sendLetter({ title, content, paper, deliverOn }) {
+  if (hasServer) return request('POST', '/api/letters', { title, content, paper, deliverOn })
+  // 상대에게 가는 편지라 내 우체통에는 나타나지 않는다
+  return { id: Date.now(), deliverAt: deliverOn ? `${deliverOn}T00:00:00` : fromNow(0) }
+}
