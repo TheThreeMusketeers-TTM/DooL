@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 import { DEFAULT_COUPLE, findStart, loadSplashCouple } from './auth/startStep.js'
+import { clearToken } from './auth/tokenStorage.js'
 import AuthFlow from './screens/auth/AuthFlow.js'
 import { authErrorMessage } from './screens/auth/authMessages.js'
 import HomeScreen from './screens/home/HomeScreen.js'
+import CharacterScreen from './screens/onboarding/CharacterScreen.js'
 import ComingSoonScreen from './screens/splash/ComingSoonScreen.js'
 import SplashScreen from './screens/splash/SplashScreen.js'
 
@@ -52,6 +54,12 @@ export default function AppRoot({ fontsReady }) {
     setAttempt((n) => n + 1)
   }
 
+  // 저장된 토큰을 지우고 로그인 화면으로. 다음에 앱을 켜도 로그인부터 시작한다
+  const logout = async () => {
+    await clearToken().catch(() => {})
+    setMoved('LOGIN')
+  }
+
   if (!start || !waited || !fontsReady || held) {
     return (
       <SplashScreen
@@ -70,9 +78,9 @@ export default function AppRoot({ fontsReady }) {
     case 'LOGIN':
     case 'TERMS':
       return <AuthFlow initialScreen={step} initialProvider={start.provider} onFinish={setMoved} />
-    // 진짜 화면이 생기면 바꾼다: 캐릭터 만들기 DL-36, 커플 연결 DL-39·40
     case 'CHARACTER':
-      return <ComingSoonScreen title="캐릭터 만들기" onNext={() => setMoved('COUPLE')} />
+      return <CharacterScreen onBack={logout} onDone={() => setMoved('COUPLE')} />
+    // 진짜 화면이 생기면 바꾼다: 커플 연결 DL-39·40
     case 'COUPLE':
       return <ComingSoonScreen title="커플 연결" onNext={() => setMoved('HOME')} />
     default:
