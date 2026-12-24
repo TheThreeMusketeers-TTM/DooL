@@ -1,0 +1,58 @@
+import { useEffect, useState } from 'react'
+import { BackHandler } from 'react-native'
+import EmailLoginScreen from './EmailLoginScreen.js'
+import LoginScreen from './LoginScreen.js'
+import SignupScreen from './SignupScreen.js'
+import TermsScreen from './TermsScreen.js'
+
+// 로그인·가입 화면 묶음. 화면 이동 라이브러리가 정해지기 전이라 이 안에서 상태로 화면을 바꾼다.
+// 로그인이 끝나면 onFinish로 다음에 갈 곳만 알려 준다. 그 화면으로 보내는 건 App.js(또는 나중의 내비게이터) 몫이다.
+//
+//   로그인 ─ 소셜(처음 가입) ─▶ 약관 동의 ─▶ onFinish
+//          ├ 이메일로 로그인 ───────────▶ onFinish
+//          └ 이메일로 가입하기 ─────────▶ onFinish('CHARACTER')
+
+/**
+ * @param {(step: 'CHARACTER'|'COUPLE'|'HOME') => void} props.onFinish 로그인 완료. 캐릭터 만들기 / 커플 연결 / 홈
+ */
+export default function AuthFlow({ onFinish }) {
+  const [screen, setScreen] = useState('LOGIN') // LOGIN | EMAIL_LOGIN | SIGNUP | TERMS
+  const [provider, setProvider] = useState(null) // 약관 화면 안내용
+
+  const goLogin = () => setScreen('LOGIN')
+
+  // 안드로이드 뒤로 버튼: 첫 화면이 아니면 첫 화면으로
+  useEffect(() => {
+    if (screen === 'LOGIN') return undefined
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      goLogin()
+      return true
+    })
+    return () => sub.remove()
+  }, [screen])
+
+  const afterLogin = (step) => {
+    if (step === 'TERMS') setScreen('TERMS')
+    else onFinish(step)
+  }
+
+  switch (screen) {
+    case 'EMAIL_LOGIN':
+      return <EmailLoginScreen onBack={goLogin} onSignup={() => setScreen('SIGNUP')} onDone={afterLogin} />
+    case 'SIGNUP':
+      return <SignupScreen onBack={goLogin} onDone={() => onFinish('CHARACTER')} />
+    case 'TERMS':
+      return <TermsScreen provider={provider} onBack={goLogin} onDone={afterLogin} />
+    default:
+      return (
+        <LoginScreen
+          onSocialDone={(p, step) => {
+            setProvider(p)
+            afterLogin(step)
+          }}
+          onEmailLogin={() => setScreen('EMAIL_LOGIN')}
+          onSignup={() => setScreen('SIGNUP')}
+        />
+      )
+  }
+}
