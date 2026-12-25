@@ -5,9 +5,9 @@ import AuthFlow from './screens/auth/AuthFlow.js'
 import { authErrorMessage } from './screens/auth/authMessages.js'
 import HomeScreen from './screens/home/HomeScreen.js'
 import CharacterScreen from './screens/onboarding/CharacterScreen.js'
+import ConnectedScreen from './screens/onboarding/ConnectedScreen.js'
 import CoupleFlow from './screens/onboarding/CoupleFlow.js'
 import StartDateScreen from './screens/onboarding/StartDateScreen.js'
-import ComingSoonScreen from './screens/splash/ComingSoonScreen.js'
 import SplashScreen from './screens/splash/SplashScreen.js'
 
 // 앱의 첫 화면을 고른다. 화면 이동 라이브러리가 정해지기 전이라 상태값(step)으로 화면만 바꾼다.
@@ -119,9 +119,9 @@ export default function AppRoot({ fontsReady }) {
           onConnected={() => setMoved('CONNECTED')}
         />
       )
-    // 진짜 화면이 생기면 바꾼다: 연결 완료 DL-41
+    // 연결된 순간에만 보여 준다. 앱을 다시 켜면 바로 홈으로 간다
     case 'CONNECTED':
-      return <ComingSoonScreen title="연결 완료" onNext={() => setMoved('HOME')} />
+      return <ConnectedScreen made={character} startDate={startDate} onDone={() => setMoved('HOME')} />
     default:
       return <HomeScreen />
   }
