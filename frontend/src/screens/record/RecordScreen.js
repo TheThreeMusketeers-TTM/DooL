@@ -1,0 +1,172 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Alert, AppState, Image, Modal, Pressable, StyleSheet, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { hasServer } from '../../api/client.js'
+import { fetchHome } from '../../api/home.js'
+import { fetchPet } from '../../api/pet.js'
+import { canChangeFakeQna, fetchQnaHome, nextFakeQna } from '../../api/qna.js'
+import { Text } from '../../components/AppText.js'
+import TabBar from '../../components/TabBar.js'
+import { colors, floatShadow } from '../../theme/colors.js'
+import { ddayCount, todayKST } from '../../utils/dday.js'
+import { HOME_MOCK } from '../home/homeMock.js'
+import QnaHome from './QnaHome.js'
+
+// 기록 탭. 위에서 문답 · 타임랩스를 바꾼다. 타임랩스 화면은 DL-53에서 넣는다.
+
+const SECTIONS = [
+  { key: 'QNA', label: '문답' },
+  { key: 'TIMELAPSE', label: '타임랩스' },
+]
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const NOT_READY = '준비 중인 화면이에요'
+const SCREEN_LABELS = { WRITE: '문답 쓰기', MINE: '내 답', BOTH: '둘의 답', HISTORY: '지난 문답' }
+
+// 'D+412 · 12.14 Mon'. 사귄 날을 정하지 않았거나 아직 못 받았으면 날짜만
+function dateLine(startedOn) {
+  const today = todayKST()
+  const [, month, day] = today.split('-')
+  const date = `${Number(month)}.${Number(day)} ${WEEKDAYS[new Date(`${today}T00:00:00Z`).getUTCDay()]}`
+  return startedOn ? `D+${ddayCount(startedOn)} · ${date}` : date
+}
+
+/**
+ * @param {boolean} [props.visible] 넘기면 모달로, 넘기지 않으면 그냥 화면으로 그린다 (캘린더 · 여행 화면과 같다)
+ * @param {() => void} props.onClose 홈으로
+ * @param {(tab: { key: string, label: string }) => void} [props.onPressTab] 아래 탭. 없으면 홈만 onClose로 간다
+ */
+export default function RecordScreen({ visible, onClose, onPressTab }) {
+  const insets = useSafeAreaInsets()
+  const open = visible !== false
+  const [section, setSection] = useState('QNA')
+  const [qna, setQna] = useState(null)
+  const [error, setError] = useState(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [startedOn, setStartedOn] = useState(hasServer ? null : HOME_MOCK.startedOn)
+  const [pet, setPet] = useState(hasServer ? null : HOME_MOCK.pet)
+  const latest = useRef(0) // 늦게 온 예전 응답은 버린다
+
+  const load = useCallback(async () => {
+    const turn = ++latest.current
+    const current = () => turn === latest.current
+    // 디데이와 펫은 꾸밈이라 못 받아도 문답은 그대로 보여 준다
+    fetchHome()
+      .then((home) => home && current() && setStartedOn(home.startedOn))
+      .catch(() => {})
+    fetchPet()
+      .then((next) => next && current() && setPet(next))
+      .catch(() => {})
+    try {
+      const next = await fetchQnaHome()
+      if (!current()) return
+      setQna(next)
+      setError(null)
+    } catch (e) {
+      if (current()) setError(e)
+    }
+    if (current()) setRefreshing(false)
+  }, [])
+
+  // 열 때와 앱으로 돌아올 때 새로 받는다 (짝꿍이 그사이 답했을 수 있다)
+  useEffect(() => {
+    if (!open) return undefined
+    load()
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && load())
+    return () => {
+      sub.remove()
+      latest.current += 1
+      setRefreshing(false)
+    }
+  }, [open, load])
+
+  const refresh = () => {
+    setRefreshing(true)
+    load()
+  }
+  const retry = () => {
+    setError(null)
+    load()
+  }
+  const changeFake = () => {
+    nextFakeQna()
+    setQna(null)
+    retry()
+  }
+
+  // 아직 없는 화면. 쓰기 · 내 답 · 둘의 답은 DL-48, 사진 질문과 지난 문답은 DL-49에서 여기에 잇는다
+  const openScreen = (screen) => Alert.alert(SCREEN_LABELS[screen], NOT_READY)
+
+  const pressTab = (tab) => {
+    if (onPressTab) onPressTab(tab)
+    else if (tab.key === 'home') onClose?.()
+    else if (tab.key !== 'record') Alert.alert(tab.label, NOT_READY)
+  }
+
+  const date = <Text style={styles.date}>{dateLine(startedOn)}</Text>
+
+  const body = (
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <View style={styles.header}>
+        <Image source={require('../../../assets/logo.png')} style={styles.logo} accessibilityLabel="DooL" />
+        {canChangeFakeQna ? (
+          <Pressable onPress={changeFake} hitSlop={12} accessibilityLabel="가짜 상태 바꾸기">
+            {date}
+          </Pressable>
+        ) : (
+          date
+        )}
+      </View>
+
+      <View style={styles.switch} accessibilityRole="tablist">
+        {SECTIONS.map(({ key, label }) => {
+          const on = key === section
+          return (
+            <Pressable
+              key={key}
+              onPress={() => setSection(key)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: on }}
+              style={[styles.section, on && styles.sectionOn]}
+            >
+              <Text style={[styles.sectionText, on && styles.sectionTextOn]}>{label}</Text>
+            </Pressable>
+          )
+        })}
+      </View>
+
+      <View style={styles.main}>
+        {section === 'QNA' ? (
+          <QnaHome qna={qna} pet={pet} error={error} refreshing={refreshing} onRefresh={refresh} onRetry={retry} onOpen={openScreen} />
+        ) : (
+          <View style={styles.notReady}>
+            <Text style={styles.notReadyText}>{NOT_READY}</Text>
+          </View>
+        )}
+      </View>
+
+      <TabBar current="record" onPressTab={pressTab} />
+    </View>
+  )
+
+  if (visible === undefined) return body
+  return (
+    <Modal visible={visible} animationType="none" statusBarTranslucent onRequestClose={onClose}>
+      {body}
+    </Modal>
+  )
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.white },
+  header: { height: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
+  logo: { width: 88, height: 22, resizeMode: 'contain' },
+  date: { fontSize: 11, color: colors.muted },
+  switch: { marginTop: 2, marginHorizontal: 20, flexDirection: 'row', gap: 4, padding: 4, borderRadius: 16, backgroundColor: colors.primarySoft },
+  section: { flex: 1, minHeight: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  sectionOn: { ...floatShadow, backgroundColor: colors.white },
+  sectionText: { fontSize: 14, color: colors.muted },
+  sectionTextOn: { color: colors.text },
+  main: { flex: 1 },
+  notReady: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  notReadyText: { fontSize: 14, color: colors.muted },
+})
