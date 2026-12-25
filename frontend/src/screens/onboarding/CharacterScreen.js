@@ -77,7 +77,7 @@ function Swatches({ label, options, value, onChange }) {
 /**
  * @param {() => void} props.onBack 로그인 화면으로 (로그아웃은 부르는 쪽에서 한다)
  * @param {object|null} props.initial 처음에 보여 줄 선택. onDone으로 받은 값을 그대로 넘긴다
- * @param {(made: object) => void} props.onDone 저장 성공. 고른 값을 돌려준다
+ * @param {(made: object) => void} props.onDone 저장 성공. 고른 값과 그 모습(look: { parts, colors })을 돌려준다
  */
 export default function CharacterScreen({ initial, onBack, onDone }) {
   const [body, setBody] = useState(initial?.body ?? 'FEMALE')
@@ -103,7 +103,7 @@ export default function CharacterScreen({ initial, onBack, onDone }) {
     setError(null)
     try {
       await saveDecor({ character: { nickname: trimmed, parts, colors: look } }, () => {})
-      onDone({ body, pickedHair, hairColor, skinColor, nickname: trimmed })
+      onDone({ body, pickedHair, hairColor, skinColor, nickname: trimmed, look: { parts, colors: look } })
     } catch (e) {
       setError(authErrorMessage(e))
       setSaving(false)

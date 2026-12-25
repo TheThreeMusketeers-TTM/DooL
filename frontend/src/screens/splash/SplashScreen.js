@@ -7,6 +7,7 @@ import { PixelCharacter, PixelPet } from '../../components/pixel'
 import { colors } from '../../theme/colors.js'
 import { useReduceMotion } from '../../utils/useReduceMotion.js'
 import { useWave } from '../../utils/useWave.js'
+import WaveDots from './WaveDots.js'
 
 // 앱을 켜면 처음 보이는 화면. 크기와 간격은 디자인 "완전 최종 · 스플래시"(390×844) 값이다.
 
@@ -23,19 +24,12 @@ const shift = ({ x, y }) => ({ position: 'absolute', left: -x * SCALE, top: -y *
 
 const GROUND = { width: 300, height: 44 } // 바닥 타원
 
-const DOT_DELAYS_MS = [0, 250, 500]
-
 function Character({ look, label }) {
   return (
     <View style={slot(CHARACTER)} accessible accessibilityRole="image" accessibilityLabel={label}>
       {look && <PixelCharacter parts={look.parts} colors={look.colors} scale={SCALE} style={shift(CHARACTER)} />}
     </View>
   )
-}
-
-function Dot({ run, delay }) {
-  const wave = useWave(1400, run, delay)
-  return <Animated.View style={[styles.dot, { opacity: wave.interpolate({ inputRange: [0, 1], outputRange: [0.35, 1] }) }]} />
 }
 
 /**
@@ -92,9 +86,7 @@ export default function SplashScreen({ couple, error, onRetry, onShown, onPress 
         </View>
       ) : (
         <View style={[styles.bottom, styles.dots]} accessible accessibilityLabel="불러오는 중">
-          {DOT_DELAYS_MS.map((delay) => (
-            <Dot key={delay} run={moving} delay={delay} />
-          ))}
+          <WaveDots color={colors.primary} />
         </View>
       )}
     </Pressable>
@@ -110,8 +102,7 @@ const styles = StyleSheet.create({
   ground: { position: 'absolute', left: -GROUND.width / 2, right: -GROUND.width / 2, bottom: -10, alignItems: 'center' },
   egg: { marginBottom: 4 },
   bottom: { position: 'absolute', left: 0, right: 0 },
-  dots: { bottom: 46, flexDirection: 'row', justifyContent: 'center', gap: 6 },
-  dot: { width: 7, height: 7, borderRadius: 3.5, backgroundColor: colors.primary },
+  dots: { bottom: 46, alignItems: 'center' },
   errorBox: { alignItems: 'center', paddingHorizontal: 24, gap: 14 },
   error: { textAlign: 'center', fontSize: 13, lineHeight: 20, color: colors.text2 },
   retry: { height: 44, paddingHorizontal: 24, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.text },
