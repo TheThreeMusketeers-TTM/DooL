@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { fetchMypageSummary } from '../../api/mypage.js'
+import { fetchMypageSummary, mypageErrorMessage, updateMyProfile } from '../../api/mypage.js'
 import { Text } from '../../components/AppText.js'
 import { PixelPet } from '../../components/pixel'
 import TabBar from '../../components/TabBar.js'
@@ -111,14 +111,29 @@ export default function MyPageScreen({
   const petAlbum = useMemo(() => createInitialPetAlbum(pet), [pet?.kind, pet?.name, pet?.accessory])
   const petAlbumSummary = useMemo(() => summarizePetAlbum(petAlbum), [petAlbum])
 
-  const handleSaveProfile = (updated) => {
-    if (onUpdateProfile) {
-      onUpdateProfile(updated)
-    } else {
-      setNicknameOverride(updated.nickname)
+  const showToast = (message) => {
+    setToastMessage(message)
+    setTimeout(() => setToastMessage((cur) => (cur === message ? null : cur)), 2000)
+  }
+
+  const handleSaveProfile = async (updated) => {
+    try {
+      const saved = await updateMyProfile(updated)
+      const nextNickname = saved?.nickname ?? updated.nickname
+      setServerSummary((cur) =>
+        cur ? { ...cur, me: { ...cur.me, nickname: nextNickname } } : cur,
+      )
+      if (onUpdateProfile) {
+        onUpdateProfile({ nickname: nextNickname })
+      } else {
+        setNicknameOverride(nextNickname)
+      }
+      showToast('프로필을 저장했어요')
+    } catch (e) {
+      const err = new Error(e?.code || 'UNKNOWN')
+      err.userMessage = mypageErrorMessage(e, '애칭을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      throw err
     }
-    setToastMessage('프로필을 저장했어요')
-    setTimeout(() => setToastMessage((cur) => (cur === '프로필을 저장했어요' ? null : cur)), 2000)
   }
 
   const handleOpenEditProfile = () => {
