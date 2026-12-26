@@ -1,21 +1,25 @@
 import { todayKST } from '../utils/dday.js'
-import { ApiError, hasServer, request } from './client.js'
+import { ApiError, hasServer, request, upload } from './client.js'
 
 // 타임랩스 클립 (DL-51 API). 서버 주소가 없으면 아래 가짜 상태로 동작한다.
 
 const FAKE_DELAY_MS = 400
 
 // 가짜 모드의 화면 상태. 개발 중에는 타임랩스에서 오른쪽 위 날짜를 누를 때마다 다음 상태로 바뀐다
-// 둘 다 찍음 → 나만 → 짝꿍만 → 많이 찍음 (비슷한 시각은 묶임) → 오늘 없음 → 네트워크 오류
-const FAKE_STATES = ['BOTH', 'ME', 'PARTNER', 'MANY', 'NONE', 'ERROR']
+// 둘 다 찍음 → 나만 → 짝꿍만 → 많이 찍음 (비슷한 시각은 묶임) → 오늘 없음 → 올리기가 한 번 실패 → 네트워크 오류
+const FAKE_STATES = ['BOTH', 'ME', 'PARTNER', 'MANY', 'NONE', 'UPLOAD_FAIL', 'ERROR']
 let fakeIndex = 0
+let fakeUploadFails = false // UPLOAD_FAIL 상태의 첫 업로드만 실패한다
+let fakeAdded = [] // 가짜 모드에서 올린 클립. 상태를 바꾸면 비운다
 
 export function nextFakeTimelapse() {
   fakeIndex = (fakeIndex + 1) % FAKE_STATES.length
+  fakeUploadFails = FAKE_STATES[fakeIndex] === 'UPLOAD_FAIL'
+  fakeAdded = []
 }
 
-// 가짜 모드의 지금 시각은 늘 22:40에서 시작한다. 아침에 봐도 하루치 클립이 다 보이게
-const FAKE_NOW = '22:40'
+// 가짜 모드의 지금 시각은 늘 23:30에서 시작한다. 아침에 봐도 하루치 클립이 다 보이고, 새로 올린 클립이 다른 클립과 묶이지 않게
+const FAKE_NOW = '23:30'
 // [찍은 시각, 내가 찍었는지, 길이(초)]
 const FAKE_DAY = [
   ['07:05', true, 7],
@@ -62,8 +66,9 @@ function fakeTimelapse() {
     PARTNER: FAKE_DAY.filter(([, mine]) => !mine),
     MANY: FAKE_MANY,
     NONE: [],
+    UPLOAD_FAIL: FAKE_DAY,
   }[state]
-  const clips = fakeClips(rows, 100)
+  const clips = [...fakeClips(rows, 100), ...fakeAdded]
   const weekClips = [...fakeClips(FAKE_EARLIER, 1), ...clips]
   const myCount = clips.filter((clip) => clip.mine).length
   return {
@@ -87,4 +92,51 @@ export async function fetchTimelapse() {
   }
   await new Promise((resolve) => setTimeout(resolve, FAKE_DELAY_MS))
   return fakeTimelapse()
+}
+
+/**
+ * 영상 올리기. 돌려받은 주소를 saveClip에 넣어야 시계판에 나온다.
+ * 실패: FILE_TOO_LARGE, UNSUPPORTED_FILE_TYPE, FILE_UPLOAD_FAILED, NETWORK, CANCELED
+ * @param {string} uri 폰에 있는 영상 주소 (아이폰 촬영은 .mov, 나머지는 .mp4)
+ * @param {{ onProgress?: (ratio: number) => void, signal?: AbortSignal }} [options]
+ * @returns {Promise<string>} 서버의 영상 주소
+ */
+export async function uploadVideo(uri, options) {
+  if (!hasServer) return fakeUpload(uri, options)
+  const file = /\.mov$/i.test(uri) ? { uri, name: 'clip.mov', type: 'video/quicktime' } : { uri, name: 'clip.mp4', type: 'video/mp4' }
+  return (await upload('/api/files/videos', file, options)).url
+}
+
+// 느린 인터넷처럼 3초쯤 걸린다
+async function fakeUpload(uri, { onProgress, signal } = {}) {
+  for (let step = 1; step <= 10; step += 1) {
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    if (signal?.aborted) throw new ApiError('CANCELED')
+    onProgress?.(step / 10)
+    if (step === 6 && fakeUploadFails) {
+      fakeUploadFails = false
+      throw new ApiError('NETWORK')
+    }
+  }
+  return uri
+}
+
+/**
+ * 올린 영상을 오늘 클립으로 저장. 실패: INVALID_VIDEO_URL, INVALID_CLIP_SECONDS, NOT_COUPLED, NETWORK
+ * @param {string} videoUrl uploadVideo가 돌려준 주소
+ * @param {number} seconds 0 초과 10 이하
+ * @returns {Promise<Clip>}
+ */
+export async function saveClip(videoUrl, seconds) {
+  if (hasServer) return request('POST', '/api/timelapse/clips', { videoUrl, seconds })
+  await new Promise((resolve) => setTimeout(resolve, FAKE_DELAY_MS))
+  const [clip] = fakeClips([[FAKE_NOW, true, seconds]], 200 + fakeAdded.length)
+  fakeAdded = [...fakeAdded, { ...clip, videoUrl }]
+  return fakeAdded.at(-1)
+}
+
+/** 이 영상으로 이미 저장된 오늘 클립. 저장은 됐는데 응답만 못 받았는지 확인할 때 쓴다. 없으면 undefined */
+export async function findClip(videoUrl) {
+  const clips = hasServer ? (await request('GET', '/api/timelapse/clips/today')).clips : fakeAdded
+  return clips.find((clip) => clip.videoUrl === videoUrl)
 }
