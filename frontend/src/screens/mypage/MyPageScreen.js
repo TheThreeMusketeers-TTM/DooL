@@ -9,6 +9,7 @@ import DdayScreen from '../dday/DdayScreen.js'
 import DecorScreen from '../decor/DecorScreen.js'
 import TopBar from '../home/TopBar.js'
 import { HOME_MOCK } from '../home/homeMock.js'
+import NotificationSettings from '../notification/NotificationSettings.js'
 import DoolProBannerCard from './DoolProBannerCard.js'
 import PetGrowthAlbumModal from './PetGrowthAlbumModal.js'
 import ProfileCoupleCard from './ProfileCoupleCard.js'
@@ -62,6 +63,7 @@ export default function MyPageScreen({
   const [profileEditOpen, setProfileEditOpen] = useState(false)
   const [bookshelfOpen, setBookshelfOpen] = useState(false)
   const [petAlbumOpen, setPetAlbumOpen] = useState(false)
+  const [notificationSettingsOpen, setNotificationSettingsOpen] = useState(false)
   const [qnaBooks, setQnaBooks] = useState(() => createInitialQnaBooks())
   const [nicknameOverride, setNicknameOverride] = useState(null)
   const [toastMessage, setToastMessage] = useState(null)
@@ -145,7 +147,19 @@ export default function MyPageScreen({
     setDdayOpen(true)
   }
 
+  const handleOpenNotificationSettings = () => {
+    if (onPressNotificationSettings) {
+      onPressNotificationSettings()
+      return
+    }
+    setNotificationSettingsOpen(true)
+  }
+
   const handleRequestClose = () => {
+    if (notificationSettingsOpen) {
+      setNotificationSettingsOpen(false)
+      return
+    }
     if (profileEditOpen) {
       setProfileEditOpen(false)
       return
@@ -212,10 +226,8 @@ export default function MyPageScreen({
       key: 'notify',
       badge: '알림',
       title: '푸시 알림 상세 설정',
-      sub: '콕 찌르기 · 편지 · 문답 · 응원 · 기념일',
-      onPress:
-        onPressNotificationSettings ??
-        fallbackAction('푸시 알림 설정', 'DL-82에서 구현 예정이에요'),
+      sub: '전체 알림 · 종류별 ON/OFF · 방해 금지 시간',
+      onPress: handleOpenNotificationSettings,
     },
   ]
 
@@ -422,6 +434,10 @@ export default function MyPageScreen({
         title={ddayTitle}
         defaultTitle={defaultTitle}
         onChange={onChangeDday}
+      />
+      <NotificationSettings
+        visible={notificationSettingsOpen}
+        onClose={() => setNotificationSettingsOpen(false)}
       />
     </View>
   )
