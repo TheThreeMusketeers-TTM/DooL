@@ -4,8 +4,8 @@ import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
 import QuestionNo from './QuestionNo.js'
 
-/** 질문 화면 위 56px: 뒤로 + 가운데 번호 + 오른쪽 작은 글 (글자 수) */
-export function QuestionHeader({ no, right, rightLabel, onBack }) {
+/** 질문 화면 위 56px: 뒤로 + 가운데 번호 + 오른쪽 작은 글 (글자 수). title을 넘기면 번호 대신 제목을 쓴다 */
+export function QuestionHeader({ no, title, right, rightLabel, onBack }) {
   return (
     <View style={styles.header}>
       <View style={styles.side}>
@@ -15,7 +15,13 @@ export function QuestionHeader({ no, right, rightLabel, onBack }) {
           </Svg>
         </Pressable>
       </View>
-      <QuestionNo no={no} />
+      {title ? (
+        <Text style={styles.title} accessibilityRole="header" maxFontSizeMultiplier={1.2}>
+          {title}
+        </Text>
+      ) : (
+        <QuestionNo no={no} />
+      )}
       <View style={[styles.side, styles.right]}>
         {right && (
           <Text style={styles.rightText} accessibilityLabel={rightLabel} maxFontSizeMultiplier={1.2}>
@@ -44,6 +50,7 @@ const styles = StyleSheet.create({
   side: { width: 72 },
   right: { alignItems: 'flex-end', paddingRight: 18 },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  title: { fontSize: 14, color: colors.text },
   rightText: { fontSize: 11, color: colors.muted },
   caption: { fontSize: 11, color: colors.muted },
   done: { color: colors.primaryText },

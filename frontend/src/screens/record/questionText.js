@@ -9,11 +9,17 @@ export const FIRST_LINES = {
   DAILY: ['요즘 나는', '오늘 문득 든 생각인데', '별거 아니지만'],
 }
 
-/** 이름 뒤의 '을/를'. 한글이 아니면 '를' */
-export function withObject(name) {
+// 받침이 있는 한글로 끝나는지
+function endsWithBatchim(name) {
   const code = name.charCodeAt(name.length - 1) - 0xac00
-  return `${name}${code >= 0 && code <= 11171 && code % 28 !== 0 ? '을' : '를'}`
+  return code >= 0 && code <= 11171 && code % 28 !== 0
 }
+
+/** 이름 뒤의 '을/를'. 한글이 아니면 '를' */
+export const withObject = (name) => `${name}${endsWithBatchim(name) ? '을' : '를'}`
+
+/** 이름 뒤의 '은/는'. 한글이 아니면 '는' */
+export const withTopic = (name) => `${name}${endsWithBatchim(name) ? '은' : '는'}`
 
 /**
  * 답을 쓴 시각. '방금' / '5분 전' / '14:20' / '어제 22:03' / '12.3 09:10' / '2025.12.3'

@@ -1,7 +1,12 @@
+import { useState } from 'react'
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { fileUrl } from '../../api/client.js'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
 import CommentButton from './CommentButton.js'
+import Photo from './Photo.js'
+import PhotoPair, { TILE_RATIO } from './PhotoPair.js'
+import PhotoViewer from './PhotoViewer.js'
 import PokeCard from './PokeCard.js'
 import { QuestionHeader, QuestionTitle } from './QuestionHeader.js'
 import { CATEGORY_LABELS, answerTime } from './questionText.js'
@@ -9,6 +14,8 @@ import { CATEGORY_LABELS, answerTime } from './questionText.js'
 const LOCKED_LINES = ['92%', '70%', '48%']
 
 const timeOf = (answer) => `${answerTime(answer.createdAt)}${answer.edited ? ' · 수정됨' : ''}`
+
+const photoOf = ({ nickname, answer }) => ({ uri: fileUrl(answer.photoUrl), label: `${nickname}의 사진` })
 
 // 한 사람의 답. onEdit이 있으면 내 답이다. 수정은 둘 다 답함(editByName)이면 이름 옆, 나만 답함이면 맨 오른쪽.
 // noLine이면 위 구분선 없이 간격으로만 나눈다
@@ -58,7 +65,15 @@ function Side({ person, color, onEdit, editByName = false, noLine = false, child
  */
 export default function Answers({ detail, pet, isToday, failed, refreshing, onRefresh, onBack, onEdit, onPoke, onTalk }) {
   const { me, partner, bothAnswered, talks } = detail
-  const commentsOf = ({ nickname, answer: { id } }) => <CommentButton count={talks[id]?.length ?? null} owner={nickname} onPress={() => onTalk(id)} />
+  const photo = detail.type === 'PHOTO'
+  const [viewing, setViewing] = useState(null) // 크게 보는 사진
+  const commentsOf = ({ nickname, answer: { id } }) => <CommentButton count={talks[id]?.length ?? null} owner={nickname} narrow={photo} onPress={() => onTalk(id)} />
+  const photoNote = (person) => (
+    <>
+      <Text style={[styles.photoTime, !bothAnswered && styles.photoNoteLast]}>{timeOf(person.answer)}</Text>
+      {bothAnswered && commentsOf(person)}
+    </>
+  )
 
   return (
     <View style={styles.flex}>
@@ -73,8 +88,17 @@ export default function Answers({ detail, pet, isToday, failed, refreshing, onRe
           </Text>
         )}
         <QuestionTitle caption={CATEGORY_LABELS[detail.category]} done={bothAnswered} content={detail.content} />
-        <View style={styles.sides}>
-          {bothAnswered ? (
+        <View style={photo ? undefined : styles.sides}>
+          {photo ? (
+            <PhotoPair
+              detail={detail}
+              mine={<Photo key={me.answer.photoUrl} {...photoOf(me)} onPress={() => setViewing(photoOf(me))} style={styles.tile} />}
+              onEdit={onEdit}
+              onPartnerPhoto={() => setViewing(photoOf(partner))}
+              myNote={photoNote(me)}
+              partnerNote={partner.answer && photoNote(partner)}
+            />
+          ) : bothAnswered ? (
             <>
               <Side person={partner} color={colors.heart}>
                 {commentsOf(partner)}
@@ -87,13 +111,14 @@ export default function Answers({ detail, pet, isToday, failed, refreshing, onRe
             <>
               <Side person={me} color={colors.primary} onEdit={onEdit} />
               <Side person={partner} color={colors.heart} />
-              <PokeCard partnerName={partner.nickname} pet={pet} remaining={detail.remainingPokes} onPoke={onPoke} />
             </>
           )}
+          {!bothAnswered && <PokeCard partnerName={partner.nickname} pet={pet} remaining={detail.remainingPokes} onPoke={onPoke} />}
         </View>
-        {!bothAnswered && <Text style={styles.foot}>둘 다 답하면 서로의 답이 열려요</Text>}
+        {!bothAnswered && <Text style={styles.foot}>{photo ? '둘 다 올리면 서로의 사진이 열려요' : '둘 다 답하면 서로의 답이 열려요'}</Text>}
         {bothAnswered && isToday && <Text style={styles.foot}>다음 질문은 내일 나와요</Text>}
       </ScrollView>
+      <PhotoViewer photo={viewing} onClose={() => setViewing(null)} />
     </View>
   )
 }
@@ -113,6 +138,9 @@ const styles = StyleSheet.create({
   time: { fontSize: 11, color: colors.muted },
   edit: { marginLeft: 2, fontSize: 11, color: colors.text, textDecorationLine: 'underline' },
   answer: { marginTop: 10, fontSize: 17, lineHeight: 29, color: colors.text },
+  tile: { aspectRatio: TILE_RATIO },
+  photoTime: { marginTop: 6, paddingHorizontal: 4, fontSize: 11, color: colors.muted },
+  photoNoteLast: { marginBottom: 20 },
   locked: { marginTop: 14, gap: 10 },
   lockedLine: { height: 12, borderRadius: 6, backgroundColor: colors.lineSoft },
   foot: { marginTop: 'auto', paddingTop: 12, paddingBottom: 16, fontSize: 12, color: colors.muted, textAlign: 'center' },

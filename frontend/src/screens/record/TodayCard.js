@@ -6,9 +6,9 @@ import QuestionNo from './QuestionNo.js'
 import { CATEGORY_LABELS } from './questionText.js'
 
 // 두 사람의 답 상태에 맞는 버튼과 갈 화면
-function actionOf({ status, me, partner }) {
+function actionOf({ status, type, me, partner }) {
   if (status === 'BOTH') return { label: '둘의 답 보기', screen: 'BOTH' }
-  if (!me.answered) return { label: '답하러 가기', screen: 'WRITE' }
+  if (!me.answered) return { label: type === 'PHOTO' ? '사진 올리러 가기' : '답하러 가기', screen: 'WRITE' }
   return partner.answered ? { label: '둘의 답 보기', screen: 'BOTH' } : { label: '내 답 보기', screen: 'MINE' }
 }
 

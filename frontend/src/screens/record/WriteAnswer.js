@@ -70,7 +70,7 @@ export default function WriteAnswer({ detail, pet, onSaved, onBack, backRef }) {
     setSending(true)
     setError(null)
     try {
-      done(answer ? await editAnswer(detail.coupleQuestionId, answer.id, content) : await writeAnswer(detail.coupleQuestionId, content))
+      done(answer ? await editAnswer(detail, answer.id, content) : await writeAnswer(detail, content))
       return
     } catch (e) {
       // 앞서 보낸 답이 저장됐는데 응답만 못 받았거나, 다른 기기에서 먼저 답했다
