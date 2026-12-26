@@ -29,7 +29,9 @@ export default function PokeCard({ partnerName, remaining, onPoke }) {
     setSending(false)
   }
 
-  const desc = over ? '오늘은 여기까지! 내일 또 찔러요' : poked ? `답하면 바로 알려 줄게요 · ${sent}/${DAILY_POKES}` : `펭펭이 대신 가서 콕! 하루 ${DAILY_POKES}번까지`
+  let desc = `오늘 ${remaining}번 남았어요`
+  if (remaining === null) desc = `하루 ${DAILY_POKES}번까지 찌를 수 있어요`
+  else if (over) desc = '오늘은 여기까지! 내일 또 찔러요'
   const move = {
     transform: [
       { translateX: shake.interpolate({ inputRange: [0, 1], outputRange: [-4, 3] }) },
