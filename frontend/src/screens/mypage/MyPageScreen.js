@@ -56,7 +56,13 @@ export default function MyPageScreen({
   const [decorOpen, setDecorOpen] = useState(false)
   const [ddayOpen, setDdayOpen] = useState(false)
   const [bookshelfOpen, setBookshelfOpen] = useState(false)
-  const [qnaBooks] = useState(() => createInitialQnaBooks())
+  const [qnaBooks, setQnaBooks] = useState(() => createInitialQnaBooks())
+
+  const handleUpdateQnaBook = (updatedBook) => {
+    setQnaBooks((prev) =>
+      prev.map((book) => (book.id === updatedBook.id ? updatedBook : book)),
+    )
+  }
 
   const shelfSummary = useMemo(() => summarizeBookshelf(qnaBooks), [qnaBooks])
   const resolvedLibrarySummary = {
@@ -315,6 +321,7 @@ export default function MyPageScreen({
       <QnaBookshelfModal
         visible={bookshelfOpen}
         books={qnaBooks}
+        onUpdateBook={handleUpdateQnaBook}
         onClose={() => setBookshelfOpen(false)}
       />
       <DecorScreen
