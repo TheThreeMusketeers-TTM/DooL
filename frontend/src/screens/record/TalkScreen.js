@@ -25,7 +25,7 @@ function Talk({ detail, answerId, onReceive, onSent, onClose }) {
   const talk = detail.talks[answerId] ?? null // 못 받았으면 null
   const [failed, setFailed] = useState(false)
   const input = useRef(null)
-  const owner = answerId === me.answer.id ? me : partner
+  const about = answerId === me.answer.id ? '내 답에 대한 대화' : `${partner.nickname}의 답에 대한 대화`
 
   const receive = useCallback(
     () =>
@@ -61,9 +61,7 @@ function Talk({ detail, answerId, onReceive, onSent, onClose }) {
           <Text style={styles.question} numberOfLines={2} accessibilityRole="header" lineBreakStrategyIOS="hangul-word">
             {detail.content}
           </Text>
-          <Text style={styles.answer} numberOfLines={1}>
-            {owner.nickname}의 답 · {owner.answer.content}
-          </Text>
+          <Text style={styles.about}>{about}</Text>
           {talk === null ? (
             <View style={styles.center}>
               {failed ? (
@@ -143,7 +141,7 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: colors.white },
   question: { paddingHorizontal: 24, fontSize: 15, lineHeight: 22, color: colors.text, textAlign: 'center' },
-  answer: { paddingTop: 4, paddingBottom: 14, paddingHorizontal: 24, fontSize: 11, lineHeight: 16, color: colors.muted, textAlign: 'center' },
+  about: { paddingTop: 4, paddingBottom: 14, paddingHorizontal: 24, fontSize: 11, lineHeight: 16, color: colors.muted, textAlign: 'center' },
   body: { flex: 1, backgroundColor: colors.primarySoft },
   // 목록이 뒤집혀 있어서 flex-end가 위쪽이다. 말이 적으면 위에서부터 채운다
   list: { flexGrow: 1, justifyContent: 'flex-end', paddingHorizontal: 16, paddingVertical: 12 },
