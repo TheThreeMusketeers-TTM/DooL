@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { hasServer } from '../../api/client.js'
 import {
   fetchMypageSummary,
+  fetchPetAlbum,
   fetchQnaBookDetail,
   fetchQnaBooks,
   mypageErrorMessage,
@@ -79,6 +80,9 @@ export default function MyPageScreen({
   const [qnaBooks, setQnaBooks] = useState(() => (hasServer ? [] : createInitialQnaBooks()))
   const [booksLoading, setBooksLoading] = useState(false)
   const [booksError, setBooksError] = useState(null)
+  const [serverPetAlbum, setServerPetAlbum] = useState(null)
+  const [petAlbumLoading, setPetAlbumLoading] = useState(false)
+  const [petAlbumError, setPetAlbumError] = useState(null)
   const [nicknameOverride, setNicknameOverride] = useState(null)
   const [serverSummary, setServerSummary] = useState(null)
   const [toastMessage, setToastMessage] = useState(null)
@@ -116,6 +120,26 @@ export default function MyPageScreen({
     }
   }, [bookshelfOpen, loadQnaBooks])
 
+  const loadPetAlbum = useCallback(async () => {
+    if (!hasServer) return
+    setPetAlbumLoading(true)
+    setPetAlbumError(null)
+    try {
+      const album = await fetchPetAlbum(pet)
+      setServerPetAlbum(album)
+    } catch (e) {
+      setPetAlbumError(mypageErrorMessage(e, '펫 성장 앨범을 불러오지 못했어요.'))
+    } finally {
+      setPetAlbumLoading(false)
+    }
+  }, [pet])
+
+  useEffect(() => {
+    if (petAlbumOpen && hasServer) {
+      loadPetAlbum()
+    }
+  }, [petAlbumOpen, loadPetAlbum])
+
   const resolvedMe = useMemo(() => {
     const baseName =
       !onUpdateProfile && nicknameOverride != null
@@ -138,7 +162,11 @@ export default function MyPageScreen({
   const resolvedDdayTitle = serverSummary?.couple?.ddayTitle ?? ddayTitle
   const resolvedCoins = serverSummary?.couple?.coins ?? coins
 
-  const petAlbum = useMemo(() => createInitialPetAlbum(pet), [pet?.kind, pet?.name, pet?.accessory])
+  const mockPetAlbum = useMemo(
+    () => createInitialPetAlbum(pet),
+    [pet?.kind, pet?.name, pet?.accessory],
+  )
+  const petAlbum = serverPetAlbum ?? mockPetAlbum
   const petAlbumSummary = useMemo(() => summarizePetAlbum(petAlbum), [petAlbum])
 
   const showToast = (message) => {
@@ -525,6 +553,9 @@ export default function MyPageScreen({
       <PetGrowthAlbumModal
         visible={petAlbumOpen}
         album={petAlbum}
+        loading={petAlbumLoading}
+        error={petAlbumError}
+        onRetry={loadPetAlbum}
         onClose={() => setPetAlbumOpen(false)}
       />
       <DecorScreen

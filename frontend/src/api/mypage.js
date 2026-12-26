@@ -1,4 +1,5 @@
 import { fileUrl, hasServer, request, upload } from './client.js'
+import { createInitialPetAlbum } from '../screens/mypage/petAlbumData.js'
 import { createInitialQnaBooks, normalizeBookCoverUpdate } from '../screens/mypage/qnaBookshelfData.js'
 
 // 마이페이지 API 클라이언트 (DL-85).
@@ -169,6 +170,32 @@ export async function saveQnaBookCover(book, draft) {
   })
   const adapted = adaptQnaBookSummary(dto)
   return book?.detailLoaded ? { ...adapted, entries: book.entries, detailLoaded: true } : adapted
+}
+
+/** 서버가 돌려준 펫 성장 앨범 응답을 UI 모델로 변환한다 */
+export function adaptPetAlbum(dto) {
+  return {
+    petKind: dto?.petKind ?? 'HAM',
+    petName: dto?.petName || '우리 펫',
+    currentLevel: dto?.currentLevel ?? 1,
+    firstMetDate: dto?.firstMetDate ?? null,
+    stages: Array.isArray(dto?.stages)
+      ? dto.stages.map((s) => ({
+          level: s.level,
+          label: s.label,
+          reachedDate: s.reachedDate ?? null,
+          accessory: s.accessory ?? null,
+          note: s.note ?? '',
+        }))
+      : [],
+  }
+}
+
+/** 1년 서재 — 펫 5단계 성장 앨범 조회 (GET /api/mypage/pet-album) */
+export async function fetchPetAlbum(fallbackPet) {
+  if (!hasServer) return createInitialPetAlbum(fallbackPet)
+  const dto = await request('GET', '/api/mypage/pet-album')
+  return adaptPetAlbum(dto)
 }
 
 /** 마이페이지 API 오류 코드를 쉬운 한국어 문구로 바꾼다 */
