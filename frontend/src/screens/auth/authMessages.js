@@ -15,6 +15,8 @@ const MESSAGES = {
   INVITE_CODE_ALREADY_USED: '이미 사용된 코드예요',
   CANNOT_CONNECT_SELF: '내 코드로는 연결할 수 없어요',
   PARTNER_ALREADY_COUPLED: '상대가 이미 다른 사람과 연결돼 있어요',
+  FILE_TOO_LARGE: '사진이 너무 커요. 다른 사진으로 골라 주세요',
+  UNSUPPORTED_FILE_TYPE: '올릴 수 없는 사진이에요. 다른 사진으로 골라 주세요',
   SOCIAL_NOT_READY: '아직 준비 중이에요. 이메일로 시작해 주세요',
   INVALID_SOCIAL_TOKEN: '로그인 정보를 확인하지 못했어요. 다시 로그인해 주세요',
   SOCIAL_PROVIDER_ERROR: '로그인 서비스에 연결하지 못했어요. 잠시 후 다시 시도해 주세요',

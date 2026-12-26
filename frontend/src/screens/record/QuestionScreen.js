@@ -11,6 +11,7 @@ import { QuestionHeader, QuestionTitle } from './QuestionHeader.js'
 import { CATEGORY_LABELS } from './questionText.js'
 import TalkScreen from './TalkScreen.js'
 import WriteAnswer from './WriteAnswer.js'
+import WritePhoto from './WritePhoto.js'
 
 // 대화는 지워지지 않으므로 늘 더하기만 한다. 늦게 온 예전 응답이 방금 보낸 말을 지우지 않는다
 function mergeTalk(prev, next) {
@@ -103,6 +104,8 @@ function OpenQuestion({ question, pet, isToday, onClose, onPressTab }) {
 
   const writing = detail && (editing || !detail.me.answered)
 
+  const Write = detail?.type === 'PHOTO' ? WritePhoto : WriteAnswer
+
   let body
   if (!detail) {
     body = (
@@ -136,7 +139,7 @@ function OpenQuestion({ question, pet, isToday, onClose, onPressTab }) {
     )
   } else if (writing) {
     body = (
-      <WriteAnswer
+      <Write
         detail={detail}
         pet={pet}
         backRef={back}
@@ -177,7 +180,8 @@ function OpenQuestion({ question, pet, isToday, onClose, onPressTab }) {
 
 /**
  * 질문 하나. 답 상태를 보고 문답 쓰기 / 나만 답함 / 둘 다 답함을 보여 준다.
- * 크기와 간격은 디자인 "완전 최종 · 문답 쓰기 / 둘 다 답함 / 문답 짝꿍 기다림"(390×844) 값이다.
+ * 사진 질문도 같은 화면이고 글 대신 사진을 보여 준다.
+ * 크기와 간격은 디자인 "완전 최종 · 문답 쓰기 / 둘 다 답함 / 문답 짝꿍 기다림 / 사진 질문"(390×844) 값이다.
  * @param {boolean} props.visible
  * @param {{ coupleQuestionId: number, no: number, category: string, content: string }|null} props.question
  * @param {object|null} props.pet 우리 펫. 못 받았으면 null

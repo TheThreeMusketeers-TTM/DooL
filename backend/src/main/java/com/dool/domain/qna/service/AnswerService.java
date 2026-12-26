@@ -15,6 +15,8 @@ import com.dool.domain.qna.repository.CoupleQuestionRepository;
 import com.dool.domain.user.entity.User;
 import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
+import com.dool.global.storage.FileUploadService;
+import com.dool.global.storage.UploadKind;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -37,6 +39,7 @@ public class AnswerService {
     private final CoupleRepository coupleRepository;
     private final CoupleQuestionRepository coupleQuestionRepository;
     private final AnswerRepository answerRepository;
+    private final FileUploadService fileUploadService;
     private final ApplicationEventPublisher eventPublisher;
     private final Clock clock;
 
@@ -61,7 +64,7 @@ public class AnswerService {
         if (answerRepository.findByCoupleQuestionIdAndUserId(coupleQuestionId, userId).isPresent()) {
             throw new BusinessException(ErrorCode.ALREADY_ANSWERED);
         }
-        Body body = Body.of(coupleQuestion.getQuestion().getType(), request);
+        Body body = validBody(coupleQuestion, request);
         LocalDateTime now = LocalDateTime.now(clock);
         try {
             answerRepository.saveAndFlush(Answer.of(
@@ -93,7 +96,7 @@ public class AnswerService {
             throw new BusinessException(ErrorCode.NOT_MY_ANSWER);
         }
         CoupleQuestion coupleQuestion = answer.getCoupleQuestion();
-        Body body = Body.of(coupleQuestion.getQuestion().getType(), request);
+        Body body = validBody(coupleQuestion, request);
         answer.edit(body.content(), body.photoUrl(), LocalDateTime.now(clock));
         return detail(couple, userId, coupleQuestion);
     }
@@ -130,6 +133,15 @@ public class AnswerService {
 
     private static User me(Couple couple, Long userId) {
         return couple.getUser1().getId().equals(userId) ? couple.getUser1() : couple.getUser2();
+    }
+
+    /** 질문 종류에 맞는 답인지 보고, 사진은 업로드 API로 올린 주소만 받는다 (아니면 INVALID_IMAGE_URL) */
+    private Body validBody(CoupleQuestion coupleQuestion, AnswerRequest request) {
+        Body body = Body.of(coupleQuestion.getQuestion().getType(), request);
+        if (body.photoUrl() != null && !fileUploadService.isUploadedUrl(body.photoUrl(), UploadKind.IMAGE)) {
+            throw new BusinessException(ErrorCode.INVALID_IMAGE_URL);
+        }
+        return body;
     }
 
     /** 질문 종류에 맞는 답 내용. 글 질문은 글만, 사진 질문은 사진 주소만 받고 나머지는 INVALID_INPUT */

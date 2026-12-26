@@ -26,6 +26,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -139,7 +140,7 @@ class AnswerApiTest {
 
     @Test
     void 글_질문에_사진_주소를_보내면_INVALID_INPUT() throws Exception {
-        write(minji, textQuestion, photo("https://example.com/a.jpg"))
+        write(minji, textQuestion, photo(photoUrl()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     }
@@ -152,11 +153,44 @@ class AnswerApiTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
 
-        write(minji, photoQuestion, photo("https://example.com/sky.jpg"))
+        String url = photoUrl();
+        write(minji, photoQuestion, photo(url))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.type").value("PHOTO"))
-                .andExpect(jsonPath("$.me.answer.photoUrl").value("https://example.com/sky.jpg"))
+                .andExpect(jsonPath("$.me.answer.photoUrl").value(url))
                 .andExpect(jsonPath("$.me.answer.content").doesNotExist());
+    }
+
+    @Test
+    void 업로드한_사진_주소가_아니면_쓸_때도_고칠_때도_INVALID_IMAGE_URL() throws Exception {
+        long photoQuestion = replaceWithPhotoQuestion();
+        String uuid = UUID.randomUUID().toString();
+        String[] bad = {
+                "https://example.com/sky.jpg",
+                "https://example.com/files/images/2026/12/" + uuid + ".jpg",
+                "/files/videos/2026/12/" + uuid + ".mp4",
+                "/files/images/../videos/2026/12/" + uuid + ".jpg",
+                "/files/images/2026/12/sky.jpg",
+        };
+        for (String url : bad) {
+            write(minji, photoQuestion, photo(url))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_IMAGE_URL"));
+        }
+        assertThat(answerRepository.findByCoupleQuestionId(photoQuestion)).isEmpty();
+
+        String saved = photoUrl();
+        write(minji, photoQuestion, photo(saved)).andExpect(status().isCreated());
+        long answerId = answerRepository.findByCoupleQuestionId(photoQuestion).get(0).getId();
+        edit(minji, answerId, photo("https://example.com/sky.jpg"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_IMAGE_URL"));
+        assertThat(answerRepository.findById(answerId).orElseThrow().getPhotoUrl()).isEqualTo(saved);
+
+        String changed = photoUrl();
+        edit(minji, answerId, photo(changed))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.me.answer.photoUrl").value(changed));
     }
 
     @Test
@@ -367,6 +401,11 @@ class AnswerApiTest {
 
     private static String text(String content) {
         return "{\"content\":\"" + content + "\"}";
+    }
+
+    /** 업로드 API가 돌려주는 모양의 사진 주소 */
+    private static String photoUrl() {
+        return "/files/images/2026/12/" + UUID.randomUUID() + ".jpg";
     }
 
     private static String photo(String url) {

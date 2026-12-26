@@ -10,6 +10,7 @@ import TabBar from '../../components/TabBar.js'
 import { colors, floatShadow } from '../../theme/colors.js'
 import { ddayCount, todayKST } from '../../utils/dday.js'
 import { HOME_MOCK } from '../home/homeMock.js'
+import HistoryScreen from './HistoryScreen.js'
 import QnaHome from './QnaHome.js'
 import QuestionScreen from './QuestionScreen.js'
 
@@ -43,6 +44,7 @@ export default function RecordScreen({ visible, onClose, onPressTab }) {
   const [error, setError] = useState(null)
   const [refreshing, setRefreshing] = useState(false)
   const [question, setQuestion] = useState(null) // 열어 둔 질문
+  const [historyOpen, setHistoryOpen] = useState(false)
   const [startedOn, setStartedOn] = useState(hasServer ? null : HOME_MOCK.startedOn)
   const [pet, setPet] = useState(hasServer ? null : HOME_MOCK.pet)
   const latest = useRef(0) // 늦게 온 예전 응답은 버린다
@@ -94,14 +96,14 @@ export default function RecordScreen({ visible, onClose, onPressTab }) {
     retry()
   }
 
-  // 쓰기 · 내 답 · 둘의 답은 질문 화면 하나가 답 상태를 보고 고른다. 사진 질문과 지난 문답 전체는 DL-49에서 여기에 잇는다
+  // 쓰기 · 내 답 · 둘의 답은 질문 화면 하나가 답 상태를 보고 고른다
   const openScreen = (screen, item) => {
-    if (screen === 'HISTORY') Alert.alert('지난 문답', NOT_READY)
-    else if (item.type === 'PHOTO') Alert.alert('사진 질문', NOT_READY)
+    if (screen === 'HISTORY') setHistoryOpen(true)
     else setQuestion(item)
   }
-  const closeQuestion = () => {
+  const backToHome = () => {
     setQuestion(null)
+    setHistoryOpen(false)
     load()
   }
 
@@ -111,9 +113,9 @@ export default function RecordScreen({ visible, onClose, onPressTab }) {
     else if (tab.key !== 'record') Alert.alert(tab.label, NOT_READY)
   }
 
-  // 질문 화면의 탭. 아직 없는 탭은 안내만 하고 질문 화면에 그대로 둔다
-  const pressQuestionTab = (tab) => {
-    if (tab.key === 'record' || tab.key === 'home' || onPressTab) closeQuestion()
+  // 질문 화면 · 지난 문답의 탭. 아직 없는 탭은 안내만 하고 그 화면에 그대로 둔다
+  const pressInnerTab = (tab) => {
+    if (tab.key === 'record' || tab.key === 'home' || onPressTab) backToHome()
     if (tab.key !== 'record') pressTab(tab)
   }
 
@@ -166,9 +168,10 @@ export default function RecordScreen({ visible, onClose, onPressTab }) {
         question={question}
         pet={pet}
         isToday={question?.coupleQuestionId === qna?.today?.coupleQuestionId}
-        onClose={closeQuestion}
-        onPressTab={pressQuestionTab}
+        onClose={backToHome}
+        onPressTab={pressInnerTab}
       />
+      <HistoryScreen visible={historyOpen} initial={qna?.history} today={qna?.today ?? null} pet={pet} onClose={backToHome} onPressTab={pressInnerTab} />
     </View>
   )
 
