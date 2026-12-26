@@ -51,11 +51,12 @@ function Side({ person, color, onEdit, editByName = false, noLine = false, child
 /**
  * 내가 답한 질문. 둘 다 답했으면 두 답과 답마다 댓글 버튼을, 나만 답했으면 내 답과 잠긴 짝꿍 답·콕 찌르기를 보여 준다.
  * @param {object} props.detail fetchQuestion 결과
+ * @param {object|null} props.pet 콕 찌르기 카드에 보일 우리 펫. 못 받았으면 null
  * @param {boolean} props.isToday 오늘의 질문인지 (지난 문답이면 "다음 질문은 내일 나와요"를 숨긴다)
  * @param {boolean} props.failed 새로 받지 못했는지. 보던 내용은 그대로 둔다
  * @param {(answerId: number) => void} props.onTalk 그 답의 채팅창 열기
  */
-export default function Answers({ detail, isToday, failed, refreshing, onRefresh, onBack, onEdit, onPoke, onTalk }) {
+export default function Answers({ detail, pet, isToday, failed, refreshing, onRefresh, onBack, onEdit, onPoke, onTalk }) {
   const { me, partner, bothAnswered, talks } = detail
   const commentsOf = ({ nickname, answer: { id } }) => <CommentButton count={talks[id]?.length ?? null} owner={nickname} onPress={() => onTalk(id)} />
 
@@ -86,7 +87,7 @@ export default function Answers({ detail, isToday, failed, refreshing, onRefresh
             <>
               <Side person={me} color={colors.primary} onEdit={onEdit} />
               <Side person={partner} color={colors.heart} />
-              <PokeCard partnerName={partner.nickname} remaining={detail.remainingPokes} onPoke={onPoke} />
+              <PokeCard partnerName={partner.nickname} pet={pet} remaining={detail.remainingPokes} onPoke={onPoke} />
             </>
           )}
         </View>
@@ -100,7 +101,7 @@ export default function Answers({ detail, isToday, failed, refreshing, onRefresh
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   content: { flexGrow: 1, paddingTop: 8, paddingHorizontal: 24 },
-  notice: { marginBottom: 12, fontSize: 12, lineHeight: 18, color: colors.danger },
+  notice: { marginBottom: 12, fontSize: 12, lineHeight: 18, color: colors.danger, textAlign: 'center' },
   sides: { marginTop: 22 },
   side: { paddingVertical: 20, borderTopWidth: 1, borderTopColor: colors.line },
   noLine: { paddingTop: 8, borderTopWidth: 0 }, // 앞 답의 아래 여백 20과 더해 28

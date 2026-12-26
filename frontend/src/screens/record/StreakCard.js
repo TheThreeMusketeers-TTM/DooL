@@ -1,14 +1,15 @@
 import { Animated, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
-import { PixelPet } from '../../components/pixel'
 import { colors } from '../../theme/colors.js'
 import { useReduceMotion } from '../../utils/useReduceMotion.js'
 import { useWave } from '../../utils/useWave.js'
+import CouplePet from './CouplePet.js'
 import Heart from './Heart.js'
 
 const DAY_LABELS = ['월', '화', '수', '목', '금', '토', '일']
 const DAY_HIT_SLOP = { top: 10, bottom: 12, left: 6, right: 6 }
-const PET_SCALE = 2.6 // 20도트 → 52
+const PET_BOX = 48
+const PET_SIZE = 44
 
 // missed: 둘 다 답하지 못하고 지나간 날. 아직 오지 않은 날과 구분한다
 // onPress가 없으면(아직 오지 않은 날) 누를 수 없다
@@ -39,7 +40,7 @@ function Day({ label, bothAnswered, today, missed, shown, onPress }) {
 /**
  * 연속 기록과 이번 주(월~일) 동그라미.
  * @param {{ streakDays: number, week: { date: string, bothAnswered: boolean, today: boolean }[] }} props.streak
- * @param {{ kind: string|null, level: number, accessory: string|null }|null} props.pet 못 받았으면 null (자리만 비워 둔다)
+ * @param {{ kind: string|null, level: number, accessory: string|null }|null} props.pet 못 받았으면 null (알을 보여 준다)
  * @param {string} props.shown 아래 카드에 보이는 날 'YYYY-MM-DD'. 동그라미에 테두리를 두른다
  * @param {(day: { date: string, bothAnswered: boolean, today: boolean }) => void} props.onPressDay 오늘까지의 동그라미를 눌렀을 때
  */
@@ -52,8 +53,8 @@ export default function StreakCard({ streak, pet, shown, onPressDay }) {
 
   return (
     <View style={styles.card}>
-      <Animated.View style={[styles.pet, { transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -4] }) }] }]}>
-        {pet && <PixelPet pet={pet.kind} level={pet.level} accessory={pet.accessory} scale={PET_SCALE} />}
+      <Animated.View style={{ transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -4] }) }] }}>
+        <CouplePet pet={pet} box={PET_BOX} size={PET_SIZE} />
       </Animated.View>
       <View style={styles.body}>
         <View style={styles.head} accessible accessibilityLabel={`${title}, 이번 주 7일 중 ${count}일 같이 답했어요`}>
@@ -93,12 +94,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingVertical: 12,
-    paddingLeft: 12,
-    paddingRight: 14,
+    paddingHorizontal: 14,
     borderRadius: 20,
     backgroundColor: colors.primarySoft,
   },
-  pet: { width: 52, height: 52 },
   body: { flex: 1 },
   head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 },
   title: { flexShrink: 1, fontSize: 13, color: colors.text },

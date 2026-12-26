@@ -164,6 +164,7 @@ export default function RecordScreen({ visible, onClose, onPressTab }) {
       <QuestionScreen
         visible={question !== null}
         question={question}
+        pet={pet}
         isToday={question?.coupleQuestionId === qna?.today?.coupleQuestionId}
         onClose={closeQuestion}
         onPressTab={pressQuestionTab}

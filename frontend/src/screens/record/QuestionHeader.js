@@ -40,9 +40,9 @@ export function QuestionTitle({ caption, done = false, content }) {
 }
 
 const styles = StyleSheet.create({
-  header: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 8 },
-  side: { width: 68 },
-  right: { alignItems: 'flex-end', paddingRight: 8 },
+  header: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 6 },
+  side: { width: 72 },
+  right: { alignItems: 'flex-end', paddingRight: 18 },
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   rightText: { fontSize: 11, color: colors.muted },
   caption: { fontSize: 11, color: colors.muted },

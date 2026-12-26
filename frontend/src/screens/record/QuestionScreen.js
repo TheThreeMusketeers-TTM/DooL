@@ -27,7 +27,7 @@ function merge(prev, next) {
   return { ...next, talks, remainingPokes: next.remainingPokes ?? prev.remainingPokes }
 }
 
-function OpenQuestion({ question, isToday, onClose, onPressTab }) {
+function OpenQuestion({ question, pet, isToday, onClose, onPressTab }) {
   const insets = useSafeAreaInsets()
   const id = question.coupleQuestionId
   const [detail, setDetail] = useState(null)
@@ -138,6 +138,7 @@ function OpenQuestion({ question, isToday, onClose, onPressTab }) {
     body = (
       <WriteAnswer
         detail={detail}
+        pet={pet}
         backRef={back}
         onBack={editing ? () => setEditing(false) : onClose}
         onSaved={(next) => {
@@ -150,6 +151,7 @@ function OpenQuestion({ question, isToday, onClose, onPressTab }) {
     body = (
       <Answers
         detail={detail}
+        pet={pet}
         isToday={isToday}
         failed={Boolean(error)}
         refreshing={refreshing}
@@ -167,7 +169,7 @@ function OpenQuestion({ question, isToday, onClose, onPressTab }) {
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         {body}
         {detail && !writing && <TabBar current="record" onPressTab={onPressTab} />}
-        <TalkScreen answerId={talkingId} detail={detail} onReceive={receiveTalk} onSent={sentTalk} onClose={() => setTalkingId(null)} />
+        <TalkScreen answerId={talkingId} detail={detail} pet={pet} onReceive={receiveTalk} onSent={sentTalk} onClose={() => setTalkingId(null)} />
       </View>
     </Modal>
   )
@@ -178,6 +180,7 @@ function OpenQuestion({ question, isToday, onClose, onPressTab }) {
  * 크기와 간격은 디자인 "완전 최종 · 문답 쓰기 / 둘 다 답함 / 문답 짝꿍 기다림"(390×844) 값이다.
  * @param {boolean} props.visible
  * @param {{ coupleQuestionId: number, no: number, category: string, content: string }|null} props.question
+ * @param {object|null} props.pet 우리 펫. 못 받았으면 null
  * @param {boolean} props.isToday 오늘의 질문인지
  * @param {() => void} props.onClose 기록 탭 홈으로
  * @param {(tab: { key: string, label: string }) => void} props.onPressTab

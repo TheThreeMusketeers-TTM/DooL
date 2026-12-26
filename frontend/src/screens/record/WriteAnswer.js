@@ -6,20 +6,24 @@ import { Text, TextInput } from '../../components/AppText.js'
 import ConfirmDialogModal from '../../components/ConfirmDialogModal.js'
 import { colors } from '../../theme/colors.js'
 import { authErrorMessage } from '../auth/authMessages.js'
-import DesignPeng from '../auth/DesignPeng.js'
+import CouplePet from './CouplePet.js'
 import { answerDraftKey, loadDraft, saveDraft } from './drafts.js'
 import { QuestionHeader, QuestionTitle } from './QuestionHeader.js'
 import { CATEGORY_LABELS, FIRST_LINES } from './questionText.js'
 import { useKeyboardOpen } from './useKeyboardOpen.js'
 
+const HINT_PET_BOX = 30
+const HINT_PET_SIZE = 26
+
 /**
  * 문답 쓰기. 이미 답했으면(detail.me.answer) 그 답을 고친다.
  * 쓰는 중에 나가면 글을 남겨 두고 다시 열 때 이어 쓴다. 고치는 중에 나가면 버릴지 물어본다.
  * @param {object} props.detail fetchQuestion 결과
+ * @param {object|null} props.pet "첫 문장 추천받기"에 보일 우리 펫. 못 받았으면 null
  * @param {(detail: object) => void} props.onSaved 저장한 뒤의 fetchQuestion 결과
  * @param {React.RefObject} props.backRef 안드로이드 뒤로 버튼이 부를 함수를 넣어 둔다
  */
-export default function WriteAnswer({ detail, onSaved, onBack, backRef }) {
+export default function WriteAnswer({ detail, pet, onSaved, onBack, backRef }) {
   const insets = useSafeAreaInsets()
   const keyboardOpen = useKeyboardOpen()
   const input = useRef(null)
@@ -133,7 +137,7 @@ export default function WriteAnswer({ detail, onSaved, onBack, backRef }) {
             accessibilityState={{ expanded: hint }}
             style={({ pressed }) => [styles.hint, pressed && styles.pressed]}
           >
-            <DesignPeng pixel={1.6} />
+            <CouplePet pet={pet} box={HINT_PET_BOX} size={HINT_PET_SIZE} />
             <Text style={styles.hintText} maxFontSizeMultiplier={1.2}>
               첫 문장 추천받기
             </Text>
@@ -182,7 +186,7 @@ const styles = StyleSheet.create({
   firstLine: { minHeight: 34, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 17, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.white },
   firstLineText: { fontSize: 13, color: colors.text },
   footer: { marginHorizontal: 24, paddingTop: 10, flexDirection: 'row', alignItems: 'center', gap: 10, borderTopWidth: 1, borderTopColor: colors.line },
-  hint: { flexShrink: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 8, paddingRight: 16, borderRadius: 22, backgroundColor: colors.primarySoft },
+  hint: { flexShrink: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingLeft: 12, paddingRight: 14, borderRadius: 22, backgroundColor: colors.primarySoft },
   hintText: { flexShrink: 1, fontSize: 13, color: colors.primaryText },
   send: { marginLeft: 'auto', width: 132, minHeight: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.text },
   sendOff: { backgroundColor: colors.border },

@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
   retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 24, borderRadius: 22, backgroundColor: colors.text },
   retryText: { fontSize: 14, color: colors.white },
   notice: { marginTop: 12, fontSize: 12, lineHeight: 18, color: colors.danger, textAlign: 'center' },
-  dayLabel: { marginTop: 14, marginBottom: -6, marginLeft: 4, fontSize: 11, color: colors.primaryText },
+  dayLabel: { marginTop: 14, marginBottom: -6, fontSize: 11, color: colors.primaryText },
   pastHead: { marginTop: 20, minHeight: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   pastTitle: { fontSize: 11, color: colors.muted },
   all: { fontSize: 11, color: colors.text },

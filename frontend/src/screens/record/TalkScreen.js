@@ -1,25 +1,29 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, AppState, FlatList, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { fetchTalk } from '../../api/qna.js'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
 import { todayKST } from '../../utils/dday.js'
-import DesignPeng from '../auth/DesignPeng.js'
 import { monthDay } from '../outside/letterDate.js'
 import Bubble from './Bubble.js'
+import CouplePet from './CouplePet.js'
 import MessageInput from './MessageInput.js'
 import { QuestionHeader } from './QuestionHeader.js'
-import { useKeyboardOpen } from './useKeyboardOpen.js'
+import { useKeyboardHeight } from './useKeyboardHeight.js'
 
+const IOS = Platform.OS === 'ios'
+const PET_BOX = 80
+const PET_SIZE = 72
 const POLL_MS = 5000
 const FOCUS_DELAY_MS = 100 // 안드로이드는 창이 뜨자마자 부르면 키보드가 안 올라올 때가 있다
 
 const dateLabel = (time) => (time.slice(0, 4) === todayKST().slice(0, 4) ? monthDay(time) : `${Number(time.slice(0, 4))}년 ${monthDay(time)}`)
 
-function Talk({ detail, answerId, onReceive, onSent, onClose }) {
+function Talk({ detail, pet, answerId, onReceive, onSent, onClose }) {
   const insets = useSafeAreaInsets()
-  const keyboardOpen = useKeyboardOpen()
+  const keyboardHeight = useKeyboardHeight()
+  const keyboardOpen = keyboardHeight > 0
   const list = useRef(null)
   const { me, partner } = detail
   const talk = detail.talks[answerId] ?? null // 못 받았으면 null
@@ -44,6 +48,11 @@ function Talk({ detail, answerId, onReceive, onSent, onClose }) {
     return () => clearInterval(timer)
   }, [receive])
 
+  // 키보드가 올라오면 마지막 말이 입력칸 바로 위에 보이게
+  useEffect(() => {
+    if (keyboardOpen) list.current?.scrollToOffset({ offset: 0, animated: false })
+  }, [keyboardOpen])
+
   // 최신순(뒤집힌 목록)으로 넣고, 날짜가 바뀌는 첫 말에 날짜를 붙인다
   const messages = useMemo(
     () =>
@@ -55,8 +64,9 @@ function Talk({ detail, answerId, onReceive, onSent, onClose }) {
 
   return (
     <Modal visible animationType="slide" statusBarTranslucent onRequestClose={onClose} onShow={() => setTimeout(() => input.current?.focus(), FOCUS_DELAY_MS)}>
-      <View style={[styles.screen, { paddingTop: insets.top }]}>
-        <KeyboardAvoidingView style={styles.flex} behavior="padding">
+      {/* 아이폰은 창이 열리자마자 키보드를 띄우면 KeyboardAvoidingView가 자리를 못 비울 때가 있어, 키보드 높이만큼 직접 비운다 */}
+      <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: IOS ? keyboardHeight : 0 }]}>
+        <KeyboardAvoidingView style={styles.flex} behavior="padding" enabled={!IOS}>
           <QuestionHeader no={detail.no} onBack={onClose} />
           <Text style={styles.question} numberOfLines={2} accessibilityRole="header" lineBreakStrategyIOS="hangul-word">
             {detail.content}
@@ -86,7 +96,7 @@ function Talk({ detail, answerId, onReceive, onSent, onClose }) {
             </View>
           ) : talk.length === 0 ? (
             <View style={styles.center}>
-              <DesignPeng pixel={4} />
+              <CouplePet pet={pet} box={PET_BOX} size={PET_SIZE} />
               <Text style={styles.centerText}>이 질문으로 이야기 나눠 보세요</Text>
             </View>
           ) : (
@@ -130,6 +140,7 @@ function Talk({ detail, answerId, onReceive, onSent, onClose }) {
  * 답 하나의 대화창 (둘 다 답한 뒤). 고치거나 지울 수 없다.
  * @param {number|null} props.answerId 대화를 볼 답. null이면 닫혀 있다
  * @param {object} props.detail fetchQuestion 결과
+ * @param {object|null} props.pet 대화가 없을 때 보일 우리 펫. 못 받았으면 null
  * @param {(answerId: number, talk: object[]) => void} props.onReceive 새로 받은 대화
  * @param {(answerId: number, message: object) => void} props.onSent 내가 방금 보낸 말
  */
