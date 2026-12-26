@@ -1,0 +1,542 @@
+import { useState } from 'react'
+import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Text } from '../../components/AppText.js'
+import { PixelPet } from '../../components/pixel'
+import TabBar from '../../components/TabBar.js'
+import { colors } from '../../theme/colors.js'
+import DdayScreen from '../dday/DdayScreen.js'
+import DecorScreen from '../decor/DecorScreen.js'
+import TopBar from '../home/TopBar.js'
+import { HOME_MOCK } from '../home/homeMock.js'
+import DoolProBannerCard from './DoolProBannerCard.js'
+import ProfileCoupleCard from './ProfileCoupleCard.js'
+import { MYPAGE_COLORS, MYPAGE_MOCK } from './mypageMock.js'
+
+/**
+ * 마이페이지 메인 화면 (DL-77, 하단 탭 5 '마이').
+ * - 상단: 내 프로필 & 커플 정보 카드 (도트 캐릭터, 애칭, D-Day, 구독 상태)
+ * - 중단: DooL Pro (커플 패스) 안내 영역 공간
+ * - 1년 서재: 연간 1일 1문답 책장(DL-78) · 월별 펫 성장 앨범(DL-80) 진입 타일
+ * - 계정 및 앱 설정: 프로필 수정(DL-81), 꾸미기, 기념일, 알림 설정(DL-82), 연결 해제·탈퇴(DL-83)
+ */
+export default function MyPageScreen({
+  visible,
+  onClose,
+  me = HOME_MOCK.me,
+  partner = HOME_MOCK.partner,
+  pet = HOME_MOCK.pet,
+  room = HOME_MOCK.room,
+  startedOn = HOME_MOCK.startedOn,
+  ddayTitle = HOME_MOCK.ddayTitle,
+  email = MYPAGE_MOCK.email,
+  subscription = MYPAGE_MOCK.subscription,
+  librarySummary = MYPAGE_MOCK.librarySummary,
+  coins = HOME_MOCK.coins,
+  hasUnread = false,
+  showTopBar = true,
+  showTabBar = true,
+  onPressCoin,
+  onPressBuyCoin,
+  onPressTab,
+  onWalletChange,
+  onSaveDecor,
+  onChangeDday,
+  onPressDecor,
+  onPressDday,
+  onPressEditProfile,
+  onPressQnaBookshelf,
+  onPressPetAlbum,
+  onPressNotificationSettings,
+  onPressAccountDanger,
+}) {
+  const insets = useSafeAreaInsets()
+  const [decorOpen, setDecorOpen] = useState(false)
+  const [ddayOpen, setDdayOpen] = useState(false)
+
+  const defaultTitle = `${me?.name || '나'} ♥ ${partner?.name || '연인'}`
+
+  const handleOpenDecor = () => {
+    if (onPressDecor) {
+      onPressDecor()
+      return
+    }
+    setDecorOpen(true)
+  }
+
+  const handleOpenDday = () => {
+    if (onPressDday) {
+      onPressDday()
+      return
+    }
+    setDdayOpen(true)
+  }
+
+  const handleRequestClose = () => {
+    if (decorOpen) {
+      setDecorOpen(false)
+      return
+    }
+    if (ddayOpen) {
+      setDdayOpen(false)
+      return
+    }
+    onClose?.()
+  }
+
+  const fallbackAction = (title, message = '다음 단계에서 연결될 화면이에요') => () =>
+    Alert.alert(title, message)
+
+  const handleTab = (tab) => {
+    if (onPressTab) {
+      onPressTab(tab)
+      return
+    }
+    if (tab.key === 'home') {
+      onClose?.()
+      return
+    }
+    if (tab.key !== 'my') {
+      Alert.alert(tab.label, '준비 중인 화면이에요')
+    }
+  }
+
+  const settingRows = [
+    {
+      key: 'profile',
+      badge: '내 정보',
+      title: '프로필 및 애칭 수정',
+      sub: `현재 애칭 · ${me?.name || '미설정'}`,
+      onPress: onPressEditProfile ?? fallbackAction('프로필 수정', 'DL-81에서 구현 예정이에요'),
+    },
+    {
+      key: 'decor',
+      badge: '꾸미기',
+      title: '캐릭터 · 펫 · 방 꾸미기',
+      sub: '옷장, 펫 소품, 방 인테리어 변경',
+      onPress: handleOpenDecor,
+    },
+    {
+      key: 'dday',
+      badge: '기념일',
+      title: '사귄 날짜 · D-Day 관리',
+      sub: '기념일 제목 및 처음 만난 날 변경',
+      onPress: handleOpenDday,
+    },
+    {
+      key: 'notify',
+      badge: '알림',
+      title: '푸시 알림 상세 설정',
+      sub: '콕 찌르기 · 편지 · 문답 · 응원 · 기념일',
+      onPress:
+        onPressNotificationSettings ??
+        fallbackAction('푸시 알림 설정', 'DL-82에서 구현 예정이에요'),
+    },
+  ]
+
+  const body = (
+    <View style={[styles.root, showTopBar && { paddingTop: insets.top }]}>
+      {showTopBar && (
+        <TopBar
+          coins={coins}
+          hasUnread={hasUnread}
+          onPressCoin={onPressCoin ?? fallbackAction('상점')}
+          onPressBuyCoin={onPressBuyCoin ?? fallbackAction('코인 충전')}
+        />
+      )}
+
+      <View style={styles.screen}>
+        <View style={styles.subHeader}>
+          <Text style={styles.title}>마이페이지</Text>
+          <View style={styles.versionPill}>
+            <Text style={styles.versionText}>DooL</Text>
+          </View>
+        </View>
+
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={[
+            styles.content,
+            !showTabBar && { paddingBottom: 24 + insets.bottom },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* 1. 내 프로필 및 커플 정보 (5-1-1) */}
+          <ProfileCoupleCard
+            me={me}
+            partner={partner}
+            startedOn={startedOn}
+            ddayTitle={ddayTitle}
+            email={email}
+            subscription={subscription}
+            onPressEditProfile={
+              onPressEditProfile ?? fallbackAction('프로필 수정', 'DL-81에서 구현 예정이에요')
+            }
+            onPressDday={handleOpenDday}
+            onPressDecor={handleOpenDecor}
+          />
+
+          {/* 2. DooL Pro (커플 패스) 안내 영역 공간 */}
+          <DoolProBannerCard subscription={subscription} />
+
+          {/* 3. 1년 서재 섹션 (5-2) */}
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>1년 서재</Text>
+              <Text style={styles.sectionSub}>우리의 기록과 펫 추억을 모아봐요</Text>
+            </View>
+
+            <View style={styles.libraryGrid}>
+              <Pressable
+                onPress={
+                  onPressQnaBookshelf ??
+                  fallbackAction('연간 1일 1문답 책장', 'DL-78에서 구현 예정이에요')
+                }
+                style={({ pressed }) => [styles.libraryCard, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel="연간 1일 1문답 책장 열기"
+              >
+                <View style={styles.bookVisual}>
+                  <View style={[styles.miniBook, styles.miniBookBack]} />
+                  <View style={[styles.miniBook, styles.miniBookMid]} />
+                  <View style={[styles.miniBook, styles.miniBookFront]}>
+                    <Text style={styles.miniBookYear}>{librarySummary.currentYear}</Text>
+                    <View style={styles.miniBookRibbon} />
+                  </View>
+                </View>
+                <Text style={styles.libraryTitle}>1일 1문답 책장</Text>
+                <Text style={styles.libraryMeta}>
+                  책 {librarySummary.qnaBookCount}권 · {librarySummary.completedQnaCount}개 기록
+                </Text>
+              </Pressable>
+
+              <Pressable
+                onPress={
+                  onPressPetAlbum ??
+                  fallbackAction('월별 펫 성장 앨범', 'DL-80에서 구현 예정이에요')
+                }
+                style={({ pressed }) => [styles.libraryCard, styles.petCard, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel="월별 펫 성장 앨범 열기"
+              >
+                <View style={styles.petVisual}>
+                  <PixelPet
+                    pet={pet?.kind ?? 'HAM'}
+                    level={pet?.level ?? 2}
+                    accessory={pet?.accessory ?? null}
+                    scale={2}
+                  />
+                </View>
+                <Text style={styles.libraryTitle}>펫 성장 앨범</Text>
+                <Text style={styles.libraryMeta}>
+                  {pet?.name || '우리 펫'} · {librarySummary.petAlbumMonths}개월 앨범
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+
+          {/* 4. 계정 및 앱 설정 섹션 (5-3) */}
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>계정 및 앱 설정</Text>
+            </View>
+
+            <View style={styles.menuCard}>
+              {settingRows.map((row, idx) => (
+                <Pressable
+                  key={row.key}
+                  onPress={row.onPress}
+                  style={({ pressed }) => [
+                    styles.menuRow,
+                    idx > 0 && styles.menuRowDivider,
+                    pressed && styles.pressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={row.title}
+                >
+                  <View style={styles.menuBadge}>
+                    <Text style={styles.menuBadgeText}>{row.badge}</Text>
+                  </View>
+                  <View style={styles.menuTextWrap}>
+                    <Text style={styles.menuTitle}>{row.title}</Text>
+                    <Text style={styles.menuSub} numberOfLines={1}>
+                      {row.sub}
+                    </Text>
+                  </View>
+                  <Text style={styles.menuChevron}>›</Text>
+                </Pressable>
+              ))}
+            </View>
+
+            {/* 위험 메뉴 분리 영역 (5-3-5 커플 연결 해제 · 회원 탈퇴) */}
+            <Pressable
+              onPress={
+                onPressAccountDanger ??
+                fallbackAction('연결 해제 · 회원 탈퇴', 'DL-83에서 구현 예정이에요')
+              }
+              style={({ pressed }) => [styles.dangerCard, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="커플 연결 해제 및 회원 탈퇴"
+            >
+              <View style={styles.menuTextWrap}>
+                <Text style={styles.dangerTitle}>커플 연결 해제 · 회원 탈퇴</Text>
+                <Text style={styles.menuSub}>커플 연결을 끊거나 계정을 탈퇴할 수 있어요</Text>
+              </View>
+              <Text style={styles.dangerChevron}>›</Text>
+            </Pressable>
+          </View>
+        </ScrollView>
+      </View>
+
+      {showTabBar && <TabBar current="my" onPressTab={handleTab} />}
+
+      {/* 마이페이지 위에서 바로 열리는 꾸미기 / 기념일 화면 (홈 화면 깜빡임 없음) */}
+      <DecorScreen
+        visible={decorOpen}
+        initialTab="character"
+        me={me}
+        partner={partner}
+        pet={pet}
+        room={room}
+        coins={coins}
+        snacks={pet?.snacks ?? 0}
+        onWalletChange={onWalletChange}
+        onSave={onSaveDecor}
+        onClose={() => setDecorOpen(false)}
+      />
+      <DdayScreen
+        visible={ddayOpen}
+        onClose={() => setDdayOpen(false)}
+        startedOn={startedOn}
+        title={ddayTitle}
+        defaultTitle={defaultTitle}
+        onChange={onChangeDday}
+      />
+    </View>
+  )
+
+  if (visible === undefined) return body
+
+  return (
+    <Modal visible={visible} animationType="none" statusBarTranslucent onRequestClose={handleRequestClose}>
+      {body}
+    </Modal>
+  )
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.white,
+  },
+  screen: {
+    flex: 1,
+    backgroundColor: MYPAGE_COLORS.bg,
+  },
+  subHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 6,
+  },
+  title: {
+    fontSize: 18,
+    color: colors.text,
+  },
+  versionPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    borderRadius: 999,
+    backgroundColor: MYPAGE_COLORS.card,
+    borderWidth: 1,
+    borderColor: MYPAGE_COLORS.border,
+  },
+  versionText: {
+    fontSize: 10,
+    color: MYPAGE_COLORS.textMuted,
+  },
+  scroll: {
+    flex: 1,
+  },
+  content: {
+    paddingHorizontal: 16,
+    paddingTop: 6,
+    paddingBottom: 24,
+    gap: 14,
+  },
+  section: {
+    gap: 8,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  sectionTitle: {
+    fontSize: 14,
+    color: colors.text,
+  },
+  sectionSub: {
+    fontSize: 10.5,
+    color: MYPAGE_COLORS.textMuted,
+  },
+  libraryGrid: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  libraryCard: {
+    flex: 1,
+    backgroundColor: MYPAGE_COLORS.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: MYPAGE_COLORS.border,
+    paddingVertical: 14,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    gap: 6,
+  },
+  petCard: {
+    borderColor: MYPAGE_COLORS.heartBorder,
+  },
+  bookVisual: {
+    width: 64,
+    height: 54,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    position: 'relative',
+  },
+  miniBook: {
+    position: 'absolute',
+    width: 34,
+    height: 44,
+    borderRadius: 5,
+    borderWidth: 1.5,
+  },
+  miniBookBack: {
+    left: 6,
+    bottom: 4,
+    backgroundColor: '#E5DFF6',
+    borderColor: '#C5B9EB',
+    transform: [{ rotate: '-10deg' }],
+  },
+  miniBookMid: {
+    right: 6,
+    bottom: 4,
+    backgroundColor: '#FDE8EF',
+    borderColor: '#F2C0D2',
+    transform: [{ rotate: '10deg' }],
+  },
+  miniBookFront: {
+    bottom: 2,
+    width: 38,
+    height: 48,
+    backgroundColor: MYPAGE_COLORS.primary,
+    borderColor: MYPAGE_COLORS.primaryDark,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  miniBookYear: {
+    fontSize: 9,
+    color: colors.white,
+  },
+  miniBookRibbon: {
+    position: 'absolute',
+    bottom: -4,
+    right: 6,
+    width: 6,
+    height: 10,
+    backgroundColor: '#FFD166',
+    borderBottomLeftRadius: 2,
+    borderBottomRightRadius: 2,
+  },
+  petVisual: {
+    width: 64,
+    height: 54,
+    borderRadius: 12,
+    backgroundColor: MYPAGE_COLORS.heartSoft,
+    borderWidth: 1,
+    borderColor: MYPAGE_COLORS.heartBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  libraryTitle: {
+    fontSize: 12.5,
+    color: colors.text,
+    marginTop: 2,
+  },
+  libraryMeta: {
+    fontSize: 10,
+    color: MYPAGE_COLORS.textMuted,
+    textAlign: 'center',
+  },
+  menuCard: {
+    backgroundColor: MYPAGE_COLORS.card,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: MYPAGE_COLORS.border,
+    overflow: 'hidden',
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 13,
+    paddingHorizontal: 14,
+    gap: 10,
+  },
+  menuRowDivider: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: MYPAGE_COLORS.border,
+  },
+  menuBadge: {
+    width: 48,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: MYPAGE_COLORS.primarySoft,
+    alignItems: 'center',
+  },
+  menuBadgeText: {
+    fontSize: 10,
+    color: MYPAGE_COLORS.primaryDark,
+  },
+  menuTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  menuTitle: {
+    fontSize: 13,
+    color: colors.text,
+  },
+  menuSub: {
+    fontSize: 10.5,
+    color: MYPAGE_COLORS.textMuted,
+  },
+  menuChevron: {
+    fontSize: 18,
+    color: MYPAGE_COLORS.textMuted,
+  },
+  dangerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: MYPAGE_COLORS.card,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: '#F3D2D2',
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    gap: 10,
+  },
+  dangerTitle: {
+    fontSize: 12.5,
+    color: MYPAGE_COLORS.danger,
+  },
+  dangerChevron: {
+    fontSize: 18,
+    color: MYPAGE_COLORS.danger,
+  },
+  pressed: {
+    opacity: 0.78,
+  },
+})
