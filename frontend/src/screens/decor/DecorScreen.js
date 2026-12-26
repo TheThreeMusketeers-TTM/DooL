@@ -149,7 +149,7 @@ function EmptyOwned({ label, onShop }) {
  * 고른 내용은 미리보기에만 보이다가 '저장'을 누르면 onSave(바뀐 값)로 홈에 반영한다.
  * 저장하지 않고 나가려 하면 한 번 확인한다. 방 가구 배치는 DL-27에서 넣는다.
  */
-export default function DecorScreen({ visible, me, partner, pet, room, coins, snacks, onWalletChange, onSave, onClose }) {
+export default function DecorScreen({ visible, initialTab = 'character', me, partner, pet, room, coins, snacks, onWalletChange, onSave, onClose }) {
   const insets = useSafeAreaInsets()
   const { width: screenWidth, height: screenHeight } = useWindowDimensions()
   const [pickedFurniture, setPickedFurniture] = useState(null) // 방에서 선택한 가구 item
@@ -211,7 +211,7 @@ export default function DecorScreen({ visible, me, partner, pet, room, coins, sn
     opened.current += 1
     setInitial(null)
     setDraft(null)
-    setTab('character')
+    setTab(initialTab)
     setCharSlot('body')
     setRoomSlot('furniture')
     setPickedFurniture(null)
@@ -603,6 +603,11 @@ export default function DecorScreen({ visible, me, partner, pet, room, coins, sn
             setShopTab(null)
             load() // 상점에서 산 아이템을 바로 고를 수 있게
           }}
+          onDecorate={(target) => {
+            setShopTab(null)
+            setTab(target)
+            load()
+          }}
         />
       </RepaintContext.Provider>
     </Modal>
@@ -630,7 +635,7 @@ const styles = StyleSheet.create({
   tabText: { fontSize: 14, color: colors.muted },
   tabTextOn: { color: colors.primaryText },
 
-  chipsScroll: { flexGrow: 0 },
+  chipsScroll: { flexGrow: 0, flexShrink: 0 },
   chips: { gap: 6, paddingHorizontal: SIDE, paddingVertical: 12 },
   chip: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: colors.lineSoft },
   chipOn: { backgroundColor: colors.primary },

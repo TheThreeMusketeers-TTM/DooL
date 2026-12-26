@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SHOP_SORTS, SHOP_SUBTABS, SHOP_TABS, ShopError, fetchShopItems, fetchWallet, purchaseItem, shopItemsFor } from '../../api/shop.js'
 import CoinIcon from '../../components/CoinIcon.js'
 import { colors } from '../../theme/colors.js'
+import { MODAL_CLOSE_MS } from '../notification/noticeContext.js'
 import { todayKST } from '../../utils/dday.js'
 import CoinScreen from './CoinScreen.js'
 import ItemPreview from './ItemPreview.js'
@@ -12,6 +13,8 @@ import ItemPreview from './ItemPreview.js'
 const COLUMNS = 3
 const GAP = 10
 const SIDE = 16
+// 꾸미기 화면에서 입히거나 놓을 수 있는 종류
+const DECOR_TABS = ['character', 'pet', 'room']
 
 const coinText = (n) => n.toLocaleString('ko-KR')
 
@@ -59,7 +62,7 @@ function ItemCard({ item, width, onPress }) {
 /**
  * 구매 확인 창. 코인이 모자라면 구매 대신 코인 충전으로 안내한다.
  */
-function BuySheet({ item, coins, snacks, buying, onCancel, onBuy, onCharge }) {
+function BuySheet({ item, bought, coins, snacks, buying, onCancel, onBuy, onCharge, onDecorate }) {
   const insets = useSafeAreaInsets()
   if (!item) return null
   const left = coins - item.price
@@ -73,38 +76,51 @@ function BuySheet({ item, coins, snacks, buying, onCancel, onBuy, onCharge }) {
           <View style={styles.sheetArt}>
             <ItemPreview preview={item.preview} size={132} />
           </View>
-          <Text style={styles.sheetName}>{item.name}</Text>
-          {item.snacks ? <Text style={styles.sheetSub}>지금 간식 {snacks}개 → {snacks + item.snacks}개</Text> : null}
-
-          <View style={styles.sheetRows}>
-            <View style={styles.sheetRow}>
-              <Text style={styles.sheetLabel}>가격</Text>
-              <Price price={item.price} size={15} />
-            </View>
-            <View style={styles.sheetRow}>
-              <Text style={styles.sheetLabel}>가진 코인</Text>
-              <Text style={styles.sheetValue}>{coinText(coins)}</Text>
-            </View>
-            <View style={[styles.sheetRow, styles.sheetRowLast]}>
-              <Text style={styles.sheetLabel}>{lack ? '모자란 코인' : '사고 나면'}</Text>
-              <Text style={[styles.sheetValue, lack && styles.lack]}>{coinText(Math.abs(left))}</Text>
-            </View>
-          </View>
-
-          <View style={styles.sheetButtons}>
-            <Pressable onPress={onCancel} disabled={buying} style={[styles.sheetButton, styles.cancel]} accessibilityRole="button">
-              <Text style={styles.cancelText}>취소</Text>
-            </Pressable>
-            {lack ? (
-              <Pressable onPress={onCharge} style={[styles.sheetButton, styles.primary]} accessibilityRole="button">
-                <Text style={styles.primaryText}>코인 충전하기</Text>
+          <Text style={styles.sheetName}>{bought ? `${withObject(item.name)} ${item.price === 0 ? '받았어요' : '샀어요'}` : item.name}</Text>
+          {bought ? (
+            <View style={styles.sheetButtons}>
+              <Pressable onPress={onCancel} style={[styles.sheetButton, styles.cancel]} accessibilityRole="button">
+                <Text style={styles.cancelText}>확인</Text>
               </Pressable>
-            ) : (
-              <Pressable onPress={onBuy} disabled={buying} style={[styles.sheetButton, styles.primary]} accessibilityRole="button">
-                {buying ? <ActivityIndicator color={colors.white} /> : <Text style={styles.primaryText}>{item.price === 0 ? '받기' : '사기'}</Text>}
+              <Pressable onPress={onDecorate} style={[styles.sheetButton, styles.primary]} accessibilityRole="button">
+                <Text style={styles.primaryText}>꾸미러 가기</Text>
               </Pressable>
-            )}
-          </View>
+            </View>
+          ) : (
+            <>
+              {item.snacks ? <Text style={styles.sheetSub}>지금 간식 {snacks}개 → {snacks + item.snacks}개</Text> : null}
+
+              <View style={styles.sheetRows}>
+                <View style={styles.sheetRow}>
+                  <Text style={styles.sheetLabel}>가격</Text>
+                  <Price price={item.price} size={15} />
+                </View>
+                <View style={styles.sheetRow}>
+                  <Text style={styles.sheetLabel}>가진 코인</Text>
+                  <Text style={styles.sheetValue}>{coinText(coins)}</Text>
+                </View>
+                <View style={[styles.sheetRow, styles.sheetRowLast]}>
+                  <Text style={styles.sheetLabel}>{lack ? '모자란 코인' : '사고 나면'}</Text>
+                  <Text style={[styles.sheetValue, lack && styles.lack]}>{coinText(Math.abs(left))}</Text>
+                </View>
+              </View>
+
+              <View style={styles.sheetButtons}>
+                <Pressable onPress={onCancel} disabled={buying} style={[styles.sheetButton, styles.cancel]} accessibilityRole="button">
+                  <Text style={styles.cancelText}>취소</Text>
+                </Pressable>
+                {lack ? (
+                  <Pressable onPress={onCharge} style={[styles.sheetButton, styles.primary]} accessibilityRole="button">
+                    <Text style={styles.primaryText}>코인 충전하기</Text>
+                  </Pressable>
+                ) : (
+                  <Pressable onPress={onBuy} disabled={buying} style={[styles.sheetButton, styles.primary]} accessibilityRole="button">
+                    {buying ? <ActivityIndicator color={colors.white} /> : <Text style={styles.primaryText}>{item.price === 0 ? '받기' : '사기'}</Text>}
+                  </Pressable>
+                )}
+              </View>
+            </>
+          )}
         </View>
       </View>
     </Modal>
@@ -172,7 +188,7 @@ function useToast() {
  * 종류 탭(전체 · 캐릭터 · …), 정렬(최신순 · 인기순 · 가격순), 필터(보유 상품 제외 · 구매 가능 상품)로 고르고, 구매 확인 창에서 산다.
  * 산 결과(코인 · 간식 수)는 onChange({ coins, snacks })로 알려준다.
  */
-export default function ShopScreen({ visible, initialTab = 'all', coins, snacks, onChange, onClose }) {
+export default function ShopScreen({ visible, initialTab = 'all', coins, snacks, onChange, onClose, onDecorate }) {
   const insets = useSafeAreaInsets()
   const { width: screenWidth } = useWindowDimensions()
   const [tab, setTab] = useState(initialTab)
@@ -185,6 +201,7 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
   const [failed, setFailed] = useState(false)
   const [picked, setPicked] = useState(null)
   const [buying, setBuying] = useState(false)
+  const [bought, setBought] = useState(false) // 산 뒤에는 같은 창에서 꾸미러 갈지 묻는다
   const [coinOpen, setCoinOpen] = useState(false)
   const busy = useRef(false) // 화면이 다시 그려지기 전의 연타도 막는다
   const toast = useToast()
@@ -209,6 +226,7 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
     setTab(initialTab)
     setSub('all')
     setSortOpen(false)
+    closeSheet()
     load()
     refreshWallet()
   }
@@ -221,8 +239,11 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
       const result = await purchaseItem(picked, { coins, snacks })
       onChange({ coins: result.coins, snacks: result.snacks })
       setItems((cur) => cur.map((it) => (it.id === result.itemId && !it.snacks ? { ...it, owned: true } : it)))
-      toast.show(picked.snacks ? `간식 ${picked.snacks}개를 샀어요` : `${withObject(picked.name)} 샀어요`)
-      setPicked(null)
+      if (DECOR_TABS.includes(picked.tab)) setBought(true)
+      else {
+        toast.show(picked.snacks ? `간식 ${picked.snacks}개를 샀어요` : `${withObject(picked.name)} 샀어요`)
+        setPicked(null)
+      }
     } catch (e) {
       const code = e instanceof ShopError ? e.code : null
       // 화면의 코인이 옛 값이면 모자란 수를 알 수 없다
@@ -242,6 +263,18 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
     }
   }
 
+  const closeSheet = () => {
+    setPicked(null)
+    setBought(false)
+  }
+
+  // 구매 창이 닫힌 뒤에 화면을 옮긴다. Modal 두 개를 한 번에 바꾸면 화면이 멈출 수 있다
+  const decorate = () => {
+    const target = picked.tab
+    closeSheet()
+    setTimeout(() => onDecorate(target), MODAL_CLOSE_MS)
+  }
+
   const openCharge = () => {
     setPicked(null)
     setCoinOpen(true)
@@ -255,10 +288,11 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
     <Modal visible={visible} animationType="slide" onShow={onShow} onRequestClose={onClose}>
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <View style={styles.header}>
+          {/* 폭 전체를 차지하는 제목은 먼저 그려야 뒤로 버튼의 터치를 가리지 않는다 */}
+          <Text style={styles.headerTitle}>상점</Text>
           <Pressable onPress={onClose} hitSlop={10} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="뒤로">
             <Text style={styles.backText}>‹</Text>
           </Pressable>
-          <Text style={styles.headerTitle}>상점</Text>
           <Pressable onPress={() => setCoinOpen(true)} hitSlop={6} style={styles.wallet} accessibilityRole="button" accessibilityLabel={`코인 ${coins}개, 충전하기`}>
             <CoinIcon size={14} />
             <Text style={styles.walletText}>{coinText(coins)}</Text>
@@ -355,7 +389,7 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
         {toast.view}
       </View>
 
-      <BuySheet item={picked} coins={coins} snacks={snacks} buying={buying} onCancel={() => setPicked(null)} onBuy={buy} onCharge={openCharge} />
+      <BuySheet item={picked} bought={bought} coins={coins} snacks={snacks} buying={buying} onCancel={closeSheet} onBuy={buy} onCharge={openCharge} onDecorate={decorate} />
       <CoinScreen visible={coinOpen} coins={coins} onChange={(next) => onChange({ coins: next.coins, snacks })} onClose={() => setCoinOpen(false)} />
     </Modal>
   )
@@ -388,7 +422,7 @@ const styles = StyleSheet.create({
   tabText: { fontSize: 14, color: colors.muted },
   tabTextOn: { color: colors.primaryText },
 
-  subsScroll: { flexGrow: 0 },
+  subsScroll: { flexGrow: 0, flexShrink: 0 },
   subs: { gap: 6, paddingHorizontal: SIDE, paddingTop: 12 },
   subChip: { paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: colors.lineSoft },
   subChipOn: { backgroundColor: colors.primary },
