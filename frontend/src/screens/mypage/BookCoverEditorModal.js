@@ -37,6 +37,7 @@ export default function BookCoverEditorModal({ visible, book, onSave, onClose })
   const [sticker, setSticker] = useState('heart')
   const [coverPhotoUrl, setCoverPhotoUrl] = useState(null)
   const [pickingPhoto, setPickingPhoto] = useState(false)
+  const [saving, setSaving] = useState(false)
 
   useEffect(() => {
     if (!visible || !book) return
@@ -45,6 +46,7 @@ export default function BookCoverEditorModal({ visible, book, onSave, onClose })
     setCoverColor(book.coverColor ?? 'lavender')
     setSticker(book.sticker ?? null)
     setCoverPhotoUrl(book.coverPhotoUrl ?? null)
+    setSaving(false)
   }, [visible, book])
 
   if (!book) return null
@@ -91,16 +93,28 @@ export default function BookCoverEditorModal({ visible, book, onSave, onClose })
     setCoverPhotoUrl(null)
   }
 
-  const handleSave = () => {
-    const updated = normalizeBookCoverUpdate(book, {
+  const handleSave = async () => {
+    if (saving) return
+    const draft = {
       title,
       subtitle,
       coverColor,
       sticker,
       coverPhotoUrl,
-    })
-    onSave?.(updated)
-    onClose?.()
+    }
+    const updated = normalizeBookCoverUpdate(book, draft)
+    setSaving(true)
+    try {
+      await onSave?.(updated, draft)
+      onClose?.()
+    } catch (e) {
+      Alert.alert(
+        '표지를 저장하지 못했어요',
+        e?.userMessage || '잠시 후 다시 시도해 주세요.',
+      )
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -131,12 +145,17 @@ export default function BookCoverEditorModal({ visible, book, onSave, onClose })
           </View>
           <Pressable
             onPress={handleSave}
+            disabled={saving}
             hitSlop={8}
-            style={({ pressed }) => [styles.saveHeaderBtn, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.saveHeaderBtn,
+              saving && styles.saveHeaderBtnDisabled,
+              pressed && !saving && styles.pressed,
+            ]}
             accessibilityRole="button"
             accessibilityLabel="표지 저장"
           >
-            <Text style={styles.saveHeaderText}>저장</Text>
+            <Text style={styles.saveHeaderText}>{saving ? '저장 중...' : '저장'}</Text>
           </Pressable>
         </View>
 
@@ -374,6 +393,9 @@ const styles = StyleSheet.create({
     paddingVertical: 7,
     borderRadius: 10,
     backgroundColor: MYPAGE_COLORS.primary,
+  },
+  saveHeaderBtnDisabled: {
+    opacity: 0.6,
   },
   saveHeaderText: {
     fontSize: 12,

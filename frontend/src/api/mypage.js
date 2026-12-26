@@ -1,5 +1,5 @@
-import { fileUrl, hasServer, request } from './client.js'
-import { createInitialQnaBooks } from '../screens/mypage/qnaBookshelfData.js'
+import { fileUrl, hasServer, request, upload } from './client.js'
+import { createInitialQnaBooks, normalizeBookCoverUpdate } from '../screens/mypage/qnaBookshelfData.js'
 
 // 마이페이지 API 클라이언트 (DL-85).
 // 서버 주소(EXPO_PUBLIC_API_URL)가 없으면 기존 목 데이터로 안전하게 폴백한다.
@@ -131,6 +131,44 @@ export async function fetchQnaBookDetail(year, month = null) {
   const query = month != null ? `?month=${encodeURIComponent(month)}` : ''
   const dto = await request('GET', `/api/mypage/qna-books/${year}${query}`)
   return adaptQnaBookDetail(dto)
+}
+
+/**
+ * 1년 서재 — 특정 연도 책 표지 꾸미기 저장 (PUT /api/mypage/qna-books/{year}/cover).
+ * 새로 고른 로컬 이미지 URI가 있으면 먼저 /api/files/images에 업로드한 뒤 서버 URL을 저장한다.
+ */
+export async function saveQnaBookCover(book, draft) {
+  if (!hasServer) {
+    await wait()
+    return normalizeBookCoverUpdate(book, draft)
+  }
+
+  let serverPhotoUrl = null
+  const pickedUri = draft?.coverPhotoUrl ?? null
+  if (pickedUri) {
+    if (pickedUri.startsWith('/files/')) {
+      serverPhotoUrl = pickedUri
+    } else if (book?.rawCoverPhotoUrl && pickedUri === book.coverPhotoUrl) {
+      serverPhotoUrl = book.rawCoverPhotoUrl
+    } else {
+      const uploaded = await upload('/api/files/images', {
+        uri: pickedUri,
+        name: `book-cover-${book.year}.jpg`,
+        type: 'image/jpeg',
+      })
+      serverPhotoUrl = uploaded?.url ?? null
+    }
+  }
+
+  const dto = await request('PUT', `/api/mypage/qna-books/${book.year}/cover`, {
+    title: draft?.title ?? null,
+    subtitle: draft?.subtitle ?? null,
+    paletteKey: draft?.coverColor ?? 'lavender',
+    stickerKey: draft?.sticker ?? null,
+    coverPhotoUrl: serverPhotoUrl,
+  })
+  const adapted = adaptQnaBookSummary(dto)
+  return book?.detailLoaded ? { ...adapted, entries: book.entries, detailLoaded: true } : adapted
 }
 
 /** 마이페이지 API 오류 코드를 쉬운 한국어 문구로 바꾼다 */

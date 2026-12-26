@@ -476,7 +476,7 @@ export default function QnaBookshelfModal({
         <BookCoverEditorModal
           visible={editingBook != null}
           book={editingBook}
-          onSave={(updatedBook) => onUpdateBook?.(updatedBook)}
+          onSave={(updatedBook, draft) => onUpdateBook?.(updatedBook, draft, editingBook)}
           onClose={() => setEditingBookId(null)}
         />
 

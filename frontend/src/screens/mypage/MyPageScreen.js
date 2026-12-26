@@ -7,6 +7,7 @@ import {
   fetchQnaBookDetail,
   fetchQnaBooks,
   mypageErrorMessage,
+  saveQnaBookCover,
   updateMyProfile,
 } from '../../api/mypage.js'
 import { Text } from '../../components/AppText.js'
@@ -188,10 +189,18 @@ export default function MyPageScreen({
     }
   }
 
-  const handleUpdateQnaBook = (updatedBook) => {
-    setQnaBooks((prev) =>
-      prev.map((book) => (book.id === updatedBook.id ? updatedBook : book)),
-    )
+  const handleUpdateQnaBook = async (updatedBook, draft, originalBook) => {
+    try {
+      const saved = await saveQnaBookCover(originalBook ?? updatedBook, draft ?? updatedBook)
+      setQnaBooks((prev) =>
+        prev.map((book) => (book.id === saved.id ? saved : book)),
+      )
+      showToast('책 표지를 저장했어요')
+    } catch (e) {
+      const err = new Error(e?.code || 'UNKNOWN')
+      err.userMessage = mypageErrorMessage(e, '표지를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      throw err
+    }
   }
 
   const shelfSummary = useMemo(() => summarizeBookshelf(qnaBooks), [qnaBooks])
