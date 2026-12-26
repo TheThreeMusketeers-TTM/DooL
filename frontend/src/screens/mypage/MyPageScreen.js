@@ -2,7 +2,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { hasServer } from '../../api/client.js'
-import { fetchMypageSummary, fetchQnaBooks, mypageErrorMessage, updateMyProfile } from '../../api/mypage.js'
+import {
+  fetchMypageSummary,
+  fetchQnaBookDetail,
+  fetchQnaBooks,
+  mypageErrorMessage,
+  updateMyProfile,
+} from '../../api/mypage.js'
 import { Text } from '../../components/AppText.js'
 import { PixelPet } from '../../components/pixel'
 import TabBar from '../../components/TabBar.js'
@@ -165,6 +171,21 @@ export default function MyPageScreen({
       return
     }
     setProfileEditOpen(true)
+  }
+
+  const handleLoadBookDetail = async (year) => {
+    if (!hasServer) return
+    try {
+      const detail = await fetchQnaBookDetail(year)
+      if (!detail) return
+      setQnaBooks((prev) =>
+        prev.map((book) => (book.year === year ? { ...book, ...detail } : book)),
+      )
+    } catch (e) {
+      const err = new Error(e?.code || 'UNKNOWN')
+      err.userMessage = mypageErrorMessage(e, '문답 내용을 불러오지 못했어요.')
+      throw err
+    }
   }
 
   const handleUpdateQnaBook = (updatedBook) => {
@@ -488,6 +509,7 @@ export default function MyPageScreen({
         loading={booksLoading}
         error={booksError}
         onRetry={loadQnaBooks}
+        onLoadBookDetail={hasServer ? handleLoadBookDetail : undefined}
         onUpdateBook={handleUpdateQnaBook}
         onClose={() => setBookshelfOpen(false)}
       />

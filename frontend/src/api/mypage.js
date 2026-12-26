@@ -63,6 +63,76 @@ export async function fetchQnaBooks() {
   return Array.isArray(list) ? list.map(adaptQnaBookSummary) : []
 }
 
+/** 서버가 돌려준 책 상세 열람 응답을 QnaBookReaderModal 형식으로 변환한다 */
+export function adaptQnaBookDetail(dto) {
+  const rawCoverPhotoUrl = dto?.coverPhotoUrl ?? null
+  const entries = Array.isArray(dto?.entries)
+    ? dto.entries.map((entry) => {
+        const myAns = entry.myAnswer
+        const partnerAns = entry.partnerAnswer
+        const myPhoto = myAns?.photoUrl ? fileUrl(myAns.photoUrl) : null
+        const partnerPhoto = partnerAns?.photoUrl ? fileUrl(partnerAns.photoUrl) : null
+        return {
+          coupleQuestionId: entry.coupleQuestionId,
+          no: entry.no,
+          date: entry.date,
+          category: entry.category,
+          type: entry.type,
+          content: entry.content,
+          bothAnswered: Boolean(entry.bothAnswered),
+          photoUrl: myPhoto ?? partnerPhoto ?? null,
+          partnerPhotoUrl: myPhoto && partnerPhoto ? partnerPhoto : null,
+          me: {
+            nickname: myAns?.authorName || '나',
+            answer: myAns?.content || (myPhoto ? '사진으로 답했어요' : '아직 답변 전이에요'),
+          },
+          partner: {
+            nickname: partnerAns?.authorName || '연인',
+            answer: entry.bothAnswered
+              ? partnerAns?.content || (partnerPhoto ? '사진으로 답했어요' : '')
+              : entry.partnerAnswered
+                ? '내가 답하면 내용을 볼 수 있어요'
+                : '상대방의 답변을 기다리고 있어요',
+          },
+          replies: Array.isArray(entry.replies)
+            ? entry.replies.map((r) => ({
+                id: r.replyId,
+                author: r.authorName,
+                text: r.content,
+              }))
+            : [],
+        }
+      })
+    : []
+
+  return {
+    id: `book-${dto.year}`,
+    year: dto.year,
+    status: dto.status,
+    title: dto.title,
+    subtitle: dto.subtitle ?? '',
+    coverColor: dto.paletteKey ?? 'lavender',
+    sticker: dto.stickerKey ?? null,
+    coverPhotoUrl: rawCoverPhotoUrl ? fileUrl(rawCoverPhotoUrl) : null,
+    rawCoverPhotoUrl,
+    completedCount: dto.completedCount ?? 0,
+    totalTarget: dto.totalTarget ?? 365,
+    availableMonths: Array.isArray(dto.availableMonths) ? dto.availableMonths : [],
+    entries,
+    detailLoaded: true,
+  }
+}
+
+/** 1년 서재 — 특정 연도 문답 책 열람 (GET /api/mypage/qna-books/{year}) */
+export async function fetchQnaBookDetail(year, month = null) {
+  if (!hasServer) {
+    return createInitialQnaBooks().find((b) => b.year === year) ?? null
+  }
+  const query = month != null ? `?month=${encodeURIComponent(month)}` : ''
+  const dto = await request('GET', `/api/mypage/qna-books/${year}${query}`)
+  return adaptQnaBookDetail(dto)
+}
+
 /** 마이페이지 API 오류 코드를 쉬운 한국어 문구로 바꾼다 */
 export function mypageErrorMessage(
   error,

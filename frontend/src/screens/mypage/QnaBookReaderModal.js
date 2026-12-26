@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
@@ -24,6 +24,9 @@ function formatPageDate(dateStr) {
 export default function QnaBookReaderModal({
   visible,
   book,
+  loading = false,
+  error = null,
+  onRetry,
   onPressCustomizeCover,
   onClose,
 }) {
@@ -164,7 +167,26 @@ export default function QnaBookReaderModal({
           contentContainerStyle={styles.pageScrollContent}
           showsVerticalScrollIndicator={false}
         >
-          {currentEntry ? (
+          {loading ? (
+            <View style={styles.emptyPage}>
+              <ActivityIndicator size="small" color={MYPAGE_COLORS.primary} />
+              <Text style={styles.emptyPageTitle}>문답 페이지를 펼치는 중...</Text>
+            </View>
+          ) : error ? (
+            <View style={styles.emptyPage}>
+              <Text style={styles.emptyPageTitle}>문답을 불러오지 못했어요</Text>
+              <Text style={styles.emptyPageSub}>{error}</Text>
+              {onRetry ? (
+                <Pressable
+                  onPress={onRetry}
+                  style={({ pressed }) => [styles.retryBtn, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.retryBtnText}>다시 불러오기</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : currentEntry ? (
             <View style={styles.bookSpread}>
               {/* 왼쪽 책 제본 컬러 띠 */}
               <View style={[styles.bindingStrip, { backgroundColor: palette.cover }]} />
@@ -197,6 +219,15 @@ export default function QnaBookReaderModal({
                   <View style={styles.photoWrap}>
                     <Image
                       source={{ uri: currentEntry.photoUrl }}
+                      style={styles.entryPhoto}
+                      resizeMode="cover"
+                    />
+                  </View>
+                ) : null}
+                {currentEntry.partnerPhotoUrl ? (
+                  <View style={styles.photoWrap}>
+                    <Image
+                      source={{ uri: currentEntry.partnerPhotoUrl }}
                       style={styles.entryPhoto}
                       resizeMode="cover"
                     />
@@ -582,6 +613,17 @@ const styles = StyleSheet.create({
     color: MYPAGE_COLORS.textMuted,
     textAlign: 'center',
     lineHeight: 18,
+  },
+  retryBtn: {
+    marginTop: 6,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: MYPAGE_COLORS.primary,
+  },
+  retryBtnText: {
+    fontSize: 12,
+    color: colors.white,
   },
   pagerBar: {
     flexDirection: 'row',

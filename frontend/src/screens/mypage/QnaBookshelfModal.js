@@ -65,6 +65,7 @@ export default function QnaBookshelfModal({
   loading = false,
   error = null,
   onRetry,
+  onLoadBookDetail,
   onUpdateBook,
   onPressReadBook,
   onPressCustomizeCover,
@@ -73,12 +74,16 @@ export default function QnaBookshelfModal({
   const insets = useSafeAreaInsets()
   const [selectedBookId, setSelectedBookId] = useState(null)
   const [readingBookId, setReadingBookId] = useState(null)
+  const [readingLoading, setReadingLoading] = useState(false)
+  const [readingError, setReadingError] = useState(null)
   const [editingBookId, setEditingBookId] = useState(null)
 
   useEffect(() => {
     if (!visible) {
       setSelectedBookId(null)
       setReadingBookId(null)
+      setReadingLoading(false)
+      setReadingError(null)
       setEditingBookId(null)
     }
   }, [visible])
@@ -122,6 +127,19 @@ export default function QnaBookshelfModal({
     onClose?.()
   }
 
+  const loadDetailFor = async (book) => {
+    if (!onLoadBookDetail || !book) return
+    setReadingLoading(true)
+    setReadingError(null)
+    try {
+      await onLoadBookDetail(book.year)
+    } catch (e) {
+      setReadingError(e?.userMessage || '문답 내용을 불러오지 못했어요.')
+    } finally {
+      setReadingLoading(false)
+    }
+  }
+
   const handleRead = (book) => {
     setSelectedBookId(null)
     if (onPressReadBook) {
@@ -129,6 +147,9 @@ export default function QnaBookshelfModal({
       return
     }
     setReadingBookId(book.id)
+    if (onLoadBookDetail) {
+      loadDetailFor(book)
+    }
   }
 
   const handleCustomize = (book) => {
@@ -441,6 +462,9 @@ export default function QnaBookshelfModal({
         <QnaBookReaderModal
           visible={readingBook != null}
           book={readingBook}
+          loading={readingLoading}
+          error={readingError}
+          onRetry={readingBook ? () => loadDetailFor(readingBook) : undefined}
           onPressCustomizeCover={(targetBook) => {
             setReadingBookId(null)
             setEditingBookId(targetBook.id)
