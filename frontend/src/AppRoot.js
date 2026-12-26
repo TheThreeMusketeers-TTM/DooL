@@ -127,6 +127,6 @@ export default function AppRoot({ fontsReady }) {
     case 'RECORD':
       return <RecordScreen onClose={() => setMoved('HOME')} />
     default:
-      return <HomeScreen />
+      return <HomeScreen onLogout={logout} />
   }
 }

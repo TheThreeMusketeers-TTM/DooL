@@ -82,3 +82,36 @@ export function hasProfileChanged(initial, draft) {
   const nextName = String(draft?.nickname ?? '').trim()
   return initName !== nextName
 }
+
+export const WITHDRAW_CONFIRM_PHRASE = '탈퇴합니다'
+
+export const WITHDRAW_DELETED_ITEMS = [
+  '함께 키운 펫과 방 꾸미기 · 인테리어 기록',
+  '주고받은 편지, 1일 1문답 책장, 공유 캘린더, 여행 기록',
+  '커플이 함께 보유 중인 코인 및 상점 아이템',
+]
+
+export const WITHDRAW_CHECKS = [
+  {
+    key: 'dataLoss',
+    label: '커플 연결 해제 및 회원 탈퇴 시 함께 쌓은 모든 기록이 삭제되며 복구할 수 없음을 확인했어요.',
+  },
+  {
+    key: 'partnerNotice',
+    label: '내 계정만 즉시 탈퇴되며, 상대방 계정은 삭제되지 않고 커플 미연결 상태로 전환됨을 확인했어요.',
+  },
+]
+
+/**
+ * 2단계 최종 확인 충족 여부 판별 (DL-83).
+ * 필수 동의 체크박스를 모두 체크하고 확인 문구('탈퇴합니다')가 정확히 일치해야 true.
+ */
+export function canConfirmWithdraw({ checkedMap = {}, confirmText = '' } = {}) {
+  const allChecked = WITHDRAW_CHECKS.every((item) => Boolean(checkedMap[item.key]))
+  const phraseMatched = String(confirmText ?? '').trim() === WITHDRAW_CONFIRM_PHRASE
+  return {
+    ok: allChecked && phraseMatched,
+    allChecked,
+    phraseMatched,
+  }
+}
