@@ -62,17 +62,22 @@ public class PokeService {
             throw new BusinessException(ErrorCode.PARTNER_ALREADY_ANSWERED);
         }
 
-        LocalDate today = now.toLocalDate();
-        long sentToday = pokeRepository.countBySenderIdAndTypeAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
-                userId, PokeType.QNA, today.atStartOfDay(), today.plusDays(1).atStartOfDay());
-        if (sentToday >= DAILY_LIMIT) {
+        int remaining = remainingToday(userId, now.toLocalDate());
+        if (remaining == 0) {
             throw new BusinessException(ErrorCode.POKE_LIMIT_EXCEEDED);
         }
 
         pokeRepository.save(Poke.ofQna(coupleQuestion, me, partner, now));
         eventPublisher.publishEvent(new PokeSentEvent(
                 PokeType.QNA, couple.getId(), coupleQuestionId, userId, partner.getId()));
-        int sent = (int) sentToday + 1;
-        return new PokeResponse(sent, DAILY_LIMIT - sent);
+        return new PokeResponse(DAILY_LIMIT - remaining + 1, remaining - 1);
+    }
+
+    /** 그날(한국 시간) 더 찌를 수 있는 수. 질문별이 아니라 보낸 사람 기준이다 */
+    @Transactional(readOnly = true)
+    public int remainingToday(Long userId, LocalDate today) {
+        long sent = pokeRepository.countBySenderIdAndTypeAndCreatedAtGreaterThanEqualAndCreatedAtLessThan(
+                userId, PokeType.QNA, today.atStartOfDay(), today.plusDays(1).atStartOfDay());
+        return (int) Math.max(0, DAILY_LIMIT - sent);
     }
 }

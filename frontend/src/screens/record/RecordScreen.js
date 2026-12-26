@@ -11,6 +11,7 @@ import { colors, floatShadow } from '../../theme/colors.js'
 import { ddayCount, todayKST } from '../../utils/dday.js'
 import { HOME_MOCK } from '../home/homeMock.js'
 import QnaHome from './QnaHome.js'
+import QuestionScreen from './QuestionScreen.js'
 
 // 기록 탭. 위에서 문답 · 타임랩스를 바꾼다. 타임랩스 화면은 DL-53에서 넣는다.
 
@@ -20,7 +21,6 @@ const SECTIONS = [
 ]
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const NOT_READY = '준비 중인 화면이에요'
-const SCREEN_LABELS = { WRITE: '문답 쓰기', MINE: '내 답', BOTH: '둘의 답', HISTORY: '지난 문답' }
 
 // 'D+412 · 12.14 Mon'. 사귄 날을 정하지 않았거나 아직 못 받았으면 날짜만
 function dateLine(startedOn) {
@@ -42,6 +42,7 @@ export default function RecordScreen({ visible, onClose, onPressTab }) {
   const [qna, setQna] = useState(null)
   const [error, setError] = useState(null)
   const [refreshing, setRefreshing] = useState(false)
+  const [question, setQuestion] = useState(null) // 열어 둔 질문
   const [startedOn, setStartedOn] = useState(hasServer ? null : HOME_MOCK.startedOn)
   const [pet, setPet] = useState(hasServer ? null : HOME_MOCK.pet)
   const latest = useRef(0) // 늦게 온 예전 응답은 버린다
@@ -93,13 +94,27 @@ export default function RecordScreen({ visible, onClose, onPressTab }) {
     retry()
   }
 
-  // 아직 없는 화면. 쓰기 · 내 답 · 둘의 답은 DL-48, 사진 질문과 지난 문답은 DL-49에서 여기에 잇는다
-  const openScreen = (screen) => Alert.alert(SCREEN_LABELS[screen], NOT_READY)
+  // 쓰기 · 내 답 · 둘의 답은 질문 화면 하나가 답 상태를 보고 고른다. 사진 질문과 지난 문답 전체는 DL-49에서 여기에 잇는다
+  const openScreen = (screen, item) => {
+    if (screen === 'HISTORY') Alert.alert('지난 문답', NOT_READY)
+    else if (item.type === 'PHOTO') Alert.alert('사진 질문', NOT_READY)
+    else setQuestion(item)
+  }
+  const closeQuestion = () => {
+    setQuestion(null)
+    load()
+  }
 
   const pressTab = (tab) => {
     if (onPressTab) onPressTab(tab)
     else if (tab.key === 'home') onClose?.()
     else if (tab.key !== 'record') Alert.alert(tab.label, NOT_READY)
+  }
+
+  // 질문 화면의 탭. 아직 없는 탭은 안내만 하고 질문 화면에 그대로 둔다
+  const pressQuestionTab = (tab) => {
+    if (tab.key === 'record' || tab.key === 'home' || onPressTab) closeQuestion()
+    if (tab.key !== 'record') pressTab(tab)
   }
 
   const date = <Text style={styles.date}>{dateLine(startedOn)}</Text>
@@ -145,6 +160,15 @@ export default function RecordScreen({ visible, onClose, onPressTab }) {
       </View>
 
       <TabBar current="record" onPressTab={pressTab} />
+
+      <QuestionScreen
+        visible={question !== null}
+        question={question}
+        pet={pet}
+        isToday={question?.coupleQuestionId === qna?.today?.coupleQuestionId}
+        onClose={closeQuestion}
+        onPressTab={pressQuestionTab}
+      />
     </View>
   )
 

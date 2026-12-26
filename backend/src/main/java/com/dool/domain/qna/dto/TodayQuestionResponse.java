@@ -8,7 +8,8 @@ import java.time.LocalDate;
 
 /**
  * 오늘의 질문 카드 (기록 탭 홈). no는 커플별 번호(♡213)이고,
- * me와 partner는 각자 답했는지만 알려 준다
+ * me와 partner는 각자 답했는지만 알려 준다.
+ * remainingPokesToday는 내가 오늘(한국 시간) 문답에서 더 보낼 수 있는 콕 찌르기 수(0~3)
  */
 public record TodayQuestionResponse(
         Long coupleQuestionId,
@@ -18,10 +19,11 @@ public record TodayQuestionResponse(
         QuestionType type,
         String content,
         AnswerStatusResponse me,
-        AnswerStatusResponse partner) {
+        AnswerStatusResponse partner,
+        int remainingPokesToday) {
 
     public static TodayQuestionResponse of(CoupleQuestion coupleQuestion, AnswerStatusResponse me,
-            AnswerStatusResponse partner) {
+            AnswerStatusResponse partner, int remainingPokesToday) {
         Question question = coupleQuestion.getQuestion();
         return new TodayQuestionResponse(
                 coupleQuestion.getId(),
@@ -31,6 +33,7 @@ public record TodayQuestionResponse(
                 question.getType(),
                 question.getContent(),
                 me,
-                partner);
+                partner,
+                remainingPokesToday);
     }
 }
