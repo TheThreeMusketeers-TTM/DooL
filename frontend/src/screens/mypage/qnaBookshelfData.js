@@ -89,10 +89,59 @@ export function groupBooksIntoShelves(books = [], perShelf = 3) {
   return shelves
 }
 
+export const MAX_BOOK_TITLE_LENGTH = 18
+export const MAX_BOOK_SUBTITLE_LENGTH = 30
+
+/** 문답 날짜('YYYY-MM-DD')에서 월 번호(1~12)를 추출한다 */
+export function getEntryMonth(entry) {
+  if (!entry?.date || typeof entry.date !== 'string') return null
+  const parts = entry.date.split('-')
+  const month = Number(parts[1])
+  return Number.isInteger(month) && month >= 1 && month <= 12 ? month : null
+}
+
+/** 책에 담긴 문답들이 존재하는 월 목록을 최신 월(내림차순) 순으로 반환한다 */
+export function getAvailableMonths(entries = []) {
+  const monthSet = new Set()
+  for (const entry of entries) {
+    const m = getEntryMonth(entry)
+    if (m != null) monthSet.add(m)
+  }
+  return [...monthSet].sort((a, b) => b - a)
+}
+
+/** 특정 월(null이면 전체)의 문답만 최신순으로 필터링한다 */
+export function filterEntriesByMonth(entries = [], month = null) {
+  const list = Array.isArray(entries) ? entries : []
+  if (month == null) return list
+  return list.filter((entry) => getEntryMonth(entry) === month)
+}
+
+/** 책 표지 수정값 검증 및 정규화 (DL-79) */
+export function normalizeBookCoverUpdate(book, { title, subtitle, coverColor, sticker, coverPhotoUrl }) {
+  const trimmedTitle = String(title ?? '').trim()
+  const trimmedSubtitle = String(subtitle ?? '').trim()
+  const safeTitle = trimmedTitle.slice(0, MAX_BOOK_TITLE_LENGTH) || `${book?.year ?? ''} 우리의 문답`.trim()
+  const safeSubtitle = trimmedSubtitle.slice(0, MAX_BOOK_SUBTITLE_LENGTH)
+  const palette = getBookPalette(coverColor)
+  const validSticker = sticker ? (getBookSticker(sticker)?.key ?? null) : null
+  const safePhoto = typeof coverPhotoUrl === 'string' && coverPhotoUrl.trim() ? coverPhotoUrl.trim() : null
+
+  return {
+    ...book,
+    title: safeTitle,
+    subtitle: safeSubtitle,
+    coverColor: palette.key,
+    sticker: validSticker,
+    coverPhotoUrl: safePhoto,
+  }
+}
+
 /**
- * 연간 1일 1문답 책장 초기 목 데이터 (DL-78).
+ * 연간 1일 1문답 책장 초기 목 데이터 (DL-78, DL-79).
  * - '기록 중(ACTIVE)' 책은 항상 현재 연도 1권만 존재하며, 이전 연도 책들은 '보관 완료(ARCHIVED)'로 진열된다.
- * - 진행 중(2026년 39%), 완독(2025년 100%), 부분 완료(2024년 60%) 3가지 상태를 한눈에 확인할 수 있게 구성했다.
+ * - 진행 중(2026년 39%), 완독(2025년 100%), 부분 완료(2024년 60%) 3가지 상태와
+ *   월별 문답 열람 뷰어 테스트용 샘플 문답(사진 질문·답글 포함)을 구성했다.
  */
 export function createInitialQnaBooks() {
   return [
@@ -117,8 +166,12 @@ export function createInitialQnaBooks() {
           category: 'MEMORY',
           type: 'TEXT',
           content: '처음 만난 날 상대의 첫인상은 어땠어요?',
-          me: { nickname: '민지', answer: '웃을 때 눈이 사라지는 게 너무 다정해 보였어!' },
-          partner: { nickname: '준호', answer: '말투가 차분하고 따뜻해서 첫날부터 편했어.' },
+          me: { nickname: '민지', answer: '웃을 때 눈이 사라지는 게 너무 다정해 보였어! 첫날부터 말도 잘 통하고 편했어.' },
+          partner: { nickname: '준호', answer: '말투가 차분하고 따뜻해서 처음 본 순간부터 오래 알고 지낸 사람 같았어.' },
+          replies: [
+            { id: 'r-212-1', author: '민지', text: '지금도 웃을 때 똑같아 ㅎㅎ' },
+            { id: 'r-212-2', author: '준호', text: '앞으로도 많이 웃게 해줄게!' },
+          ],
         },
         {
           coupleQuestionId: 211,
@@ -127,19 +180,55 @@ export function createInitialQnaBooks() {
           category: 'PHOTO',
           type: 'PHOTO',
           content: '오늘의 하늘을 찍어 주세요',
-          me: { nickname: '민지', answer: '크리스마스 노을이 핑크빛이라 바로 찍었어!' },
-          partner: { nickname: '준호', answer: '집 가는 길에 구름이 하트 모양 같더라.' },
+          me: { nickname: '민지', answer: '크리스마스 노을이 핑크빛이라 바로 찍어뒀어!' },
+          partner: { nickname: '준호', answer: '집 가는 길에 구름이 하트 모양 같아서 신기했어.' },
           photoUrl: 'https://picsum.photos/seed/dool-qna-sky/600/450',
+          replies: [],
         },
         {
           coupleQuestionId: 210,
           no: 210,
-          date: '2026-12-24',
+          date: '2026-11-18',
           category: 'VALUES',
           type: 'TEXT',
           content: '다투고 나서 화해할 때 어떻게 해 주면 마음이 풀려요?',
           me: { nickname: '민지', answer: '먼저 손 잡아주면서 차분하게 얘기 꺼내주면 금방 풀려.' },
-          partner: { nickname: '준호', answer: '맛있는 거 먹으면서 솔직하게 속마음 말할 때!' },
+          partner: { nickname: '준호', answer: '맛있는 거 먹으면서 솔직하게 속마음 말할 때 제일 빨리 풀려!' },
+          replies: [{ id: 'r-210-1', author: '준호', text: '앞으로 맛있는 거 꼭 사갈게 약속!' }],
+        },
+        {
+          coupleQuestionId: 184,
+          no: 184,
+          date: '2026-09-07',
+          category: 'DAILY',
+          type: 'TEXT',
+          content: '요즘 둘이 같이 꼭 해보고 싶은 데이트가 있나요?',
+          me: { nickname: '민지', answer: '가을 바다 보러 당일치기 기차 여행 가고 싶어!' },
+          partner: { nickname: '준호', answer: '강릉 가서 커피 마시고 해변 산책하기 콜!' },
+          replies: [],
+        },
+        {
+          coupleQuestionId: 145,
+          no: 145,
+          date: '2026-06-14',
+          category: 'PHOTO',
+          type: 'PHOTO',
+          content: '오늘 먹은 것 중 가장 맛있었던 음식은?',
+          me: { nickname: '민지', answer: '성수동에서 먹은 바질 파스타랑 소금빵 최고였어!' },
+          partner: { nickname: '준호', answer: '나도 소금빵! 다음엔 2개씩 사 먹자.' },
+          photoUrl: 'https://picsum.photos/seed/dool-qna-food/600/450',
+          replies: [],
+        },
+        {
+          coupleQuestionId: 98,
+          no: 98,
+          date: '2026-03-21',
+          category: 'MEMORY',
+          type: 'TEXT',
+          content: '올봄에 함께 이루고 싶은 작은 목표 하나는?',
+          me: { nickname: '민지', answer: '주말마다 공원 한 바퀴씩 같이 걷기!' },
+          partner: { nickname: '준호', answer: '공부방 타이머 주 10시간 채우고 내기 이기기!' },
+          replies: [],
         },
       ],
     },
@@ -165,17 +254,31 @@ export function createInitialQnaBooks() {
           type: 'TEXT',
           content: '올해 둘이 함께한 순간 중 가장 기억에 남는 하루는?',
           me: { nickname: '민지', answer: '처음 같이 본 첫눈이랑 핫초코 마신 날!' },
-          partner: { nickname: '준호', answer: '부산 광안리 드론쇼 보던 밤!' },
+          partner: { nickname: '준호', answer: '부산 광안리 드론쇼 보던 밤이 아직도 생생해!' },
+          replies: [{ id: 'r-365-1', author: '민지', text: '365일 다 채웠다 우리 최고!!' }],
         },
         {
-          coupleQuestionId: 364,
-          no: 364,
-          date: '2025-12-30',
+          coupleQuestionId: 310,
+          no: 310,
+          date: '2025-10-12',
+          category: 'PHOTO',
+          type: 'PHOTO',
+          content: '가을이 느껴지는 풍경을 찍어 보세요',
+          me: { nickname: '민지', answer: '서울숲 은행나무 길 노랗게 물든 날!' },
+          partner: { nickname: '준호', answer: '낙엽 밟는 소리 들으면서 걸어서 너무 좋았어.' },
+          photoUrl: 'https://picsum.photos/seed/dool-qna-autumn/600/450',
+          replies: [],
+        },
+        {
+          coupleQuestionId: 201,
+          no: 201,
+          date: '2025-07-19',
           category: 'DAILY',
           type: 'TEXT',
           content: '올 한 해 상대에게 가장 고마웠던 순간은?',
           me: { nickname: '민지', answer: '바쁜 와중에도 매일 문답 챙겨서 답해준 거!' },
           partner: { nickname: '준호', answer: '아플 때 죽 사들고 와서 옆에 있어준 날!' },
+          replies: [],
         },
       ],
     },
@@ -202,6 +305,18 @@ export function createInitialQnaBooks() {
           content: '요즘 상대방에게 가장 고마웠던 작은 일은?',
           me: { nickname: '민지', answer: '추운 날 주머니에 핫팩 챙겨 넣어준 거!' },
           partner: { nickname: '준호', answer: '시험 전날 응원 편지 써준 거!' },
+          replies: [],
+        },
+        {
+          coupleQuestionId: 120,
+          no: 120,
+          date: '2024-08-15',
+          category: 'VALUES',
+          type: 'TEXT',
+          content: '상대방의 장점 세 가지를 꼽아본다면?',
+          me: { nickname: '민지', answer: '다정함, 성실함, 그리고 내 얘기를 끝까지 잘 들어주는 것!' },
+          partner: { nickname: '준호', answer: '밝은 에너지, 배려심, 함께 있으면 늘 웃게 해주는 것!' },
+          replies: [],
         },
       ],
     },

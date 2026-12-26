@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Rect } from 'react-native-svg'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
+import BookCoverEditorModal from './BookCoverEditorModal.js'
 import BookCoverPreview from './BookCoverPreview.js'
+import QnaBookReaderModal from './QnaBookReaderModal.js'
 import { MYPAGE_COLORS } from './mypageMock.js'
 import {
   BOOKSHELF_COLORS,
@@ -60,21 +62,26 @@ function ShelfPlantProp() {
 export default function QnaBookshelfModal({
   visible,
   books = [],
+  onUpdateBook,
   onPressReadBook,
   onPressCustomizeCover,
   onClose,
 }) {
   const insets = useSafeAreaInsets()
   const [selectedBookId, setSelectedBookId] = useState(null)
+  const [readingBookId, setReadingBookId] = useState(null)
+  const [editingBookId, setEditingBookId] = useState(null)
 
   useEffect(() => {
     if (!visible) {
       setSelectedBookId(null)
+      setReadingBookId(null)
+      setEditingBookId(null)
     }
   }, [visible])
 
   const summary = useMemo(() => summarizeBookshelf(books), [books])
-  // 기록 중인 책은 항상 올해 1권만 단독 하이라이트로 보여주고, 책장에는 지난 해 포함 전체를 3권씩 진열한다
+  // 기록 중인 책은 항상 올해 1권만 단독 하이라이트로 보여주고, 책장에는 지난 해 책들을 3권씩 진열한다
   const activeBook = useMemo(() => books.find((b) => b.status === 'ACTIVE') ?? null, [books])
   const activeProgress = activeBook ? calculateBookProgress(activeBook) : null
   const archivedBooks = useMemo(() => books.filter((b) => b.status !== 'ACTIVE'), [books])
@@ -86,9 +93,25 @@ export default function QnaBookshelfModal({
     () => (selectedBookId ? books.find((b) => b.id === selectedBookId) ?? null : null),
     [books, selectedBookId],
   )
+  const readingBook = useMemo(
+    () => (readingBookId ? books.find((b) => b.id === readingBookId) ?? null : null),
+    [books, readingBookId],
+  )
+  const editingBook = useMemo(
+    () => (editingBookId ? books.find((b) => b.id === editingBookId) ?? null : null),
+    [books, editingBookId],
+  )
   const selectedProgress = selectedBook ? calculateBookProgress(selectedBook) : null
 
   const handleRequestClose = () => {
+    if (editingBook) {
+      setEditingBookId(null)
+      return
+    }
+    if (readingBook) {
+      setReadingBookId(null)
+      return
+    }
     if (selectedBook) {
       setSelectedBookId(null)
       return
@@ -97,21 +120,21 @@ export default function QnaBookshelfModal({
   }
 
   const handleRead = (book) => {
+    setSelectedBookId(null)
     if (onPressReadBook) {
-      setSelectedBookId(null)
       onPressReadBook(book)
       return
     }
-    Alert.alert(`${book.year}년 문답 열람`, 'DL-79에서 책장 넘기기 뷰어가 연결될 예정이에요!')
+    setReadingBookId(book.id)
   }
 
   const handleCustomize = (book) => {
+    setSelectedBookId(null)
     if (onPressCustomizeCover) {
-      setSelectedBookId(null)
       onPressCustomizeCover(book)
       return
     }
-    Alert.alert(`${book.year}년 표지 꾸미기`, 'DL-79에서 색상·스티커·대표 사진 꾸미기가 연결될 예정이에요!')
+    setEditingBookId(book.id)
   }
 
   return (
@@ -206,8 +229,12 @@ export default function QnaBookshelfModal({
           {/* 지난 해 문답 책장 (3권 × N단 나무 선반) */}
           <View style={styles.sectionBlock}>
             <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>지난 해 문답 책장</Text>
-              <Text style={styles.sectionCount}>총 {archivedBooks.length}권 보관</Text>
+              <Text style={styles.sectionTitle}>
+                {books.length === 0 ? '나의 1년 서재' : '지난 해 문답 책장'}
+              </Text>
+              {books.length > 0 ? (
+                <Text style={styles.sectionCount}>총 {archivedBooks.length}권 보관</Text>
+              ) : null}
             </View>
 
             {books.length === 0 ? (
@@ -406,6 +433,25 @@ export default function QnaBookshelfModal({
             </View>
           </View>
         ) : null}
+
+        {/* 1년 문답 책장 넘기기 열람 뷰어 (DL-79) */}
+        <QnaBookReaderModal
+          visible={readingBook != null}
+          book={readingBook}
+          onPressCustomizeCover={(targetBook) => {
+            setReadingBookId(null)
+            setEditingBookId(targetBook.id)
+          }}
+          onClose={() => setReadingBookId(null)}
+        />
+
+        {/* 책 표지 꾸미기 모달 (DL-79) */}
+        <BookCoverEditorModal
+          visible={editingBook != null}
+          book={editingBook}
+          onSave={(updatedBook) => onUpdateBook?.(updatedBook)}
+          onClose={() => setEditingBookId(null)}
+        />
       </View>
     </Modal>
   )
