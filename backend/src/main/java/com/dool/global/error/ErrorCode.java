@@ -101,7 +101,11 @@ public enum ErrorCode {
     // 소셜 로그인
     INVALID_SOCIAL_TOKEN(HttpStatus.UNAUTHORIZED, "로그인 정보를 확인하지 못했어요. 다시 로그인해 주세요"),
     SOCIAL_PROVIDER_ERROR(HttpStatus.BAD_GATEWAY, "로그인 서비스에 연결하지 못했어요. 잠시 후 다시 시도해 주세요"),
-    SOCIAL_LOGIN_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "지금은 이 방법으로 로그인할 수 없어요");
+    SOCIAL_LOGIN_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "지금은 이 방법으로 로그인할 수 없어요"),
+
+    // 마이페이지
+    QNA_BOOK_NOT_FOUND(HttpStatus.NOT_FOUND, "해당 연도의 문답 책을 찾을 수 없어요"),
+    INVALID_WITHDRAW_CONFIRM(HttpStatus.BAD_REQUEST, "탈퇴 확인 문구가 일치하지 않아요");
 
     private final HttpStatus status;
     private final String message;
