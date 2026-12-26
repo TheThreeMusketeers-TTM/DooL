@@ -1,0 +1,200 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ActivityIndicator, Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { hasServer } from '../../api/client.js'
+import { fetchTimelapse } from '../../api/timelapse.js'
+import { Text } from '../../components/AppText.js'
+import { colors } from '../../theme/colors.js'
+import { authErrorMessage } from '../auth/authMessages.js'
+import ClipClock from './ClipClock.js'
+import ClipPlayer from './ClipPlayer.js'
+import WeekCard from './WeekCard.js'
+import { DAY_MINUTES } from './clipGroups.js'
+
+const NOT_READY = '준비 중인 화면이에요'
+const TICK_MS = 10_000
+const CLOCK = { min: 150, max: 420, gap: 8 } // 시계판 크기의 끝과, 위아래로 적어도 남길 틈
+
+// 서버의 지금 시각 '2026-12-26T21:03:30' + 받은 뒤 흐른 시간. 자정을 넘기면 1440 이상이 된다
+function minuteNow({ now, fetchedAt }) {
+  const [hour, minute, second] = now.slice(11).split(':').map(Number)
+  return Math.floor(hour * 60 + minute + (second || 0) / 60 + (Date.now() - fetchedAt) / 60_000)
+}
+
+function Count({ color, name, count, picked, faded, onPress }) {
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`${name} ${count}개, 이 사람 클립만 보기`} accessibilityState={{ selected: picked }} style={[styles.count, faded && styles.faded]}>
+      <View style={[styles.dot, { backgroundColor: color }]} />
+      <Text style={[styles.countText, styles.countName]} numberOfLines={1}>
+        {name}
+      </Text>
+      <Text style={styles.countText}>{count}</Text>
+    </Pressable>
+  )
+}
+
+/**
+ * 기록 탭의 "타임랩스": 오늘 클립 시계판, 이번 주 몰아보기 카드, 찍기 버튼.
+ * 촬영은 DL-52, 주간 몰아보기는 DL-54에서 잇는다.
+ * @param {{ name: string, character: object }|null} props.me 못 받았으면 null
+ * @param {{ name: string, character: object }|null} props.partner
+ * @param {number} [props.fakeTurn] 가짜 상태를 바꿀 때마다 커진다. 화면은 그대로 두고 새로 받는다
+ */
+export default function TimelapseHome({ me, partner, fakeTurn }) {
+  const [data, setData] = useState(null) // fetchTimelapse 결과 + 받은 시각
+  const [minute, setMinute] = useState(0)
+  const [error, setError] = useState(null)
+  const [refreshing, setRefreshing] = useState(false)
+  const [playing, setPlaying] = useState(null) // 재생 중인 클립들
+  const [picked, setPicked] = useState(null) // 이 사람 클립만 본다: 'me' | 'partner'. null이면 둘 다
+  const [clockSize, setClockSize] = useState(0) // 자리를 재기 전에는 0
+  const latest = useRef(0) // 늦게 온 예전 응답은 버린다
+
+  const load = useCallback(async () => {
+    const turn = ++latest.current
+    try {
+      const next = await fetchTimelapse()
+      if (turn !== latest.current) return
+      const received = { ...next, now: next.today.now, fetchedAt: Date.now() }
+      setData(received)
+      setMinute(minuteNow(received))
+      setError(null)
+    } catch (e) {
+      if (turn !== latest.current) return
+      setError(e)
+      if (!hasServer) setData(null) // 가짜 모드의 오류는 처음부터 못 받은 화면을 보여 준다
+    }
+    setRefreshing(false)
+  }, [])
+
+  // 열 때와 앱으로 돌아올 때 새로 받는다 (짝꿍이 그사이 찍었을 수 있다)
+  useEffect(() => {
+    load()
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && load())
+    return () => {
+      sub.remove()
+      latest.current += 1
+    }
+  }, [load, fakeTurn])
+
+  // 바늘을 움직이고, 자정이 지나면 새 하루를 받는다
+  useEffect(() => {
+    if (!data) return undefined
+    const timer = setInterval(() => {
+      const next = minuteNow(data)
+      if (next >= DAY_MINUTES) load()
+      setMinute(next % DAY_MINUTES)
+    }, TICK_MS)
+    return () => clearInterval(timer)
+  }, [data, load])
+
+  // 폭에 맞추되, 화면이 낮으면 한 화면에 다 보이게 줄인다
+  const fitClock = ({ nativeEvent: { layout } }) => {
+    const fit = Math.min(layout.width, layout.height - CLOCK.gap * 2)
+    setClockSize(Math.floor(Math.min(CLOCK.max, Math.max(CLOCK.min, fit))))
+  }
+
+  const refresh = () => {
+    setRefreshing(true)
+    load()
+  }
+  const retry = () => {
+    setError(null)
+    load()
+  }
+
+  if (!data) {
+    return (
+      <View style={styles.wait}>
+        {error ? (
+          <>
+            <Text style={styles.waitText} accessibilityRole="alert">
+              {authErrorMessage(error)}
+            </Text>
+            <Pressable onPress={retry} accessibilityRole="button" style={({ pressed }) => [styles.retry, pressed && styles.pressed]}>
+              <Text style={styles.retryText}>다시 시도</Text>
+            </Pressable>
+          </>
+        ) : (
+          <ActivityIndicator color={colors.primary} />
+        )}
+      </View>
+    )
+  }
+
+  const { today, week } = data
+  const names = { me: me?.name ?? '나', partner: partner?.name ?? '짝꿍' }
+  const countProps = (who) => ({
+    name: names[who],
+    picked: picked === who,
+    faded: picked !== null && picked !== who,
+    onPress: () => setPicked(picked === who ? null : who),
+  })
+  return (
+    <View style={styles.flex}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} colors={[colors.primary]} />}
+      >
+        <View style={styles.head}>
+          {/* 새로 받지 못했다는 안내도 같은 자리에 넣어 시계판이 움직이지 않게 한다 */}
+          {error ? (
+            <Text style={[styles.caption, styles.notice]} numberOfLines={1} accessibilityRole="alert">
+              새로 불러오지 못했어요
+            </Text>
+          ) : (
+            <Text style={styles.caption} numberOfLines={1}>
+              오늘 · 24시간
+            </Text>
+          )}
+          <View style={styles.counts}>
+            <Count color={colors.primary} {...countProps('me')} count={today.myCount} />
+            <Count color={colors.heart} {...countProps('partner')} count={today.partnerCount} />
+          </View>
+        </View>
+        <View style={styles.clock} onLayout={fitClock}>
+          <View style={styles.clockCenter}>
+            {clockSize > 0 && (
+              <ClipClock size={clockSize} clips={today.clips} now={minute} looks={{ me: me?.character, partner: partner?.character }} names={names} picked={picked} onPick={setPicked} onPlay={setPlaying} />
+            )}
+          </View>
+        </View>
+        <WeekCard week={week} onPress={() => Alert.alert('이번 주 몰아보기', NOT_READY)} />
+      </ScrollView>
+      <View style={styles.footer}>
+        <Pressable onPress={() => Alert.alert('찍기', NOT_READY)} accessibilityRole="button" style={({ pressed }) => [styles.record, pressed && styles.pressed]}>
+          <View style={styles.recordDot} />
+          <Text style={styles.recordText}>찍기</Text>
+        </Pressable>
+      </View>
+      <ClipPlayer clips={playing} names={names} onClose={() => setPlaying(null)} />
+    </View>
+  )
+}
+
+const styles = StyleSheet.create({
+  flex: { flex: 1 },
+  wait: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16, paddingHorizontal: 24 },
+  waitText: { fontSize: 14, lineHeight: 22, color: colors.text2, textAlign: 'center' },
+  retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 24, borderRadius: 22, backgroundColor: colors.text },
+  retryText: { fontSize: 14, color: colors.white },
+  content: { flexGrow: 1, paddingTop: 3, paddingHorizontal: 20, paddingBottom: 4 },
+  notice: { color: colors.danger },
+  head: { minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  caption: { fontSize: 11, color: colors.muted },
+  counts: { flexShrink: 1, marginRight: -6, flexDirection: 'row', justifyContent: 'flex-end', columnGap: 4 },
+  // 누르기 쉽게 글씨보다 넓게 잡는다. 오른쪽은 다른 카드 끝에 맞춘다
+  count: { flexShrink: 1, minHeight: 36, flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  countText: { fontSize: 11, color: colors.text },
+  countName: { flexShrink: 1 },
+  // 남는 높이를 모두 차지한다. 시계는 띄워 놓아서 이 자리의 높이에 영향을 주지 않는다 (그래야 다시 줄어들 수 있다)
+  clock: { flex: 1, minHeight: CLOCK.min + CLOCK.gap * 2 },
+  clockCenter: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  footer: { paddingVertical: 12, paddingHorizontal: 20 },
+  record: { minHeight: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderRadius: 27, backgroundColor: colors.text },
+  recordDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.heart },
+  recordText: { fontSize: 15, color: colors.white },
+  faded: { opacity: 0.35 },
+  pressed: { opacity: 0.8 },
+})

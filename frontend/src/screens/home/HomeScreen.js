@@ -19,6 +19,7 @@ import { fetchHome } from '../../api/home.js'
 import CoinScreen from '../shop/CoinScreen.js'
 import DecorScreen from '../decor/DecorScreen.js'
 import CalendarScreen from '../calendar/CalendarScreen.js'
+import RecordScreen from '../record/RecordScreen.js'
 import TravelScreen from '../travel/TravelScreen.js'
 import MyPageScreen from '../mypage/MyPageScreen.js'
 import StudyScreen from '../study/StudyScreen.js'
@@ -42,13 +43,14 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
   const [coinOpen, setCoinOpen] = useState(false)
   const [decorOpen, setDecorOpen] = useState(false)
   const [decorTab, setDecorTab] = useState('character')
+  const [recordOpen, setRecordOpen] = useState(false)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [travelOpen, setTravelOpen] = useState(false)
   const [myPageOpen, setMyPageOpen] = useState(false)
   const [studyOpen, setStudyOpen] = useState(false)
   const [outsideOpen, setOutsideOpen] = useState(false)
   const [landing, setLanding] = useState(null) // 알림을 눌러 온 곳에서 바로 열 팝업: { to: 'mailbox' | 'cork', at }
-  const atHome = !ddayOpen && !shopTab && !coinOpen && !decorOpen && !calendarOpen && !travelOpen && !myPageOpen && !studyOpen && !outsideOpen
+  const atHome = !ddayOpen && !shopTab && !coinOpen && !decorOpen && !recordOpen && !calendarOpen && !travelOpen && !myPageOpen && !studyOpen && !outsideOpen
   const petCare = usePetCare(home.pet, setHome, { atHome, openSnackShop: () => setShopTab('snack') })
 
   // 홈에 들어올 때 디데이 · 코인 · 캐릭터 · 방을 서버 값으로 맞춘다. 상대가 꾸민 것도 이때 반영된다 (펫은 usePetCare)
@@ -99,6 +101,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
   const closeScreens = () => {
     setStudyOpen(false)
     setOutsideOpen(false)
+    setRecordOpen(false)
     setCalendarOpen(false)
     setTravelOpen(false)
     setMyPageOpen(false)
@@ -198,7 +201,8 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
         <TabBar
           current="home"
           onPressTab={(tab) => {
-            if (tab.key === 'calendar') setCalendarOpen(true)
+            if (tab.key === 'record') setRecordOpen(true)
+            else if (tab.key === 'calendar') setCalendarOpen(true)
             else if (tab.key === 'travel') setTravelOpen(true)
             else if (tab.key === 'my') setMyPageOpen(true)
             else if (tab.key !== 'home') goTo(tab.label)
@@ -243,7 +247,10 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
           }}
           onPressTab={(tab) => {
             if (tab.key === 'home') setOutsideOpen(false)
-            else if (tab.key === 'calendar') {
+            else if (tab.key === 'record') {
+              setOutsideOpen(false)
+              setRecordOpen(true)
+            } else if (tab.key === 'calendar') {
               setOutsideOpen(false)
               setCalendarOpen(true)
             } else if (tab.key === 'travel') {
@@ -295,6 +302,27 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
           onClose={() => setDecorOpen(false)}
         />
         <CoinScreen visible={coinOpen} coins={home.coins} onChange={applyWallet} onClose={() => setCoinOpen(false)} />
+        <RecordScreen
+          visible={recordOpen}
+          me={home.me}
+          partner={home.partner}
+          pet={home.pet}
+          startedOn={home.startedOn}
+          onPressTab={(tab) => {
+            if (tab.key === 'home') setRecordOpen(false)
+            else if (tab.key === 'calendar') {
+              setRecordOpen(false)
+              setCalendarOpen(true)
+            } else if (tab.key === 'travel') {
+              setRecordOpen(false)
+              setTravelOpen(true)
+            } else if (tab.key === 'my') {
+              setRecordOpen(false)
+              setMyPageOpen(true)
+            }
+          }}
+          onClose={() => setRecordOpen(false)}
+        />
         <CalendarScreen
           visible={calendarOpen}
           startedOn={home.startedOn}
@@ -310,7 +338,10 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
           }}
           onPressTab={(tab) => {
             if (tab.key === 'home') setCalendarOpen(false)
-            else if (tab.key === 'travel') {
+            else if (tab.key === 'record') {
+              setCalendarOpen(false)
+              setRecordOpen(true)
+            } else if (tab.key === 'travel') {
               setCalendarOpen(false)
               setTravelOpen(true)
             } else if (tab.key === 'my') {
@@ -334,7 +365,10 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
           }}
           onPressTab={(tab) => {
             if (tab.key === 'home') setTravelOpen(false)
-            else if (tab.key === 'calendar') {
+            else if (tab.key === 'record') {
+              setTravelOpen(false)
+              setRecordOpen(true)
+            } else if (tab.key === 'calendar') {
               setTravelOpen(false)
               setCalendarOpen(true)
             } else if (tab.key === 'my') {
@@ -368,7 +402,10 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
           onUpdateProfile={applyProfile}
           onPressTab={(tab) => {
             if (tab.key === 'home') setMyPageOpen(false)
-            else if (tab.key === 'calendar') {
+            else if (tab.key === 'record') {
+              setMyPageOpen(false)
+              setRecordOpen(true)
+            } else if (tab.key === 'calendar') {
               setMyPageOpen(false)
               setCalendarOpen(true)
             } else if (tab.key === 'travel') {

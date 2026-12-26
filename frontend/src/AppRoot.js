@@ -123,7 +123,7 @@ export default function AppRoot({ fontsReady }) {
     // 연결된 순간에만 보여 준다. 앱을 다시 켜면 바로 홈으로 간다
     case 'CONNECTED':
       return <ConnectedScreen made={character} startDate={startDate} onDone={() => setMoved('HOME')} />
-    // 홈의 기록 탭에 잇기 전까지, 서버 없이 기록 화면을 확인할 때만 온다 (EXPO_PUBLIC_FAKE_STEP=RECORD)
+    // 서버 없이 기록 화면부터 열어 확인할 때만 온다. 평소에는 홈의 기록 탭으로 연다 (EXPO_PUBLIC_FAKE_STEP=RECORD)
     case 'RECORD':
       return <RecordScreen onClose={() => setMoved('HOME')} />
     default:
