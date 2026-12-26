@@ -1,0 +1,59 @@
+/**
+ * 마이페이지 전용 디자인 토큰 및 목(Mock) 데이터 (DL-77).
+ *
+ * - 백엔드 API 연결(DL-85) 전까지 프로필·커플 정보, DooL Pro 안내, 1년 서재 요약 UI 검증에 사용한다.
+ * - 실제 홈 화면에서 전달받은 me/partner/startedOn/ddayTitle/pet 값이 있으면 그 값을 우선 표시한다.
+ */
+
+export const MYPAGE_COLORS = {
+  bg: '#F8F7F4',
+  card: '#FFFFFF',
+  border: '#E5E3DD',
+  primary: '#7B72C4',
+  primaryDark: '#5B49A3',
+  primarySoft: '#F1EEF9',
+  primaryBorder: '#D5CDF0',
+  heart: '#E98AA6',
+  heartSoft: '#FDF1F5',
+  heartBorder: '#F5CEDB',
+  proBg: '#FFFBF0',
+  proBorder: '#F2DDA1',
+  proAccent: '#C98A1A',
+  proBadgeBg: '#FCEBB8',
+  textMuted: '#8B8780',
+  danger: '#D94848',
+}
+
+export const DOOL_PRO_BENEFITS = [
+  { key: 'rare_pet', tag: '펫', title: '희귀 펫 분양 & 진화 스킨', desc: '커플만의 특별한 희귀 펫과 한정 진화 스킨을 만나보세요.' },
+  { key: 'season_theme', tag: '꾸미기', title: '계절 인테리어 & 테마', desc: '벚꽃·해변·눈·산타 등 사계절 방 테마를 자유롭게 꾸며요.' },
+  { key: 'growth_report', tag: '리포트', title: '월간 · 연간 성장 분석 리포트', desc: '우리 커플의 문답·공부·여행 발자취를 한눈에 정리해 드려요.' },
+  { key: 'backup', tag: '백업', title: '사진 · 영상 무제한 백업', desc: '여행 사진과 타임랩스 추억을 용량 걱정 없이 안전하게 보관해요.' },
+  { key: 'map_plus', tag: '여행', title: '데이트 지도 확장 기능', desc: '더 다채로운 스탬프와 지역별 추억 아카이브를 확장해요.' },
+  { key: 'study_plus', tag: '공부방', title: '공부방 상세 통계 & 백색소음', desc: '과목별 집중 리포트와 감성 백색소음 사운드를 지원해요.' },
+  { key: 'widget', tag: '위젯', title: '위젯 디자인 확장', desc: '홈 화면을 꾸미는 다양한 도트 커플 위젯을 사용할 수 있어요.' },
+  { key: 'advent', tag: '이벤트', title: '30일 어드벤트 캘린더 무료 패스', desc: '매 시즌 열리는 30일 어드벤트 선물을 추가 결제 없이 즐겨요.' },
+]
+
+export const MYPAGE_MOCK = {
+  email: 'minji@dool.app',
+  subscription: {
+    plan: 'FREE', // 추후 'FREE' | 'PRO'
+    label: '무료 플랜',
+    isPro: false,
+  },
+  librarySummary: {
+    qnaBookCount: 2,
+    completedQnaCount: 142,
+    currentYear: 2026,
+    petAlbumMonths: 6,
+  },
+}
+
+/**
+ * 사귄 날짜('YYYY-MM-DD')를 '2025.11.01' 형식으로 포맷한다.
+ */
+export function formatStartDateDot(startedOn) {
+  if (!startedOn || typeof startedOn !== 'string') return '날짜 미설정'
+  return startedOn.replaceAll('-', '.')
+}

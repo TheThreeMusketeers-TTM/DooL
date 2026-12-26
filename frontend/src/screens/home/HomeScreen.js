@@ -20,6 +20,7 @@ import CoinScreen from '../shop/CoinScreen.js'
 import DecorScreen from '../decor/DecorScreen.js'
 import CalendarScreen from '../calendar/CalendarScreen.js'
 import TravelScreen from '../travel/TravelScreen.js'
+import MyPageScreen from '../mypage/MyPageScreen.js'
 import StudyScreen from '../study/StudyScreen.js'
 import OutsideScreen from '../outside/OutsideScreen.js'
 import { fetchStudyRoom } from '../../api/study.js'
@@ -43,10 +44,11 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
   const [decorTab, setDecorTab] = useState('character')
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [travelOpen, setTravelOpen] = useState(false)
+  const [myPageOpen, setMyPageOpen] = useState(false)
   const [studyOpen, setStudyOpen] = useState(false)
   const [outsideOpen, setOutsideOpen] = useState(false)
   const [landing, setLanding] = useState(null) // 알림을 눌러 온 곳에서 바로 열 팝업: { to: 'mailbox' | 'cork', at }
-  const atHome = !ddayOpen && !shopTab && !coinOpen && !decorOpen && !calendarOpen && !travelOpen && !studyOpen && !outsideOpen
+  const atHome = !ddayOpen && !shopTab && !coinOpen && !decorOpen && !calendarOpen && !travelOpen && !myPageOpen && !studyOpen && !outsideOpen
   const petCare = usePetCare(home.pet, setHome, { atHome, openSnackShop: () => setShopTab('snack') })
 
   // 홈에 들어올 때 디데이 · 코인 · 캐릭터 · 방을 서버 값으로 맞춘다. 상대가 꾸민 것도 이때 반영된다 (펫은 usePetCare)
@@ -99,6 +101,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
     setOutsideOpen(false)
     setCalendarOpen(false)
     setTravelOpen(false)
+    setMyPageOpen(false)
     setShopTab(null)
     setCoinOpen(false)
     setDecorOpen(false)
@@ -109,7 +112,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
   const openNotice = ({ type }) => {
     const target = { LETTER: 'outside', STUDY: 'study', BET: 'study', CALENDAR: 'calendar', PET: 'home', MISSION: 'home' }[type]
     if (!target) return
-    const current = studyOpen ? 'study' : outsideOpen ? 'outside' : calendarOpen ? 'calendar' : travelOpen ? 'travel' : atHome ? 'home' : 'other'
+    const current = studyOpen ? 'study' : outsideOpen ? 'outside' : calendarOpen ? 'calendar' : travelOpen ? 'travel' : myPageOpen ? 'my' : atHome ? 'home' : 'other'
     const go = () => {
       setLanding(type === 'LETTER' ? { to: 'mailbox', at: Date.now() } : type === 'BET' ? { to: 'cork', at: Date.now() } : null)
       if (target === 'outside') setOutsideOpen(true)
@@ -194,6 +197,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
           onPressTab={(tab) => {
             if (tab.key === 'calendar') setCalendarOpen(true)
             else if (tab.key === 'travel') setTravelOpen(true)
+            else if (tab.key === 'my') setMyPageOpen(true)
             else if (tab.key !== 'home') goTo(tab.label)
           }}
         />
@@ -242,6 +246,9 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
             } else if (tab.key === 'travel') {
               setOutsideOpen(false)
               setTravelOpen(true)
+            } else if (tab.key === 'my') {
+              setOutsideOpen(false)
+              setMyPageOpen(true)
             } else goTo(tab.label)
           }}
           onClose={() => setOutsideOpen(false)}
@@ -303,6 +310,9 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
             else if (tab.key === 'travel') {
               setCalendarOpen(false)
               setTravelOpen(true)
+            } else if (tab.key === 'my') {
+              setCalendarOpen(false)
+              setMyPageOpen(true)
             } else if (tab.key !== 'calendar') goTo(tab.label)
           }}
           onClose={() => setCalendarOpen(false)}
@@ -324,9 +334,45 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
             else if (tab.key === 'calendar') {
               setTravelOpen(false)
               setCalendarOpen(true)
+            } else if (tab.key === 'my') {
+              setTravelOpen(false)
+              setMyPageOpen(true)
             } else if (tab.key !== 'travel') goTo(tab.label)
           }}
           onClose={() => setTravelOpen(false)}
+        />
+        <MyPageScreen
+          visible={myPageOpen}
+          me={home.me}
+          partner={home.partner}
+          pet={home.pet}
+          room={home.room}
+          startedOn={home.startedOn}
+          ddayTitle={home.ddayTitle}
+          coins={home.coins}
+          hasUnread={home.unreadNotifications > 0}
+          onPressCoin={() => {
+            setMyPageOpen(false)
+            setShopTab('all')
+          }}
+          onPressBuyCoin={() => {
+            setMyPageOpen(false)
+            setCoinOpen(true)
+          }}
+          onWalletChange={applyWallet}
+          onSaveDecor={applyDecor}
+          onChangeDday={applyDdayChange}
+          onPressTab={(tab) => {
+            if (tab.key === 'home') setMyPageOpen(false)
+            else if (tab.key === 'calendar') {
+              setMyPageOpen(false)
+              setCalendarOpen(true)
+            } else if (tab.key === 'travel') {
+              setMyPageOpen(false)
+              setTravelOpen(true)
+            } else if (tab.key !== 'my') goTo(tab.label)
+          }}
+          onClose={() => setMyPageOpen(false)}
         />
       </View>
     </NoticeContext.Provider>
