@@ -2,6 +2,7 @@ package com.dool.domain.mypage;
 
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -31,6 +32,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -139,6 +141,45 @@ class MypageProfileApiTest {
                         .header("Authorization", bearer(solo)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("NOT_COUPLED"));
+    }
+
+    @Test
+    void 내_애칭_수정_성공_및_상대방_조회에도_즉시_반영() throws Exception {
+        mockMvc.perform(patch("/api/mypage/profile")
+                        .header("Authorization", bearer(minji))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nickname": "  민지짱  "}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nickname").value("민지짱"));
+
+        // 상대방(준호)이 마이페이지 조회 시 연인 애칭도 '민지짱'으로 보인다
+        mockMvc.perform(get("/api/mypage")
+                        .header("Authorization", bearer(junho)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.partner.nickname").value("민지짱"));
+    }
+
+    @Test
+    void 애칭이_공백이거나_8자를_초과하면_400() throws Exception {
+        mockMvc.perform(patch("/api/mypage/profile")
+                        .header("Authorization", bearer(minji))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nickname": "   "}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        mockMvc.perform(patch("/api/mypage/profile")
+                        .header("Authorization", bearer(minji))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"nickname": "아홉글자닉네임임다"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     }
 
     private User newUser(String nickname, Gender gender) {

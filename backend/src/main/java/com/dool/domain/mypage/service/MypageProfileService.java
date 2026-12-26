@@ -9,6 +9,7 @@ import com.dool.domain.mypage.dto.MypageSummaryResponse.LibrarySummary;
 import com.dool.domain.mypage.dto.MypageSummaryResponse.MyProfile;
 import com.dool.domain.mypage.dto.MypageSummaryResponse.PartnerProfile;
 import com.dool.domain.mypage.dto.MypageSummaryResponse.SubscriptionSummary;
+import com.dool.domain.mypage.dto.UpdateProfileRequest;
 import com.dool.domain.mypage.repository.QnaBookCoverRepository;
 import com.dool.domain.pet.entity.Pet;
 import com.dool.domain.pet.repository.PetRepository;
@@ -18,6 +19,7 @@ import com.dool.domain.qna.entity.CoupleQuestion;
 import com.dool.domain.qna.repository.AnswerRepository;
 import com.dool.domain.qna.repository.CoupleQuestionRepository;
 import com.dool.domain.user.entity.User;
+import com.dool.domain.user.repository.UserRepository;
 import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
 import java.time.Clock;
@@ -40,7 +42,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class MypageProfileService {
 
     private static final int COUPLE_SIZE = 2;
+    private static final int NICKNAME_MAX_LENGTH = 8;
 
+    private final UserRepository userRepository;
     private final CoupleRepository coupleRepository;
     private final CoupleQuestionRepository coupleQuestionRepository;
     private final AnswerRepository answerRepository;
@@ -90,6 +94,19 @@ public class MypageProfileService {
                         pet != null ? pet.getLevel() : 0,
                         pet != null ? pet.getLevel() : 0,
                         PetGrowth.MAX_LEVEL));
+    }
+
+    /** 내 애칭 수정 (최대 8자, 공백 불가). 저장 후 상대방 화면에도 변경된 애칭이 바로 반영된다 */
+    @Transactional
+    public MyProfile updateProfile(Long userId, UpdateProfileRequest request) {
+        String nickname = request.nickname() == null ? "" : request.nickname().trim();
+        if (nickname.isEmpty() || nickname.codePointCount(0, nickname.length()) > NICKNAME_MAX_LENGTH) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        User me = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        me.updateCharacter(nickname, me.getGender());
+        return new MyProfile(me.getId(), me.getNickname(), me.getEmail(), me.getProvider(), me.getGender());
     }
 
     private Couple findCouple(Long userId) {

@@ -1,10 +1,15 @@
 package com.dool.domain.mypage.controller;
 
 import com.dool.domain.mypage.dto.MypageSummaryResponse;
+import com.dool.domain.mypage.dto.MypageSummaryResponse.MyProfile;
+import com.dool.domain.mypage.dto.UpdateProfileRequest;
 import com.dool.domain.mypage.service.MypageProfileService;
 import com.dool.global.auth.LoginUserId;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -22,5 +27,11 @@ public class MypageController {
     @GetMapping
     public MypageSummaryResponse getSummary(@LoginUserId Long userId) {
         return mypageProfileService.getSummary(userId);
+    }
+
+    /** 내 애칭 수정 */
+    @PatchMapping("/profile")
+    public MyProfile updateProfile(@LoginUserId Long userId, @Valid @RequestBody UpdateProfileRequest request) {
+        return mypageProfileService.updateProfile(userId, request);
     }
 }
