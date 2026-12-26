@@ -1,12 +1,15 @@
 package com.dool.domain.mypage.controller;
 
+import com.dool.domain.mypage.dto.QnaBookDetailResponse;
 import com.dool.domain.mypage.dto.QnaBookSummaryResponse;
 import com.dool.domain.mypage.service.MypageQnaBookService;
 import com.dool.global.auth.LoginUserId;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -23,5 +26,14 @@ public class MypageQnaBookController {
     @GetMapping
     public List<QnaBookSummaryResponse> getBooks(@LoginUserId Long userId) {
         return mypageQnaBookService.getBooks(userId);
+    }
+
+    /** 특정 연도 1일 1문답 책 펼치기 (월별 필터 ?month=1..12 선택 가능) */
+    @GetMapping("/{year}")
+    public QnaBookDetailResponse getBookDetail(
+            @LoginUserId Long userId,
+            @PathVariable int year,
+            @RequestParam(required = false) Integer month) {
+        return mypageQnaBookService.getBookDetail(userId, year, month);
     }
 }

@@ -2,19 +2,26 @@ package com.dool.domain.mypage.service;
 
 import com.dool.domain.couple.entity.Couple;
 import com.dool.domain.couple.repository.CoupleRepository;
+import com.dool.domain.mypage.dto.QnaBookDetailResponse;
+import com.dool.domain.mypage.dto.QnaBookDetailResponse.AnswerEntry;
+import com.dool.domain.mypage.dto.QnaBookDetailResponse.BookEntry;
+import com.dool.domain.mypage.dto.QnaBookDetailResponse.ReplyEntry;
 import com.dool.domain.mypage.dto.QnaBookSummaryResponse;
 import com.dool.domain.mypage.dto.QnaBookSummaryResponse.PreviewEntry;
 import com.dool.domain.mypage.entity.QnaBookCover;
 import com.dool.domain.mypage.repository.QnaBookCoverRepository;
 import com.dool.domain.qna.entity.Answer;
 import com.dool.domain.qna.entity.CoupleQuestion;
+import com.dool.domain.qna.entity.Reply;
 import com.dool.domain.qna.repository.AnswerRepository;
 import com.dool.domain.qna.repository.CoupleQuestionRepository;
 import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
+import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Year;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +49,7 @@ public class MypageQnaBookService {
     private final CoupleQuestionRepository coupleQuestionRepository;
     private final AnswerRepository answerRepository;
     private final QnaBookCoverRepository qnaBookCoverRepository;
+    private final EntityManager entityManager;
     private final Clock clock;
 
     /** 연도별 1일 1문답 책장 목록 조회 (최신 연도순) */
@@ -73,6 +81,131 @@ public class MypageQnaBookService {
                         answersByQuestion,
                         coversByYear.get(year)))
                 .toList();
+    }
+
+    /** 특정 연도의 문답 책 펼치기 (월별 필터 ?month=1..12 지원, 답변·댓글 일괄 조회) */
+    public QnaBookDetailResponse getBookDetail(Long userId, int year, Integer month) {
+        if (month != null && (month < 1 || month > 12)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        Couple couple = findCouple(userId);
+        int currentYear = LocalDate.now(clock).getYear();
+
+        Map<Long, List<Answer>> answersByQuestion = answerRepository.findByCoupleId(couple.getId()).stream()
+                .collect(Collectors.groupingBy(a -> a.getCoupleQuestion().getId()));
+        List<CoupleQuestion> yearQuestions = coupleQuestionRepository.findByCoupleIdOrderByNoDesc(couple.getId())
+                .stream()
+                .filter(cq -> cq.getDate().getYear() == year)
+                .filter(cq -> !answersByQuestion.getOrDefault(cq.getId(), List.of()).isEmpty())
+                .toList();
+        QnaBookCover cover = qnaBookCoverRepository.findByCoupleIdAndBookYear(couple.getId(), year).orElse(null);
+
+        if (yearQuestions.isEmpty() && cover == null) {
+            throw new BusinessException(ErrorCode.QNA_BOOK_NOT_FOUND);
+        }
+
+        List<CoupleQuestion> filteredQuestions = month == null
+                ? yearQuestions
+                : yearQuestions.stream()
+                        .filter(cq -> cq.getDate().getMonthValue() == month)
+                        .toList();
+
+        List<Long> answerIds = filteredQuestions.stream()
+                .flatMap(cq -> answersByQuestion.getOrDefault(cq.getId(), List.of()).stream())
+                .map(Answer::getId)
+                .toList();
+        Map<Long, List<Reply>> repliesByAnswer = findRepliesByAnswerIds(answerIds);
+
+        List<BookEntry> entries = filteredQuestions.stream()
+                .map(cq -> toBookEntry(
+                        cq,
+                        answersByQuestion.getOrDefault(cq.getId(), List.of()),
+                        repliesByAnswer,
+                        userId))
+                .toList();
+
+        QnaBookSummaryResponse meta = toSummary(year, currentYear, yearQuestions, answersByQuestion, cover);
+        return new QnaBookDetailResponse(
+                meta.year(),
+                meta.status(),
+                meta.title(),
+                meta.subtitle(),
+                meta.paletteKey(),
+                meta.stickerKey(),
+                meta.coverPhotoUrl(),
+                meta.completedCount(),
+                meta.totalTarget(),
+                meta.availableMonths(),
+                month,
+                entries);
+    }
+
+    private Map<Long, List<Reply>> findRepliesByAnswerIds(List<Long> answerIds) {
+        if (answerIds.isEmpty()) {
+            return Map.of();
+        }
+        List<Reply> replies = entityManager.createQuery(
+                        "select r from Reply r join fetch r.user where r.answer.id in :answerIds"
+                                + " order by r.createdAt asc, r.id asc",
+                        Reply.class)
+                .setParameter("answerIds", answerIds)
+                .getResultList();
+        return replies.stream().collect(Collectors.groupingBy(r -> r.getAnswer().getId()));
+    }
+
+    private BookEntry toBookEntry(
+            CoupleQuestion cq,
+            List<Answer> answers,
+            Map<Long, List<Reply>> repliesByAnswer,
+            Long userId) {
+        Answer myAns = answers.stream().filter(a -> a.getUser().getId().equals(userId)).findFirst().orElse(null);
+        Answer partnerAns = answers.stream().filter(a -> !a.getUser().getId().equals(userId)).findFirst().orElse(null);
+        boolean bothAnswered = myAns != null && partnerAns != null;
+
+        // 1일 1문답 자물쇠 규칙: 둘 다 답하기 전에는 상대방 답 내용과 댓글을 비공개로 유지한다
+        AnswerEntry myEntry = myAns != null ? toAnswerEntry(myAns) : null;
+        AnswerEntry partnerEntry = bothAnswered ? toAnswerEntry(partnerAns) : null;
+
+        List<ReplyEntry> replyEntries = List.of();
+        if (bothAnswered) {
+            List<Reply> merged = new ArrayList<>();
+            merged.addAll(repliesByAnswer.getOrDefault(myAns.getId(), List.of()));
+            merged.addAll(repliesByAnswer.getOrDefault(partnerAns.getId(), List.of()));
+            merged.sort(Comparator.comparing(Reply::getCreatedAt).thenComparing(Reply::getId));
+            replyEntries = merged.stream()
+                    .map(r -> new ReplyEntry(
+                            r.getId(),
+                            r.getAnswer().getId(),
+                            r.getUser().getId(),
+                            r.getUser().getNickname(),
+                            r.getUser().getId().equals(userId),
+                            r.getContent(),
+                            r.getCreatedAt()))
+                    .toList();
+        }
+
+        return new BookEntry(
+                cq.getId(),
+                cq.getNo(),
+                cq.getDate(),
+                cq.getQuestion().getCategory(),
+                cq.getQuestion().getType(),
+                cq.getQuestion().getContent(),
+                bothAnswered,
+                partnerAns != null,
+                myEntry,
+                partnerEntry,
+                replyEntries);
+    }
+
+    private AnswerEntry toAnswerEntry(Answer answer) {
+        return new AnswerEntry(
+                answer.getId(),
+                answer.getUser().getNickname(),
+                answer.getContent(),
+                answer.getPhotoUrl(),
+                answer.getCreatedAt(),
+                answer.isEdited());
     }
 
     private QnaBookSummaryResponse toSummary(

@@ -14,9 +14,11 @@ import com.dool.domain.qna.entity.CoupleQuestion;
 import com.dool.domain.qna.entity.Question;
 import com.dool.domain.qna.entity.QuestionCategory;
 import com.dool.domain.qna.entity.QuestionType;
+import com.dool.domain.qna.entity.Reply;
 import com.dool.domain.qna.repository.AnswerRepository;
 import com.dool.domain.qna.repository.CoupleQuestionRepository;
 import com.dool.domain.qna.repository.QuestionRepository;
+import com.dool.domain.qna.repository.ReplyRepository;
 import com.dool.domain.user.entity.Gender;
 import com.dool.domain.user.entity.User;
 import com.dool.domain.user.repository.UserRepository;
@@ -65,6 +67,9 @@ class MypageQnaBookApiTest {
 
     @Autowired
     private AnswerRepository answerRepository;
+
+    @Autowired
+    private ReplyRepository replyRepository;
 
     @Autowired
     private QnaBookCoverRepository qnaBookCoverRepository;
@@ -134,6 +139,62 @@ class MypageQnaBookApiTest {
                         .header("Authorization", bearer(minji)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void 특정_연도_책_열람_월별_필터_및_댓글_자물쇠_규칙_검증() throws Exception {
+        Question q1 = questionRepository.save(Question.of(9104L, QuestionCategory.MEMORY, QuestionType.TEXT, "함께 가고 싶은 여행지는?"));
+        CoupleQuestion cqApr = coupleQuestionRepository.save(
+                CoupleQuestion.of(couple, q1, 10, LocalDate.of(2026, 4, 5)));
+        Answer minjiAns = answerRepository.save(Answer.of(cqApr, minji, "제주도!", null, NOW.minusMonths(8)));
+        Answer junhoAns = answerRepository.save(Answer.of(cqApr, junho, "강릉 바다!", null, NOW.minusMonths(8).plusHours(1)));
+        replyRepository.save(Reply.of(junhoAns, minji, "강릉도 너무 좋지 ㅎㅎ", NOW.minusMonths(8).plusHours(2)));
+        replyRepository.save(Reply.of(minjiAns, junho, "제주도는 가을에 가자!", NOW.minusMonths(8).plusHours(3)));
+
+        // 8월 문답은 상대방(준호)만 답하고 나(민지)는 아직 미답변 → 자물쇠 규칙으로 상대 답 비공개
+        Question q2 = questionRepository.save(Question.of(9105L, QuestionCategory.DAILY, QuestionType.TEXT, "오늘 저녁 메뉴는?"));
+        CoupleQuestion cqAug = coupleQuestionRepository.save(
+                CoupleQuestion.of(couple, q2, 11, LocalDate.of(2026, 8, 20)));
+        answerRepository.save(Answer.of(cqAug, junho, "김치찌개", null, NOW.minusMonths(4)));
+
+        // 전체 조회
+        mockMvc.perform(get("/api/mypage/qna-books/2026")
+                        .header("Authorization", bearer(minji)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.year").value(2026))
+                .andExpect(jsonPath("$.entries.length()").value(2))
+                .andExpect(jsonPath("$.entries[0].no").value(11))
+                .andExpect(jsonPath("$.entries[0].bothAnswered").value(false))
+                .andExpect(jsonPath("$.entries[0].partnerAnswered").value(true))
+                .andExpect(jsonPath("$.entries[0].partnerAnswer").doesNotExist())
+                .andExpect(jsonPath("$.entries[1].no").value(10))
+                .andExpect(jsonPath("$.entries[1].bothAnswered").value(true))
+                .andExpect(jsonPath("$.entries[1].myAnswer.content").value("제주도!"))
+                .andExpect(jsonPath("$.entries[1].partnerAnswer.content").value("강릉 바다!"))
+                .andExpect(jsonPath("$.entries[1].replies.length()").value(2))
+                .andExpect(jsonPath("$.entries[1].replies[0].content").value("강릉도 너무 좋지 ㅎㅎ"))
+                .andExpect(jsonPath("$.entries[1].replies[0].mine").value(true));
+
+        // 4월만 월별 필터 조회
+        mockMvc.perform(get("/api/mypage/qna-books/2026")
+                        .param("month", "4")
+                        .header("Authorization", bearer(minji)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.selectedMonth").value(4))
+                .andExpect(jsonPath("$.entries.length()").value(1))
+                .andExpect(jsonPath("$.entries[0].no").value(10));
+
+        // 없는 연도는 404, 잘못된 월은 400
+        mockMvc.perform(get("/api/mypage/qna-books/2020")
+                        .header("Authorization", bearer(minji)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("QNA_BOOK_NOT_FOUND"));
+
+        mockMvc.perform(get("/api/mypage/qna-books/2026")
+                        .param("month", "13")
+                        .header("Authorization", bearer(minji)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     }
 
     private User newUser(String nickname, Gender gender) {
