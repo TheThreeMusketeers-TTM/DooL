@@ -2,11 +2,12 @@ import { Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
 import Heart from './Heart.js'
-
-const CATEGORY_LABELS = { VALUES: '가치관', MEMORY: '추억', DAILY: '일상', PHOTO: '사진' }
+import QuestionNo from './QuestionNo.js'
+import { CATEGORY_LABELS } from './questionText.js'
 
 // 두 사람의 답 상태에 맞는 버튼과 갈 화면
-function actionOf({ me, partner }) {
+function actionOf({ status, me, partner }) {
+  if (status === 'BOTH') return { label: '둘의 답 보기', screen: 'BOTH' }
   if (!me.answered) return { label: '답하러 가기', screen: 'WRITE' }
   return partner.answered ? { label: '둘의 답 보기', screen: 'BOTH' } : { label: '내 답 보기', screen: 'MINE' }
 }
@@ -23,16 +24,18 @@ function Answered({ person, color }) {
 }
 
 /**
- * 오늘의 질문 카드.
- * @param {object|null} props.question fetchQnaHome의 today. 남은 질문이 없으면 null
+ * 질문 카드. 평소에는 오늘의 질문이고, 요일 동그라미를 누르면 그날 질문이다.
+ * @param {object|null} props.question fetchQnaHome의 today, 또는 history의 질문에 me·partner를 붙인 것. 보여 줄 질문이 없으면 null
+ * @param {string} [props.emptyText] 질문이 없을 때의 안내
+ * @param {boolean} [props.past] 오늘이 아닌 날의 질문인지
  * @param {(screen: 'WRITE'|'MINE'|'BOTH', question: object) => void} props.onOpen
  */
-export default function TodayCard({ question, onOpen }) {
+export default function TodayCard({ question, emptyText = '새 질문을 준비하고 있어요', past = false, onOpen }) {
   if (!question) {
     return (
       <View style={[styles.card, styles.empty]}>
         <Heart size={24} color={colors.primaryLine} />
-        <Text style={styles.emptyText}>새 질문을 준비하고 있어요</Text>
+        <Text style={styles.emptyText}>{emptyText}</Text>
       </View>
     )
   }
@@ -41,10 +44,7 @@ export default function TodayCard({ question, onOpen }) {
   return (
     <View style={styles.card}>
       <View style={styles.head}>
-        <View style={styles.no} accessible accessibilityLabel={`${question.no}번째 질문`}>
-          <Heart size={18} color={colors.primary} />
-          <Text style={styles.noText}>{question.no}</Text>
-        </View>
+        <QuestionNo no={question.no} />
         <View style={styles.category}>
           <Text style={styles.categoryText}>{CATEGORY_LABELS[question.category]}</Text>
         </View>
@@ -55,14 +55,22 @@ export default function TodayCard({ question, onOpen }) {
       </Text>
 
       <View style={styles.people}>
-        <Answered person={question.me} color={colors.primary} />
-        <Answered person={question.partner} color={colors.heart} />
+        {question.me ? (
+          <>
+            <Answered person={question.me} color={colors.primary} />
+            <Answered person={question.partner} color={colors.heart} />
+          </>
+        ) : (
+          <View style={styles.person}>
+            <Text style={[styles.personText, styles.done]}>둘 다 답함</Text>
+          </View>
+        )}
       </View>
 
       <Pressable onPress={() => onOpen(screen, question)} accessibilityRole="button" style={({ pressed }) => [styles.button, pressed && styles.pressed]}>
         <Text style={styles.buttonText}>{label}</Text>
       </Pressable>
-      {screen === 'BOTH' && <Text style={styles.next}>다음 질문은 내일 나와요</Text>}
+      {screen === 'BOTH' && !past && <Text style={styles.next}>다음 질문은 내일 나와요</Text>}
     </View>
   )
 }
@@ -72,19 +80,6 @@ const styles = StyleSheet.create({
   empty: { minHeight: 160, alignItems: 'center', justifyContent: 'center', gap: 12 },
   emptyText: { fontSize: 15, color: colors.text2, textAlign: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  no: {
-    minHeight: 32,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingLeft: 10,
-    paddingRight: 13,
-    borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: colors.primaryLine,
-    backgroundColor: colors.primarySoft,
-  },
-  noText: { fontSize: 13, color: colors.primaryText },
   category: { minHeight: 26, justifyContent: 'center', paddingHorizontal: 10, borderRadius: 13, backgroundColor: colors.primarySoft },
   categoryText: { fontSize: 11, color: colors.text },
   question: { marginTop: 12, fontSize: 21, lineHeight: 30, color: colors.text },

@@ -45,6 +45,7 @@ public class TodayQuestionService {
     private final CoupleQuestionRepository coupleQuestionRepository;
     private final QuestionRepository questionRepository;
     private final AnswerRepository answerRepository;
+    private final PokeService pokeService;
     private final Clock clock;
 
     /**
@@ -69,7 +70,8 @@ public class TodayQuestionService {
         return TodayQuestionResponse.of(
                 current,
                 AnswerStatusResponse.of(me, answeredUserIds.contains(me.getId())),
-                AnswerStatusResponse.of(partner, answeredUserIds.contains(partner.getId())));
+                AnswerStatusResponse.of(partner, answeredUserIds.contains(partner.getId())),
+                pokeService.remainingToday(userId, today));
     }
 
     /** 둘 다 답했고, 둘 다 답한 날이 오늘보다 앞이면 다음 질문으로 넘어갈 때다 */
