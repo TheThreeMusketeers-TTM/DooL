@@ -10,11 +10,13 @@ import com.dool.domain.couple.entity.Couple;
 import com.dool.domain.couple.repository.CoupleRepository;
 import com.dool.domain.qna.entity.Answer;
 import com.dool.domain.qna.entity.CoupleQuestion;
+import com.dool.domain.qna.entity.Poke;
 import com.dool.domain.qna.entity.Question;
 import com.dool.domain.qna.entity.QuestionCategory;
 import com.dool.domain.qna.entity.QuestionType;
 import com.dool.domain.qna.repository.AnswerRepository;
 import com.dool.domain.qna.repository.CoupleQuestionRepository;
+import com.dool.domain.qna.repository.PokeRepository;
 import com.dool.domain.qna.repository.QuestionRepository;
 import com.dool.domain.user.entity.Gender;
 import com.dool.domain.user.entity.Provider;
@@ -68,6 +70,9 @@ class TodayQuestionApiTest {
 
     @Autowired
     private AnswerRepository answerRepository;
+
+    @Autowired
+    private PokeRepository pokeRepository;
 
     @Autowired
     private JwtProvider jwtProvider;
@@ -275,6 +280,46 @@ class TodayQuestionApiTest {
                 .andExpect(jsonPath("$.partner.answered").value(false));
     }
 
+    // ---------- 남은 콕 찌르기 ----------
+
+    @Test
+    void 콕을_안_찔렀으면_남은_수는_3이다() throws Exception {
+        today(minji).andExpect(jsonPath("$.remainingPokesToday").value(3));
+    }
+
+    @Test
+    void 콕을_찌르면_찌른_사람의_남은_수만_줄고_다_쓰면_0이다() throws Exception {
+        long id = coupleQuestionIdOf(today(minji));
+        answer(minji, id, DAY1.atTime(9, 0));
+
+        poke(minji, id, DAY1.atTime(10, 0));
+        today(minji).andExpect(jsonPath("$.remainingPokesToday").value(2));
+        today(junho).andExpect(jsonPath("$.remainingPokesToday").value(3));
+
+        poke(minji, id, DAY1.atTime(10, 1));
+        poke(minji, id, DAY1.atTime(10, 2));
+        today(minji).andExpect(jsonPath("$.remainingPokesToday").value(0));
+    }
+
+    @Test
+    void 한국_시간_0시가_지나면_남은_수가_다시_3이다() throws Exception {
+        long id = coupleQuestionIdOf(today(minji));
+        poke(minji, id, DAY1.atTime(23, 59));
+
+        setNow(DAY1.atTime(23, 59, 59));
+        today(minji).andExpect(jsonPath("$.remainingPokesToday").value(2));
+
+        setNow(DAY1.plusDays(1).atStartOfDay());
+        today(minji).andExpect(jsonPath("$.remainingPokesToday").value(3));
+    }
+
+    @Test
+    void 공부방_콕_찌르기는_남은_수를_줄이지_않는다() throws Exception {
+        pokeRepository.save(Poke.ofStudy(minji, junho, DAY1.atTime(8, 0)));
+
+        today(minji).andExpect(jsonPath("$.remainingPokesToday").value(3));
+    }
+
     // ---------- 오류 ----------
 
     @Test
@@ -322,6 +367,11 @@ class TodayQuestionApiTest {
     private void answer(User user, long coupleQuestionId, LocalDateTime at) {
         CoupleQuestion cq = coupleQuestionRepository.findById(coupleQuestionId).orElseThrow();
         answerRepository.save(Answer.of(cq, user, "답", null, at));
+    }
+
+    private void poke(User sender, long coupleQuestionId, LocalDateTime at) {
+        CoupleQuestion cq = coupleQuestionRepository.findById(coupleQuestionId).orElseThrow();
+        pokeRepository.save(Poke.ofQna(cq, sender, couple.partnerOf(sender.getId()), at));
     }
 
     private void answerBoth(long coupleQuestionId, LocalDateTime at) {

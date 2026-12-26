@@ -78,7 +78,7 @@ public class QnaController {
         return pokeService.poke(userId, coupleQuestionId);
     }
 
-    /** 오늘의 질문과 두 사람의 답 상태. 둘 다 답할 때까지 같은 질문이 남는다 (자물쇠 규칙) */
+    /** 오늘의 질문과 두 사람의 답 상태, 내가 오늘 더 보낼 수 있는 콕 찌르기 수. 둘 다 답할 때까지 같은 질문이 남는다 (자물쇠 규칙) */
     @GetMapping("/today")
     public TodayQuestionResponse getToday(@LoginUserId Long userId) {
         return todayQuestionService.getToday(userId);
