@@ -10,9 +10,11 @@ import DecorScreen from '../decor/DecorScreen.js'
 import TopBar from '../home/TopBar.js'
 import { HOME_MOCK } from '../home/homeMock.js'
 import DoolProBannerCard from './DoolProBannerCard.js'
+import PetGrowthAlbumModal from './PetGrowthAlbumModal.js'
 import ProfileCoupleCard from './ProfileCoupleCard.js'
 import QnaBookshelfModal from './QnaBookshelfModal.js'
 import { MYPAGE_COLORS, MYPAGE_MOCK } from './mypageMock.js'
+import { createInitialPetAlbum, summarizePetAlbum } from './petAlbumData.js'
 import { createInitialQnaBooks, summarizeBookshelf } from './qnaBookshelfData.js'
 
 /**
@@ -56,7 +58,11 @@ export default function MyPageScreen({
   const [decorOpen, setDecorOpen] = useState(false)
   const [ddayOpen, setDdayOpen] = useState(false)
   const [bookshelfOpen, setBookshelfOpen] = useState(false)
+  const [petAlbumOpen, setPetAlbumOpen] = useState(false)
   const [qnaBooks, setQnaBooks] = useState(() => createInitialQnaBooks())
+
+  const petAlbum = useMemo(() => createInitialPetAlbum(pet), [pet?.kind, pet?.name, pet?.accessory])
+  const petAlbumSummary = useMemo(() => summarizePetAlbum(petAlbum), [petAlbum])
 
   const handleUpdateQnaBook = (updatedBook) => {
     setQnaBooks((prev) =>
@@ -70,6 +76,8 @@ export default function MyPageScreen({
     qnaBookCount: shelfSummary.totalBooks,
     completedQnaCount: shelfSummary.totalAnswered,
     currentYear: shelfSummary.latestYear,
+    petReachedStages: petAlbumSummary.reachedCount,
+    petTotalStages: petAlbumSummary.totalStages,
   }
 
   const defaultTitle = `${me?.name || '나'} ♥ ${partner?.name || '연인'}`
@@ -80,6 +88,14 @@ export default function MyPageScreen({
       return
     }
     setBookshelfOpen(true)
+  }
+
+  const handleOpenPetAlbum = () => {
+    if (onPressPetAlbum) {
+      onPressPetAlbum()
+      return
+    }
+    setPetAlbumOpen(true)
   }
 
   const handleOpenDecor = () => {
@@ -99,6 +115,10 @@ export default function MyPageScreen({
   }
 
   const handleRequestClose = () => {
+    if (petAlbumOpen) {
+      setPetAlbumOpen(false)
+      return
+    }
     if (bookshelfOpen) {
       setBookshelfOpen(false)
       return
@@ -238,10 +258,7 @@ export default function MyPageScreen({
               </Pressable>
 
               <Pressable
-                onPress={
-                  onPressPetAlbum ??
-                  fallbackAction('월별 펫 성장 앨범', 'DL-80에서 구현 예정이에요')
-                }
+                onPress={handleOpenPetAlbum}
                 style={({ pressed }) => [styles.libraryCard, styles.petCard, pressed && styles.pressed]}
                 accessibilityRole="button"
                 accessibilityLabel="월별 펫 성장 앨범 열기"
@@ -256,7 +273,7 @@ export default function MyPageScreen({
                 </View>
                 <Text style={styles.libraryTitle}>펫 성장 앨범</Text>
                 <Text style={styles.libraryMeta}>
-                  {pet?.name || '우리 펫'} · {librarySummary.petAlbumMonths}개월 앨범
+                  {pet?.name || '우리 펫'} · {resolvedLibrarySummary.petReachedStages}/{resolvedLibrarySummary.petTotalStages}단계
                 </Text>
               </Pressable>
             </View>
@@ -317,12 +334,17 @@ export default function MyPageScreen({
 
       {showTabBar && <TabBar current="my" onPressTab={handleTab} />}
 
-      {/* 마이페이지 위에서 바로 열리는 1년 서재 책장 · 꾸미기 · 기념일 화면 */}
+      {/* 마이페이지 위에서 바로 열리는 1년 서재 책장 · 펫 앨범 · 꾸미기 · 기념일 화면 */}
       <QnaBookshelfModal
         visible={bookshelfOpen}
         books={qnaBooks}
         onUpdateBook={handleUpdateQnaBook}
         onClose={() => setBookshelfOpen(false)}
+      />
+      <PetGrowthAlbumModal
+        visible={petAlbumOpen}
+        album={petAlbum}
+        onClose={() => setPetAlbumOpen(false)}
       />
       <DecorScreen
         visible={decorOpen}
