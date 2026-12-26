@@ -7,6 +7,7 @@ import { colors } from '../../theme/colors.js'
 import { authErrorMessage } from '../auth/authMessages.js'
 import ClipClock from './ClipClock.js'
 import ClipPlayer from './ClipPlayer.js'
+import RecordClip from './RecordClip.js'
 import WeekCard from './WeekCard.js'
 import { DAY_MINUTES } from './clipGroups.js'
 
@@ -34,7 +35,7 @@ function Count({ color, name, count, picked, faded, onPress }) {
 
 /**
  * 기록 탭의 "타임랩스": 오늘 클립 시계판, 이번 주 몰아보기 카드, 찍기 버튼.
- * 촬영은 DL-52, 주간 몰아보기는 DL-54에서 잇는다.
+ * 주간 몰아보기는 DL-54에서 잇는다.
  * @param {{ name: string, character: object }|null} props.me 못 받았으면 null
  * @param {{ name: string, character: object }|null} props.partner
  * @param {number} [props.fakeTurn] 가짜 상태를 바꿀 때마다 커진다. 화면은 그대로 두고 새로 받는다
@@ -46,6 +47,7 @@ export default function TimelapseHome({ me, partner, fakeTurn }) {
   const [refreshing, setRefreshing] = useState(false)
   const [playing, setPlaying] = useState(null) // 재생 중인 클립들
   const [picked, setPicked] = useState(null) // 이 사람 클립만 본다: 'me' | 'partner'. null이면 둘 다
+  const [recording, setRecording] = useState(false) // 촬영 화면이 열려 있는지
   const [clockSize, setClockSize] = useState(0) // 자리를 재기 전에는 0
   const latest = useRef(0) // 늦게 온 예전 응답은 버린다
 
@@ -95,6 +97,21 @@ export default function TimelapseHome({ me, partner, fakeTurn }) {
 
   const refresh = () => {
     setRefreshing(true)
+    load()
+  }
+  // 방금 올린 클립을 바로 시계판에 놓고, 이어서 새로 받는다
+  const added = (clip) => {
+    setRecording(false)
+    setPicked(null)
+    setData((now) => {
+      if (!now || now.today.clips.some((it) => it.id === clip.id)) return now // 그사이 새로 받아서 이미 있다
+      const { today, week } = now
+      return {
+        ...now,
+        today: { ...today, myCount: today.myCount + 1, clips: [...today.clips, clip] },
+        week: week && { count: week.count + 1, totalSeconds: week.totalSeconds + clip.seconds, clips: [...week.clips, clip] },
+      }
+    })
     load()
   }
   const retry = () => {
@@ -162,12 +179,13 @@ export default function TimelapseHome({ me, partner, fakeTurn }) {
         <WeekCard week={week} onPress={() => Alert.alert('이번 주 몰아보기', NOT_READY)} />
       </ScrollView>
       <View style={styles.footer}>
-        <Pressable onPress={() => Alert.alert('찍기', NOT_READY)} accessibilityRole="button" style={({ pressed }) => [styles.record, pressed && styles.pressed]}>
+        <Pressable onPress={() => setRecording(true)} accessibilityRole="button" style={({ pressed }) => [styles.record, pressed && styles.pressed]}>
           <View style={styles.recordDot} />
           <Text style={styles.recordText}>찍기</Text>
         </Pressable>
       </View>
       <ClipPlayer clips={playing} names={names} onClose={() => setPlaying(null)} />
+      {recording && <RecordClip onSaved={added} onClose={() => setRecording(false)} />}
     </View>
   )
 }

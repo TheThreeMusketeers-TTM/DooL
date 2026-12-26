@@ -1,15 +1,15 @@
 import { useEventListener } from 'expo'
 import { VideoView, useVideoPlayer } from 'expo-video'
 import { useEffect, useState } from 'react'
-import { ActivityIndicator, Modal, Pressable, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, AppState, Modal, Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Path } from 'react-native-svg'
 import { fileUrl } from '../../api/client.js'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
 import { clipTime } from './clipGroups.js'
 
 const TICK_S = 0.1
+const HOLD_MS = 200 // 이보다 오래 누르면 넘기지 않고 멈춘다
 
 const colorOf = (clip) => (clip.mine ? colors.primary : colors.heart)
 
@@ -60,11 +60,20 @@ function FakeVideo({ clip, paused, onReady, onTime, onEnd }) {
 function OpenPlayer({ clips, names, onClose }) {
   const insets = useSafeAreaInsets()
   const [index, setIndex] = useState(0)
-  const [turn, setTurn] = useState(0) // 다시 보기 · 다시 시도로 처음부터 틀 때 바뀐다
-  const [state, setState] = useState('LOADING') // LOADING | PLAYING | PAUSED | ENDED | FAILED
+  const [turn, setTurn] = useState(0) // 같은 클립을 처음부터 다시 틀 때 바뀐다
+  const [state, setState] = useState('LOADING') // LOADING | PLAYING | FAILED
+  const [held, setHeld] = useState(false) // 꾹 누르고 있는 동안 멈춘다
+  const [away, setAway] = useState(false) // 앱을 벗어난 동안 멈춘다
   const [time, setTime] = useState(0)
   const clip = clips[index]
-  const last = index === clips.length - 1
+
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (next) => {
+      setAway(next !== 'active')
+      setHeld(false) // 누른 채로 앱을 벗어나면 손을 뗀 것을 모를 수 있다
+    })
+    return () => sub.remove()
+  }, [])
 
   const start = (next) => {
     setIndex(next)
@@ -72,21 +81,12 @@ function OpenPlayer({ clips, names, onClose }) {
     setTime(0)
     setState('LOADING')
   }
-  const end = () => {
-    if (!last) return start(index + 1)
-    setTime(clip.seconds)
-    setState('ENDED')
-  }
-  const press = () => {
-    if (state === 'PLAYING') setState('PAUSED')
-    else if (state === 'PAUSED') setState('PLAYING')
-    else if (state === 'ENDED') start(0)
-    else if (state === 'FAILED') start(index)
-  }
+  // 마지막 다음은 닫고, 처음 이전은 처음부터 다시 튼다
+  const next = () => (index === clips.length - 1 ? onClose() : start(index + 1))
+  const previous = () => start(Math.max(0, index - 1))
+  const hold = { delayLongPress: HOLD_MS, onLongPress: () => setHeld(true), onPressOut: () => setHeld(false) }
 
   const Video = clip.videoUrl ? ClipVideo : FakeVideo
-  const stopped = state === 'PAUSED' || state === 'ENDED'
-  const action = { LOADING: '불러오는 중', PLAYING: '멈추기', PAUSED: '이어서 보기', ENDED: '다시 보기', FAILED: '다시 시도' }[state]
   return (
     <Modal visible animationType="fade" statusBarTranslucent onRequestClose={onClose}>
       <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
@@ -110,42 +110,42 @@ function OpenPlayer({ clips, names, onClose }) {
             <Text style={styles.closeText}>닫기</Text>
           </Pressable>
         </View>
-        <Pressable onPress={press} disabled={state === 'LOADING'} accessibilityRole="button" accessibilityLabel={action} style={styles.stage}>
+        <View style={styles.stage}>
           {state !== 'FAILED' && (
             <Video
               key={`${clip.id}:${turn}`}
               clip={clip}
-              paused={stopped}
+              paused={held || away}
               onReady={() => setState((now) => (now === 'LOADING' ? 'PLAYING' : now))}
               onTime={setTime}
-              onEnd={end}
+              onEnd={next}
               onFail={() => setState('FAILED')}
             />
           )}
-          <View style={styles.cover} pointerEvents="none">
+          <View style={styles.sides}>
+            <Pressable onPress={previous} {...hold} accessibilityRole="button" accessibilityLabel="이전 클립" style={styles.previous} />
+            <Pressable onPress={next} {...hold} accessibilityRole="button" accessibilityLabel="다음 클립" style={styles.next} />
+          </View>
+          <View style={styles.cover} pointerEvents="box-none">
             {state === 'LOADING' && <ActivityIndicator color={colors.white} />}
-            {state === 'FAILED' && <Text style={styles.message}>{'영상을 불러오지 못했어요\n눌러서 다시 시도'}</Text>}
-            {stopped && (
-              <View style={styles.play}>
-                <Svg width={26} height={26} viewBox="0 0 24 24">
-                  <Path d="M7 4.5v15l12-7.5z" fill={colors.text} />
-                </Svg>
-              </View>
+            {state === 'FAILED' && (
+              <>
+                <Text style={styles.message}>영상을 불러오지 못했어요</Text>
+                <Pressable onPress={() => start(index)} accessibilityRole="button" style={styles.retry}>
+                  <Text style={styles.retryText}>다시 시도</Text>
+                </Pressable>
+              </>
             )}
           </View>
-        </Pressable>
-        {state === 'FAILED' && !last && (
-          <Pressable onPress={() => start(index + 1)} accessibilityRole="button" style={styles.next}>
-            <Text style={styles.closeText}>다음 클립 보기</Text>
-          </Pressable>
-        )}
+        </View>
       </View>
     </Modal>
   )
 }
 
 /**
- * 클립 재생. 여러 개면 찍은 순서대로 이어서 튼다. 화면을 누르면 멈추고, 끝나면 다시 볼 수 있다.
+ * 클립 재생. 여러 개면 찍은 순서대로 이어서 틀고, 다 보면 닫힌다.
+ * 오른쪽을 누르면 다음, 왼쪽을 누르면 이전 클립. 꾹 누르고 있으면 멈춘다.
  * @param {object[]|null} props.clips null이면 닫혀 있다
  * @param {{ me: string, partner: string }} props.names
  */
@@ -169,6 +169,10 @@ const styles = StyleSheet.create({
   fake: { flex: 1, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 40 },
   cover: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   message: { fontSize: 13, lineHeight: 21, color: colors.white, textAlign: 'center' },
-  play: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
-  next: { minHeight: 54, alignItems: 'center', justifyContent: 'center' },
+  // 왼쪽 3분의 1은 이전, 나머지는 다음
+  sides: { ...StyleSheet.absoluteFill, flexDirection: 'row' },
+  previous: { flex: 1 },
+  next: { flex: 2 },
+  retry: { marginTop: 16, minHeight: 44, justifyContent: 'center', paddingHorizontal: 24, borderRadius: 22, backgroundColor: colors.white },
+  retryText: { fontSize: 14, color: colors.text },
 })
