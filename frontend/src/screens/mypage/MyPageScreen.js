@@ -9,6 +9,8 @@ import DdayScreen from '../dday/DdayScreen.js'
 import DecorScreen from '../decor/DecorScreen.js'
 import TopBar from '../home/TopBar.js'
 import { HOME_MOCK } from '../home/homeMock.js'
+import NotificationSettings from '../notification/NotificationSettings.js'
+import AccountWithdrawModal from './AccountWithdrawModal.js'
 import DoolProBannerCard from './DoolProBannerCard.js'
 import PetGrowthAlbumModal from './PetGrowthAlbumModal.js'
 import ProfileCoupleCard from './ProfileCoupleCard.js'
@@ -55,6 +57,7 @@ export default function MyPageScreen({
   onPressPetAlbum,
   onPressNotificationSettings,
   onPressAccountDanger,
+  onWithdraw,
 }) {
   const insets = useSafeAreaInsets()
   const [decorOpen, setDecorOpen] = useState(false)
@@ -62,6 +65,8 @@ export default function MyPageScreen({
   const [profileEditOpen, setProfileEditOpen] = useState(false)
   const [bookshelfOpen, setBookshelfOpen] = useState(false)
   const [petAlbumOpen, setPetAlbumOpen] = useState(false)
+  const [notificationSettingsOpen, setNotificationSettingsOpen] = useState(false)
+  const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [qnaBooks, setQnaBooks] = useState(() => createInitialQnaBooks())
   const [nicknameOverride, setNicknameOverride] = useState(null)
   const [toastMessage, setToastMessage] = useState(null)
@@ -145,7 +150,31 @@ export default function MyPageScreen({
     setDdayOpen(true)
   }
 
+  const handleOpenNotificationSettings = () => {
+    if (onPressNotificationSettings) {
+      onPressNotificationSettings()
+      return
+    }
+    setNotificationSettingsOpen(true)
+  }
+
+  const handleOpenAccountDanger = () => {
+    if (onPressAccountDanger) {
+      onPressAccountDanger()
+      return
+    }
+    setWithdrawOpen(true)
+  }
+
   const handleRequestClose = () => {
+    if (withdrawOpen) {
+      setWithdrawOpen(false)
+      return
+    }
+    if (notificationSettingsOpen) {
+      setNotificationSettingsOpen(false)
+      return
+    }
     if (profileEditOpen) {
       setProfileEditOpen(false)
       return
@@ -212,10 +241,8 @@ export default function MyPageScreen({
       key: 'notify',
       badge: '알림',
       title: '푸시 알림 상세 설정',
-      sub: '콕 찌르기 · 편지 · 문답 · 응원 · 기념일',
-      onPress:
-        onPressNotificationSettings ??
-        fallbackAction('푸시 알림 설정', 'DL-82에서 구현 예정이에요'),
+      sub: '전체 알림 · 종류별 ON/OFF · 방해 금지 시간',
+      onPress: handleOpenNotificationSettings,
     },
   ]
 
@@ -347,17 +374,14 @@ export default function MyPageScreen({
 
             {/* 위험 메뉴 분리 영역 (5-3-5 커플 연결 해제 · 회원 탈퇴) */}
             <Pressable
-              onPress={
-                onPressAccountDanger ??
-                fallbackAction('연결 해제 · 회원 탈퇴', 'DL-83에서 구현 예정이에요')
-              }
+              onPress={handleOpenAccountDanger}
               style={({ pressed }) => [styles.dangerCard, pressed && styles.pressed]}
               accessibilityRole="button"
               accessibilityLabel="커플 연결 해제 및 회원 탈퇴"
             >
               <View style={styles.menuTextWrap}>
                 <Text style={styles.dangerTitle}>커플 연결 해제 · 회원 탈퇴</Text>
-                <Text style={styles.menuSub}>커플 연결을 끊거나 계정을 탈퇴할 수 있어요</Text>
+                <Text style={styles.menuSub}>연결을 해제하면 내 계정도 함께 탈퇴돼요</Text>
               </View>
               <Text style={styles.dangerChevron}>›</Text>
             </Pressable>
@@ -422,6 +446,24 @@ export default function MyPageScreen({
         title={ddayTitle}
         defaultTitle={defaultTitle}
         onChange={onChangeDday}
+      />
+      <NotificationSettings
+        visible={notificationSettingsOpen}
+        onClose={() => setNotificationSettingsOpen(false)}
+      />
+      <AccountWithdrawModal
+        visible={withdrawOpen}
+        me={resolvedMe}
+        partner={partner}
+        pet={pet}
+        startedOn={startedOn}
+        completedQnaCount={resolvedLibrarySummary.completedQnaCount}
+        coins={coins}
+        onFinishWithdraw={() => {
+          setWithdrawOpen(false)
+          onWithdraw?.()
+        }}
+        onClose={() => setWithdrawOpen(false)}
       />
     </View>
   )

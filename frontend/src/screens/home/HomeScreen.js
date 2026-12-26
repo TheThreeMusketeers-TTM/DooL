@@ -35,7 +35,7 @@ function goTo(screenName) {
 }
 
 // 앱을 열면 처음 보이는 홈(기본 방) 화면의 틀
-export default function HomeScreen({ initialHome = HOME_MOCK }) {
+export default function HomeScreen({ initialHome = HOME_MOCK, onLogout }) {
   const insets = useSafeAreaInsets()
   const [home, setHome] = useState(initialHome)
   const [ddayOpen, setDdayOpen] = useState(false)
@@ -400,6 +400,10 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
           onSaveDecor={applyDecor}
           onChangeDday={applyDdayChange}
           onUpdateProfile={applyProfile}
+          onWithdraw={() => {
+            setMyPageOpen(false)
+            onLogout?.()
+          }}
           onPressTab={(tab) => {
             if (tab.key === 'home') setMyPageOpen(false)
             else if (tab.key === 'record') {
