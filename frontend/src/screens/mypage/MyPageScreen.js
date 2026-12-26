@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { fetchMypageSummary } from '../../api/mypage.js'
 import { Text } from '../../components/AppText.js'
 import { PixelPet } from '../../components/pixel'
 import TabBar from '../../components/TabBar.js'
@@ -69,15 +70,43 @@ export default function MyPageScreen({
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [qnaBooks, setQnaBooks] = useState(() => createInitialQnaBooks())
   const [nicknameOverride, setNicknameOverride] = useState(null)
+  const [serverSummary, setServerSummary] = useState(null)
   const [toastMessage, setToastMessage] = useState(null)
 
-  const resolvedMe = useMemo(
-    () =>
+  useEffect(() => {
+    if (visible === false) return
+    let active = true
+    fetchMypageSummary()
+      .then((summary) => {
+        if (active && summary) setServerSummary(summary)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [visible])
+
+  const resolvedMe = useMemo(() => {
+    const baseName =
       !onUpdateProfile && nicknameOverride != null
-        ? { ...me, name: nicknameOverride }
-        : me,
-    [me, nicknameOverride, onUpdateProfile],
-  )
+        ? nicknameOverride
+        : me?.name ?? serverSummary?.me?.nickname
+    return {
+      ...me,
+      ...(baseName ? { name: baseName } : {}),
+    }
+  }, [me, nicknameOverride, onUpdateProfile, serverSummary?.me?.nickname])
+
+  const resolvedPartner = useMemo(() => {
+    const partnerName = partner?.name ?? serverSummary?.partner?.nickname
+    return partnerName ? { ...partner, name: partnerName } : partner
+  }, [partner, serverSummary?.partner?.nickname])
+
+  const resolvedEmail = serverSummary?.me?.email ?? email
+  const resolvedSubscription = serverSummary?.subscription ?? subscription
+  const resolvedStartedOn = serverSummary?.couple?.startedOn ?? startedOn
+  const resolvedDdayTitle = serverSummary?.couple?.ddayTitle ?? ddayTitle
+  const resolvedCoins = serverSummary?.couple?.coins ?? coins
 
   const petAlbum = useMemo(() => createInitialPetAlbum(pet), [pet?.kind, pet?.name, pet?.accessory])
   const petAlbumSummary = useMemo(() => summarizePetAlbum(petAlbum), [petAlbum])
@@ -109,14 +138,14 @@ export default function MyPageScreen({
   const shelfSummary = useMemo(() => summarizeBookshelf(qnaBooks), [qnaBooks])
   const resolvedLibrarySummary = {
     ...librarySummary,
-    qnaBookCount: shelfSummary.totalBooks,
-    completedQnaCount: shelfSummary.totalAnswered,
-    currentYear: shelfSummary.latestYear,
-    petReachedStages: petAlbumSummary.reachedCount,
-    petTotalStages: petAlbumSummary.totalStages,
+    qnaBookCount: serverSummary?.librarySummary?.qnaBookCount ?? shelfSummary.totalBooks,
+    completedQnaCount: serverSummary?.librarySummary?.completedQnaCount ?? shelfSummary.totalAnswered,
+    currentYear: serverSummary?.librarySummary?.currentYear ?? shelfSummary.latestYear,
+    petReachedStages: serverSummary?.librarySummary?.petReachedStages ?? petAlbumSummary.reachedCount,
+    petTotalStages: serverSummary?.librarySummary?.petTotalStages ?? petAlbumSummary.totalStages,
   }
 
-  const defaultTitle = `${resolvedMe?.name || '나'} ♥ ${partner?.name || '연인'}`
+  const defaultTitle = `${resolvedMe?.name || '나'} ♥ ${resolvedPartner?.name || '연인'}`
 
   const handleOpenBookshelf = () => {
     if (onPressQnaBookshelf) {
@@ -250,7 +279,7 @@ export default function MyPageScreen({
     <View style={[styles.root, showTopBar && { paddingTop: insets.top }]}>
       {showTopBar && (
         <TopBar
-          coins={coins}
+          coins={resolvedCoins}
           hasUnread={hasUnread}
           onPressCoin={onPressCoin ?? fallbackAction('상점')}
           onPressBuyCoin={onPressBuyCoin ?? fallbackAction('코인 충전')}
@@ -276,18 +305,18 @@ export default function MyPageScreen({
           {/* 1. 내 프로필 및 커플 정보 (5-1-1) */}
           <ProfileCoupleCard
             me={resolvedMe}
-            partner={partner}
-            startedOn={startedOn}
-            ddayTitle={ddayTitle}
-            email={email}
-            subscription={subscription}
+            partner={resolvedPartner}
+            startedOn={resolvedStartedOn}
+            ddayTitle={resolvedDdayTitle}
+            email={resolvedEmail}
+            subscription={resolvedSubscription}
             onPressEditProfile={handleOpenEditProfile}
             onPressDday={handleOpenDday}
             onPressDecor={handleOpenDecor}
           />
 
           {/* 2. DooL Pro (커플 패스) 안내 영역 공간 */}
-          <DoolProBannerCard subscription={subscription} />
+          <DoolProBannerCard subscription={resolvedSubscription} />
 
           {/* 3. 1년 서재 섹션 (5-2) */}
           <View style={styles.section}>
@@ -403,7 +432,7 @@ export default function MyPageScreen({
       <ProfileEditModal
         visible={profileEditOpen}
         me={resolvedMe}
-        email={email}
+        email={resolvedEmail}
         onSave={handleSaveProfile}
         onPressOpenDecor={() => {
           setProfileEditOpen(false)
