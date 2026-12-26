@@ -1,5 +1,6 @@
 package com.dool.domain.study;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
@@ -14,6 +15,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.dool.domain.couple.entity.Couple;
 import com.dool.domain.couple.repository.CoupleRepository;
+import com.dool.domain.notification.repository.NotificationRepository;
+import com.dool.domain.study.service.StudyBetScheduler;
 import com.dool.domain.user.entity.Provider;
 import com.dool.domain.user.entity.User;
 import com.dool.domain.user.repository.UserRepository;
@@ -59,6 +62,12 @@ class StudyTodoBetApiTest {
 
     @Autowired
     private JwtProvider jwtProvider;
+
+    @Autowired
+    private StudyBetScheduler studyBetScheduler;
+
+    @Autowired
+    private NotificationRepository notificationRepository;
 
     private MockMvc mockMvc;
     private User minji;
@@ -193,6 +202,29 @@ class StudyTodoBetApiTest {
     private ResultActions check(User user, long id, boolean done) throws Exception {
         return send(user, patch("/api/study/todos/" + id).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"done\":" + done + "}"));
+    }
+
+    @Test
+    void 주가_바뀌면_조회하지_않아도_결과를_정하고_두_사람에게_한_번씩_알린다() throws Exception {
+        setBet(minji, "마라탕 사기");
+        long before = notificationRepository.count();
+        studyBetScheduler.settleEndedBets();
+        assertThat(notificationRepository.count()).isEqualTo(before);
+
+        setNow(MONDAY.plusWeeks(1).atStartOfDay());
+        studyBetScheduler.settleEndedBets();
+        studyBetScheduler.settleEndedBets();
+
+        assertThat(notificationRepository.count()).isEqualTo(before + 2);
+        bet(minji).andExpect(jsonPath("$.lastWeek.settled").value(true));
+    }
+
+    @Test
+    void 내기를_정하지_않은_주는_알리지_않는다() {
+        long before = notificationRepository.count();
+        setNow(MONDAY.plusWeeks(1).atStartOfDay());
+        studyBetScheduler.settleEndedBets();
+        assertThat(notificationRepository.count()).isEqualTo(before);
     }
 
     private ResultActions bet(User user) throws Exception {
