@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { fetchMypageSummary, mypageErrorMessage, updateMyProfile } from '../../api/mypage.js'
+import { hasServer } from '../../api/client.js'
+import { fetchMypageSummary, fetchQnaBooks, mypageErrorMessage, updateMyProfile } from '../../api/mypage.js'
 import { Text } from '../../components/AppText.js'
 import { PixelPet } from '../../components/pixel'
 import TabBar from '../../components/TabBar.js'
@@ -68,7 +69,9 @@ export default function MyPageScreen({
   const [petAlbumOpen, setPetAlbumOpen] = useState(false)
   const [notificationSettingsOpen, setNotificationSettingsOpen] = useState(false)
   const [withdrawOpen, setWithdrawOpen] = useState(false)
-  const [qnaBooks, setQnaBooks] = useState(() => createInitialQnaBooks())
+  const [qnaBooks, setQnaBooks] = useState(() => (hasServer ? [] : createInitialQnaBooks()))
+  const [booksLoading, setBooksLoading] = useState(false)
+  const [booksError, setBooksError] = useState(null)
   const [nicknameOverride, setNicknameOverride] = useState(null)
   const [serverSummary, setServerSummary] = useState(null)
   const [toastMessage, setToastMessage] = useState(null)
@@ -85,6 +88,26 @@ export default function MyPageScreen({
       active = false
     }
   }, [visible])
+
+  const loadQnaBooks = useCallback(async () => {
+    if (!hasServer) return
+    setBooksLoading(true)
+    setBooksError(null)
+    try {
+      const list = await fetchQnaBooks()
+      setQnaBooks(list)
+    } catch (e) {
+      setBooksError(mypageErrorMessage(e, '책장을 불러오지 못했어요.'))
+    } finally {
+      setBooksLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (bookshelfOpen && hasServer) {
+      loadQnaBooks()
+    }
+  }, [bookshelfOpen, loadQnaBooks])
 
   const resolvedMe = useMemo(() => {
     const baseName =
@@ -462,6 +485,9 @@ export default function MyPageScreen({
       <QnaBookshelfModal
         visible={bookshelfOpen}
         books={qnaBooks}
+        loading={booksLoading}
+        error={booksError}
+        onRetry={loadQnaBooks}
         onUpdateBook={handleUpdateQnaBook}
         onClose={() => setBookshelfOpen(false)}
       />

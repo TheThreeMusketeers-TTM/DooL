@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Rect } from 'react-native-svg'
 import { Text } from '../../components/AppText.js'
@@ -62,6 +62,9 @@ function ShelfPlantProp() {
 export default function QnaBookshelfModal({
   visible,
   books = [],
+  loading = false,
+  error = null,
+  onRetry,
   onUpdateBook,
   onPressReadBook,
   onPressCustomizeCover,
@@ -452,6 +455,26 @@ export default function QnaBookshelfModal({
           onSave={(updatedBook) => onUpdateBook?.(updatedBook)}
           onClose={() => setEditingBookId(null)}
         />
+
+        {loading && books.length === 0 ? (
+          <View style={styles.stateOverlay}>
+            <ActivityIndicator size="small" color={MYPAGE_COLORS.primary} />
+            <Text style={styles.stateText}>책장을 정리하는 중...</Text>
+          </View>
+        ) : error && books.length === 0 ? (
+          <View style={styles.stateOverlay}>
+            <Text style={styles.stateText}>{error}</Text>
+            {onRetry ? (
+              <Pressable
+                onPress={onRetry}
+                style={({ pressed }) => [styles.stateRetryBtn, pressed && styles.pressed]}
+                accessibilityRole="button"
+              >
+                <Text style={styles.stateRetryText}>다시 시도</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </Modal>
   )
@@ -912,5 +935,33 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.78,
+  },
+  stateOverlay: {
+    position: 'absolute',
+    top: 72,
+    left: 16,
+    right: 16,
+    padding: 18,
+    borderRadius: 16,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: MYPAGE_COLORS.border,
+    alignItems: 'center',
+    gap: 10,
+  },
+  stateText: {
+    fontSize: 12,
+    color: MYPAGE_COLORS.textMuted,
+    textAlign: 'center',
+  },
+  stateRetryBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: MYPAGE_COLORS.primary,
+  },
+  stateRetryText: {
+    fontSize: 12,
+    color: colors.white,
   },
 })

@@ -1,4 +1,5 @@
-import { hasServer, request } from './client.js'
+import { fileUrl, hasServer, request } from './client.js'
+import { createInitialQnaBooks } from '../screens/mypage/qnaBookshelfData.js'
 
 // 마이페이지 API 클라이언트 (DL-85).
 // 서버 주소(EXPO_PUBLIC_API_URL)가 없으면 기존 목 데이터로 안전하게 폴백한다.
@@ -23,6 +24,43 @@ export async function updateMyProfile({ nickname }) {
     return { nickname: trimmed }
   }
   return request('PATCH', '/api/mypage/profile', { nickname: trimmed })
+}
+
+/** 서버가 돌려준 책장 요약 항목을 UI 모델로 변환한다 */
+export function adaptQnaBookSummary(dto) {
+  const rawCoverPhotoUrl = dto?.coverPhotoUrl ?? null
+  return {
+    id: `book-${dto.year}`,
+    year: dto.year,
+    status: dto.status,
+    title: dto.title,
+    subtitle: dto.subtitle ?? '',
+    coverColor: dto.paletteKey ?? 'lavender',
+    sticker: dto.stickerKey ?? null,
+    coverPhotoUrl: rawCoverPhotoUrl ? fileUrl(rawCoverPhotoUrl) : null,
+    rawCoverPhotoUrl,
+    completedCount: dto.completedCount ?? 0,
+    totalTarget: dto.totalTarget ?? 365,
+    availableMonths: Array.isArray(dto.availableMonths) ? dto.availableMonths : [],
+    entries: Array.isArray(dto.previewEntries)
+      ? dto.previewEntries.map((p) => ({
+          coupleQuestionId: p.coupleQuestionId,
+          no: p.no,
+          date: p.date,
+          category: p.category,
+          type: p.type,
+          content: p.content,
+        }))
+      : [],
+    detailLoaded: false,
+  }
+}
+
+/** 1년 서재 — 연도별 1일 1문답 책장 목록 조회 (GET /api/mypage/qna-books) */
+export async function fetchQnaBooks() {
+  if (!hasServer) return createInitialQnaBooks()
+  const list = await request('GET', '/api/mypage/qna-books')
+  return Array.isArray(list) ? list.map(adaptQnaBookSummary) : []
 }
 
 /** 마이페이지 API 오류 코드를 쉬운 한국어 문구로 바꾼다 */
