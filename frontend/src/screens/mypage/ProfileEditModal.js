@@ -39,27 +39,39 @@ export default function ProfileEditModal({
 
   const [nickname, setNickname] = useState(initialNickname)
   const [touched, setTouched] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [submitError, setSubmitError] = useState(null)
 
   useEffect(() => {
     if (!visible) return
     setNickname(me?.name ?? '')
     setTouched(false)
+    setSaving(false)
+    setSubmitError(null)
   }, [visible, me?.name])
 
   const validation = validateProfileInput({ nickname })
   const changed = hasProfileChanged({ nickname: initialNickname }, { nickname })
-  const canSave = validation.valid && changed
+  const canSave = validation.valid && changed && !saving
   const charCount = [...String(nickname ?? '')].length
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setTouched(true)
-    if (!validation.valid) return
+    if (!validation.valid || saving) return
     if (!changed) {
       onClose?.()
       return
     }
-    onSave?.({ nickname: validation.nickname })
-    onClose?.()
+    setSaving(true)
+    setSubmitError(null)
+    try {
+      await onSave?.({ nickname: validation.nickname })
+      onClose?.()
+    } catch (e) {
+      setSubmitError(e?.userMessage || '애칭을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -101,7 +113,7 @@ export default function ProfileEditModal({
             accessibilityLabel="프로필 저장"
           >
             <Text style={[styles.saveBtnText, !canSave && styles.saveBtnTextDisabled]}>
-              저장
+              {saving ? '저장 중...' : '저장'}
             </Text>
           </Pressable>
         </View>
@@ -176,6 +188,8 @@ export default function ProfileEditModal({
 
             {touched && !validation.valid ? (
               <Text style={styles.errorText}>{validation.error}</Text>
+            ) : submitError ? (
+              <Text style={styles.errorText}>{submitError}</Text>
             ) : (
               <Text style={styles.helperText}>
                 홈 화면, 문답, 여행 기록에 표시되는 내 이름이에요.

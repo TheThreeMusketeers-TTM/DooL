@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import { PixelPet } from '../../components/pixel'
@@ -18,7 +18,14 @@ import {
  * - 경험치에 따라 달라지는 5단계 성장(알 → 아기 → 어린이 → 청소년 → 성체)의
  *   도달 날짜와 각 단계별 펫 모습을 앨범 카드로 모아본다.
  */
-export default function PetGrowthAlbumModal({ visible, album, onClose }) {
+export default function PetGrowthAlbumModal({
+  visible,
+  album,
+  loading = false,
+  error = null,
+  onRetry,
+  onClose,
+}) {
   const insets = useSafeAreaInsets()
   const [selectedLevel, setSelectedLevel] = useState(null)
 
@@ -105,6 +112,26 @@ export default function PetGrowthAlbumModal({ visible, album, onClose }) {
           ]}
           showsVerticalScrollIndicator={false}
         >
+          {loading ? (
+            <View style={styles.stateCard}>
+              <ActivityIndicator size="small" color={MYPAGE_COLORS.primary} />
+              <Text style={styles.stateText}>펫 성장 기록을 불러오는 중...</Text>
+            </View>
+          ) : null}
+          {error ? (
+            <View style={styles.stateCard}>
+              <Text style={styles.stateText}>{error}</Text>
+              {onRetry ? (
+                <Pressable
+                  onPress={onRetry}
+                  style={({ pressed }) => [styles.stateRetryBtn, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.stateRetryText}>다시 불러오기</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
           {/* 성장 요약 헤더 카드 */}
           <View style={styles.summaryCard}>
             <View style={styles.summaryTopRow}>
@@ -817,5 +844,29 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.78,
+  },
+  stateCard: {
+    backgroundColor: colors.white,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: MYPAGE_COLORS.border,
+    padding: 14,
+    alignItems: 'center',
+    gap: 8,
+  },
+  stateText: {
+    fontSize: 12,
+    color: MYPAGE_COLORS.textMuted,
+    textAlign: 'center',
+  },
+  stateRetryBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: MYPAGE_COLORS.primary,
+  },
+  stateRetryText: {
+    fontSize: 11.5,
+    color: colors.white,
   },
 })

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Rect } from 'react-native-svg'
 import { Text } from '../../components/AppText.js'
@@ -62,6 +62,10 @@ function ShelfPlantProp() {
 export default function QnaBookshelfModal({
   visible,
   books = [],
+  loading = false,
+  error = null,
+  onRetry,
+  onLoadBookDetail,
   onUpdateBook,
   onPressReadBook,
   onPressCustomizeCover,
@@ -70,12 +74,16 @@ export default function QnaBookshelfModal({
   const insets = useSafeAreaInsets()
   const [selectedBookId, setSelectedBookId] = useState(null)
   const [readingBookId, setReadingBookId] = useState(null)
+  const [readingLoading, setReadingLoading] = useState(false)
+  const [readingError, setReadingError] = useState(null)
   const [editingBookId, setEditingBookId] = useState(null)
 
   useEffect(() => {
     if (!visible) {
       setSelectedBookId(null)
       setReadingBookId(null)
+      setReadingLoading(false)
+      setReadingError(null)
       setEditingBookId(null)
     }
   }, [visible])
@@ -119,6 +127,19 @@ export default function QnaBookshelfModal({
     onClose?.()
   }
 
+  const loadDetailFor = async (book) => {
+    if (!onLoadBookDetail || !book) return
+    setReadingLoading(true)
+    setReadingError(null)
+    try {
+      await onLoadBookDetail(book.year)
+    } catch (e) {
+      setReadingError(e?.userMessage || '문답 내용을 불러오지 못했어요.')
+    } finally {
+      setReadingLoading(false)
+    }
+  }
+
   const handleRead = (book) => {
     setSelectedBookId(null)
     if (onPressReadBook) {
@@ -126,6 +147,9 @@ export default function QnaBookshelfModal({
       return
     }
     setReadingBookId(book.id)
+    if (onLoadBookDetail) {
+      loadDetailFor(book)
+    }
   }
 
   const handleCustomize = (book) => {
@@ -438,6 +462,9 @@ export default function QnaBookshelfModal({
         <QnaBookReaderModal
           visible={readingBook != null}
           book={readingBook}
+          loading={readingLoading}
+          error={readingError}
+          onRetry={readingBook ? () => loadDetailFor(readingBook) : undefined}
           onPressCustomizeCover={(targetBook) => {
             setReadingBookId(null)
             setEditingBookId(targetBook.id)
@@ -449,9 +476,29 @@ export default function QnaBookshelfModal({
         <BookCoverEditorModal
           visible={editingBook != null}
           book={editingBook}
-          onSave={(updatedBook) => onUpdateBook?.(updatedBook)}
+          onSave={(updatedBook, draft) => onUpdateBook?.(updatedBook, draft, editingBook)}
           onClose={() => setEditingBookId(null)}
         />
+
+        {loading && books.length === 0 ? (
+          <View style={styles.stateOverlay}>
+            <ActivityIndicator size="small" color={MYPAGE_COLORS.primary} />
+            <Text style={styles.stateText}>책장을 정리하는 중...</Text>
+          </View>
+        ) : error && books.length === 0 ? (
+          <View style={styles.stateOverlay}>
+            <Text style={styles.stateText}>{error}</Text>
+            {onRetry ? (
+              <Pressable
+                onPress={onRetry}
+                style={({ pressed }) => [styles.stateRetryBtn, pressed && styles.pressed]}
+                accessibilityRole="button"
+              >
+                <Text style={styles.stateRetryText}>다시 시도</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </Modal>
   )
@@ -912,5 +959,33 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.78,
+  },
+  stateOverlay: {
+    position: 'absolute',
+    top: 72,
+    left: 16,
+    right: 16,
+    padding: 18,
+    borderRadius: 16,
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: MYPAGE_COLORS.border,
+    alignItems: 'center',
+    gap: 10,
+  },
+  stateText: {
+    fontSize: 12,
+    color: MYPAGE_COLORS.textMuted,
+    textAlign: 'center',
+  },
+  stateRetryBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: MYPAGE_COLORS.primary,
+  },
+  stateRetryText: {
+    fontSize: 12,
+    color: colors.white,
   },
 })
