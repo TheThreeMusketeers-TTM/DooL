@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
@@ -11,7 +11,9 @@ import TopBar from '../home/TopBar.js'
 import { HOME_MOCK } from '../home/homeMock.js'
 import DoolProBannerCard from './DoolProBannerCard.js'
 import ProfileCoupleCard from './ProfileCoupleCard.js'
+import QnaBookshelfModal from './QnaBookshelfModal.js'
 import { MYPAGE_COLORS, MYPAGE_MOCK } from './mypageMock.js'
+import { createInitialQnaBooks, summarizeBookshelf } from './qnaBookshelfData.js'
 
 /**
  * 마이페이지 메인 화면 (DL-77, 하단 탭 5 '마이').
@@ -53,8 +55,26 @@ export default function MyPageScreen({
   const insets = useSafeAreaInsets()
   const [decorOpen, setDecorOpen] = useState(false)
   const [ddayOpen, setDdayOpen] = useState(false)
+  const [bookshelfOpen, setBookshelfOpen] = useState(false)
+  const [qnaBooks] = useState(() => createInitialQnaBooks())
+
+  const shelfSummary = useMemo(() => summarizeBookshelf(qnaBooks), [qnaBooks])
+  const resolvedLibrarySummary = {
+    ...librarySummary,
+    qnaBookCount: shelfSummary.totalBooks,
+    completedQnaCount: shelfSummary.totalAnswered,
+    currentYear: shelfSummary.latestYear,
+  }
 
   const defaultTitle = `${me?.name || '나'} ♥ ${partner?.name || '연인'}`
+
+  const handleOpenBookshelf = () => {
+    if (onPressQnaBookshelf) {
+      onPressQnaBookshelf()
+      return
+    }
+    setBookshelfOpen(true)
+  }
 
   const handleOpenDecor = () => {
     if (onPressDecor) {
@@ -73,6 +93,10 @@ export default function MyPageScreen({
   }
 
   const handleRequestClose = () => {
+    if (bookshelfOpen) {
+      setBookshelfOpen(false)
+      return
+    }
     if (decorOpen) {
       setDecorOpen(false)
       return
@@ -188,10 +212,7 @@ export default function MyPageScreen({
 
             <View style={styles.libraryGrid}>
               <Pressable
-                onPress={
-                  onPressQnaBookshelf ??
-                  fallbackAction('연간 1일 1문답 책장', 'DL-78에서 구현 예정이에요')
-                }
+                onPress={handleOpenBookshelf}
                 style={({ pressed }) => [styles.libraryCard, pressed && styles.pressed]}
                 accessibilityRole="button"
                 accessibilityLabel="연간 1일 1문답 책장 열기"
@@ -200,13 +221,13 @@ export default function MyPageScreen({
                   <View style={[styles.miniBook, styles.miniBookBack]} />
                   <View style={[styles.miniBook, styles.miniBookMid]} />
                   <View style={[styles.miniBook, styles.miniBookFront]}>
-                    <Text style={styles.miniBookYear}>{librarySummary.currentYear}</Text>
+                    <Text style={styles.miniBookYear}>{resolvedLibrarySummary.currentYear}</Text>
                     <View style={styles.miniBookRibbon} />
                   </View>
                 </View>
                 <Text style={styles.libraryTitle}>1일 1문답 책장</Text>
                 <Text style={styles.libraryMeta}>
-                  책 {librarySummary.qnaBookCount}권 · {librarySummary.completedQnaCount}개 기록
+                  책 {resolvedLibrarySummary.qnaBookCount}권 · {resolvedLibrarySummary.completedQnaCount}개 기록
                 </Text>
               </Pressable>
 
@@ -290,7 +311,12 @@ export default function MyPageScreen({
 
       {showTabBar && <TabBar current="my" onPressTab={handleTab} />}
 
-      {/* 마이페이지 위에서 바로 열리는 꾸미기 / 기념일 화면 (홈 화면 깜빡임 없음) */}
+      {/* 마이페이지 위에서 바로 열리는 1년 서재 책장 · 꾸미기 · 기념일 화면 */}
+      <QnaBookshelfModal
+        visible={bookshelfOpen}
+        books={qnaBooks}
+        onClose={() => setBookshelfOpen(false)}
+      />
       <DecorScreen
         visible={decorOpen}
         initialTab="character"
