@@ -198,6 +198,15 @@ export async function fetchPetAlbum(fallbackPet) {
   return adaptPetAlbum(dto)
 }
 
+/** 커플 연결 해제 및 회원 탈퇴 (DELETE /api/mypage/account) */
+export async function withdrawAccount(confirmText) {
+  if (!hasServer) {
+    await wait()
+    return { withdrawnUserId: null, coupleUnlinked: true, partnerRetained: true }
+  }
+  return request('DELETE', '/api/mypage/account', { confirmText })
+}
+
 /** 마이페이지 API 오류 코드를 쉬운 한국어 문구로 바꾼다 */
 export function mypageErrorMessage(
   error,

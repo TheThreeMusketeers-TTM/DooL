@@ -10,6 +10,7 @@ import {
   mypageErrorMessage,
   saveQnaBookCover,
   updateMyProfile,
+  withdrawAccount,
 } from '../../api/mypage.js'
 import { Text } from '../../components/AppText.js'
 import { PixelPet } from '../../components/pixel'
@@ -281,6 +282,16 @@ export default function MyPageScreen({
       return
     }
     setNotificationSettingsOpen(true)
+  }
+
+  const handleCompleteWithdraw = async (confirmText) => {
+    try {
+      await withdrawAccount(confirmText)
+    } catch (e) {
+      const err = new Error(e?.code || 'UNKNOWN')
+      err.userMessage = mypageErrorMessage(e, '탈퇴 처리를 완료하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      throw err
+    }
   }
 
   const handleOpenAccountDanger = () => {
@@ -586,11 +597,12 @@ export default function MyPageScreen({
       <AccountWithdrawModal
         visible={withdrawOpen}
         me={resolvedMe}
-        partner={partner}
+        partner={resolvedPartner}
         pet={pet}
-        startedOn={startedOn}
+        startedOn={resolvedStartedOn}
         completedQnaCount={resolvedLibrarySummary.completedQnaCount}
-        coins={coins}
+        coins={resolvedCoins}
+        onCompleteWithdraw={handleCompleteWithdraw}
         onFinishWithdraw={() => {
           setWithdrawOpen(false)
           onWithdraw?.()
