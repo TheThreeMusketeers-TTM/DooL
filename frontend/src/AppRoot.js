@@ -8,6 +8,7 @@ import CharacterScreen from './screens/onboarding/CharacterScreen.js'
 import ConnectedScreen from './screens/onboarding/ConnectedScreen.js'
 import CoupleFlow from './screens/onboarding/CoupleFlow.js'
 import StartDateScreen from './screens/onboarding/StartDateScreen.js'
+import RecordScreen from './screens/record/RecordScreen.js'
 import SplashScreen from './screens/splash/SplashScreen.js'
 
 // 앱의 첫 화면을 고른다. 화면 이동 라이브러리가 정해지기 전이라 상태값(step)으로 화면만 바꾼다.
@@ -122,6 +123,9 @@ export default function AppRoot({ fontsReady }) {
     // 연결된 순간에만 보여 준다. 앱을 다시 켜면 바로 홈으로 간다
     case 'CONNECTED':
       return <ConnectedScreen made={character} startDate={startDate} onDone={() => setMoved('HOME')} />
+    // 홈의 기록 탭에 잇기 전까지, 서버 없이 기록 화면을 확인할 때만 온다 (EXPO_PUBLIC_FAKE_STEP=RECORD)
+    case 'RECORD':
+      return <RecordScreen onClose={() => setMoved('HOME')} />
     default:
       return <HomeScreen />
   }
