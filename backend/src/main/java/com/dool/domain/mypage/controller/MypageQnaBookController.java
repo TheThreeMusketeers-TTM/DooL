@@ -2,12 +2,15 @@ package com.dool.domain.mypage.controller;
 
 import com.dool.domain.mypage.dto.QnaBookDetailResponse;
 import com.dool.domain.mypage.dto.QnaBookSummaryResponse;
+import com.dool.domain.mypage.dto.UpdateQnaBookCoverRequest;
 import com.dool.domain.mypage.service.MypageQnaBookService;
 import com.dool.global.auth.LoginUserId;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -35,5 +38,14 @@ public class MypageQnaBookController {
             @PathVariable int year,
             @RequestParam(required = false) Integer month) {
         return mypageQnaBookService.getBookDetail(userId, year, month);
+    }
+
+    /** 특정 연도 1일 1문답 책 표지 꾸미기 저장 */
+    @PutMapping("/{year}/cover")
+    public QnaBookSummaryResponse saveCover(
+            @LoginUserId Long userId,
+            @PathVariable int year,
+            @RequestBody UpdateQnaBookCoverRequest request) {
+        return mypageQnaBookService.saveCover(userId, year, request);
     }
 }

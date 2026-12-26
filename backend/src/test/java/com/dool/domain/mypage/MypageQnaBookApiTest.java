@@ -2,6 +2,7 @@ package com.dool.domain.mypage;
 
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -32,6 +33,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -193,6 +195,81 @@ class MypageQnaBookApiTest {
         mockMvc.perform(get("/api/mypage/qna-books/2026")
                         .param("month", "13")
                         .header("Authorization", bearer(minji)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+    }
+
+    @Test
+    void 책_표지_꾸미기_저장_수정_및_검증_실패_처리() throws Exception {
+        String validImage = "/files/images/2026/12/11111111-1111-1111-1111-111111111111.jpg";
+
+        // 신규 표지 저장
+        mockMvc.perform(put("/api/mypage/qna-books/2026/cover")
+                        .header("Authorization", bearer(minji))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "민지♥준호 2026",
+                                  "subtitle": "우리가 함께 기록한 두 번째 해",
+                                  "paletteKey": "sage",
+                                  "stickerKey": "clover",
+                                  "coverPhotoUrl": "%s"
+                                }
+                                """.formatted(validImage)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.year").value(2026))
+                .andExpect(jsonPath("$.title").value("민지♥준호 2026"))
+                .andExpect(jsonPath("$.subtitle").value("우리가 함께 기록한 두 번째 해"))
+                .andExpect(jsonPath("$.paletteKey").value("sage"))
+                .andExpect(jsonPath("$.stickerKey").value("clover"))
+                .andExpect(jsonPath("$.coverPhotoUrl").value(validImage));
+
+        // 상대방(준호)이 수정하면 같은 책 표지가 갱신된다 (스티커·사진 제거)
+        mockMvc.perform(put("/api/mypage/qna-books/2026/cover")
+                        .header("Authorization", bearer(junho))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "title": "2026 추억집",
+                                  "subtitle": "",
+                                  "paletteKey": "butter",
+                                  "stickerKey": null,
+                                  "coverPhotoUrl": null
+                                }
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("2026 추억집"))
+                .andExpect(jsonPath("$.paletteKey").value("butter"))
+                .andExpect(jsonPath("$.stickerKey").doesNotExist())
+                .andExpect(jsonPath("$.coverPhotoUrl").doesNotExist());
+
+        // 허용되지 않은 팔레트 → 400 INVALID_INPUT
+        mockMvc.perform(put("/api/mypage/qna-books/2026/cover")
+                        .header("Authorization", bearer(minji))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"paletteKey": "neon-rainbow"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+
+        // 외부 URL 사진 → 400 INVALID_IMAGE_URL
+        mockMvc.perform(put("/api/mypage/qna-books/2026/cover")
+                        .header("Authorization", bearer(minji))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"paletteKey": "lavender", "coverPhotoUrl": "https://evil.example.com/a.jpg"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_IMAGE_URL"));
+
+        // 미래 연도 → 400 INVALID_INPUT
+        mockMvc.perform(put("/api/mypage/qna-books/2099/cover")
+                        .header("Authorization", bearer(minji))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"paletteKey": "lavender"}
+                                """))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
     }

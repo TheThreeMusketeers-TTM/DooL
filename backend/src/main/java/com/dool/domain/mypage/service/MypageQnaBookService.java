@@ -8,6 +8,7 @@ import com.dool.domain.mypage.dto.QnaBookDetailResponse.BookEntry;
 import com.dool.domain.mypage.dto.QnaBookDetailResponse.ReplyEntry;
 import com.dool.domain.mypage.dto.QnaBookSummaryResponse;
 import com.dool.domain.mypage.dto.QnaBookSummaryResponse.PreviewEntry;
+import com.dool.domain.mypage.dto.UpdateQnaBookCoverRequest;
 import com.dool.domain.mypage.entity.QnaBookCover;
 import com.dool.domain.mypage.repository.QnaBookCoverRepository;
 import com.dool.domain.qna.entity.Answer;
@@ -17,9 +18,12 @@ import com.dool.domain.qna.repository.AnswerRepository;
 import com.dool.domain.qna.repository.CoupleQuestionRepository;
 import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
+import com.dool.global.storage.FileUploadService;
+import com.dool.global.storage.UploadKind;
 import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -44,11 +48,17 @@ public class MypageQnaBookService {
 
     private static final int COUPLE_SIZE = 2;
     private static final int PREVIEW_LIMIT = 2;
+    private static final int MIN_BOOK_YEAR = 2000;
+    private static final Set<String> ALLOWED_PALETTES = Set.of(
+            "lavender", "rose", "sage", "butter", "sky", "peach", "mocha", "navy");
+    private static final Set<String> ALLOWED_STICKERS = Set.of(
+            "heart", "star", "clover", "flower", "moon", "crown", "ribbon", "paw");
 
     private final CoupleRepository coupleRepository;
     private final CoupleQuestionRepository coupleQuestionRepository;
     private final AnswerRepository answerRepository;
     private final QnaBookCoverRepository qnaBookCoverRepository;
+    private final FileUploadService fileUploadService;
     private final EntityManager entityManager;
     private final Clock clock;
 
@@ -138,6 +148,88 @@ public class MypageQnaBookService {
                 meta.availableMonths(),
                 month,
                 entries);
+    }
+
+    /** 특정 연도의 문답 책 표지 꾸미기 저장 (신규 생성 또는 수정) */
+    @Transactional
+    public QnaBookSummaryResponse saveCover(Long userId, int year, UpdateQnaBookCoverRequest request) {
+        LocalDateTime now = LocalDateTime.now(clock);
+        int currentYear = now.getYear();
+        if (year < MIN_BOOK_YEAR || year > currentYear) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+
+        String title = normalizeOptionalText(request.title(), QnaBookCover.TITLE_MAX_LENGTH);
+        String subtitle = normalizeOptionalText(request.subtitle(), QnaBookCover.SUBTITLE_MAX_LENGTH);
+        String paletteKey = normalizePalette(request.paletteKey());
+        String stickerKey = normalizeSticker(request.stickerKey());
+        String coverPhotoUrl = normalizeCoverPhotoUrl(request.coverPhotoUrl());
+
+        Couple couple = findCouple(userId);
+        QnaBookCover cover = qnaBookCoverRepository.findByCoupleIdAndBookYear(couple.getId(), year)
+                .map(existing -> {
+                    existing.update(title, subtitle, paletteKey, stickerKey, coverPhotoUrl, now);
+                    return existing;
+                })
+                .orElseGet(() -> qnaBookCoverRepository.save(QnaBookCover.of(
+                        couple, year, title, subtitle, paletteKey, stickerKey, coverPhotoUrl, now)));
+
+        Map<Long, List<Answer>> answersByQuestion = answerRepository.findByCoupleId(couple.getId()).stream()
+                .collect(Collectors.groupingBy(a -> a.getCoupleQuestion().getId()));
+        List<CoupleQuestion> yearQuestions = coupleQuestionRepository.findByCoupleIdOrderByNoDesc(couple.getId())
+                .stream()
+                .filter(cq -> cq.getDate().getYear() == year)
+                .filter(cq -> !answersByQuestion.getOrDefault(cq.getId(), List.of()).isEmpty())
+                .toList();
+
+        return toSummary(year, currentYear, yearQuestions, answersByQuestion, cover);
+    }
+
+    private String normalizeOptionalText(String raw, int maxLength) {
+        if (raw == null) {
+            return null;
+        }
+        String trimmed = raw.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        if (trimmed.codePointCount(0, trimmed.length()) > maxLength) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        return trimmed;
+    }
+
+    private String normalizePalette(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return QnaBookCover.DEFAULT_PALETTE_KEY;
+        }
+        String key = raw.trim();
+        if (!ALLOWED_PALETTES.contains(key)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        return key;
+    }
+
+    private String normalizeSticker(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String key = raw.trim();
+        if (!ALLOWED_STICKERS.contains(key)) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        return key;
+    }
+
+    private String normalizeCoverPhotoUrl(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        String url = raw.trim();
+        if (!fileUploadService.isUploadedUrl(url, UploadKind.IMAGE)) {
+            throw new BusinessException(ErrorCode.INVALID_IMAGE_URL);
+        }
+        return url;
     }
 
     private Map<Long, List<Reply>> findRepliesByAnswerIds(List<Long> answerIds) {
