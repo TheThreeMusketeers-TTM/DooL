@@ -40,6 +40,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
   const [shopTab, setShopTab] = useState(null) // 열린 상점의 처음 탭. null이면 닫힘
   const [coinOpen, setCoinOpen] = useState(false)
   const [decorOpen, setDecorOpen] = useState(false)
+  const [decorTab, setDecorTab] = useState('character')
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [travelOpen, setTravelOpen] = useState(false)
   const [studyOpen, setStudyOpen] = useState(false)
@@ -175,7 +176,12 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
           </View>
 
           <View style={styles.bottom}>
-            <Pressable onPress={() => setDecorOpen(true)} style={styles.deco} accessibilityRole="button" accessibilityLabel="꾸미기">
+            <Pressable
+              onPress={() => {
+                setDecorTab('character')
+                setDecorOpen(true)
+              }}
+              style={styles.deco} accessibilityRole="button" accessibilityLabel="꾸미기">
               <PixelIcon name="hanger" width={21} />
               <Text style={styles.decoText}>꾸미기</Text>
             </Pressable>
@@ -259,9 +265,15 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
           snacks={home.pet.snacks}
           onChange={applyWallet}
           onClose={() => setShopTab(null)}
+          onDecorate={(target) => {
+            setShopTab(null)
+            setDecorTab(target)
+            setTimeout(() => setDecorOpen(true), MODAL_CLOSE_MS)
+          }}
         />
         <DecorScreen
           visible={decorOpen}
+          initialTab={decorTab}
           me={home.me}
           partner={home.partner}
           pet={home.pet}
