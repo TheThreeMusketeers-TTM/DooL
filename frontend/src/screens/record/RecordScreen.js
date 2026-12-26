@@ -5,16 +5,19 @@ import { hasServer } from '../../api/client.js'
 import { fetchHome } from '../../api/home.js'
 import { fetchPet } from '../../api/pet.js'
 import { canChangeFakeQna, fetchQnaHome, nextFakeQna } from '../../api/qna.js'
+import { nextFakeTimelapse } from '../../api/timelapse.js'
 import { Text } from '../../components/AppText.js'
 import TabBar from '../../components/TabBar.js'
 import { colors, floatShadow } from '../../theme/colors.js'
 import { ddayCount, todayKST } from '../../utils/dday.js'
 import { HOME_MOCK } from '../home/homeMock.js'
+import { MODAL_CLOSE_MS } from '../notification/noticeContext.js'
 import HistoryScreen from './HistoryScreen.js'
 import QnaHome from './QnaHome.js'
 import QuestionScreen from './QuestionScreen.js'
+import TimelapseHome from './TimelapseHome.js'
 
-// 기록 탭. 위에서 문답 · 타임랩스를 바꾼다. 타임랩스 화면은 DL-53에서 넣는다.
+// 기록 탭. 위에서 문답 · 타임랩스를 바꾼다.
 
 const SECTIONS = [
   { key: 'QNA', label: '문답' },
@@ -35,8 +38,9 @@ function dateLine(startedOn) {
  * @param {boolean} [props.visible] 넘기면 모달로, 넘기지 않으면 그냥 화면으로 그린다 (캘린더 · 여행 화면과 같다)
  * @param {() => void} props.onClose 홈으로
  * @param {(tab: { key: string, label: string }) => void} [props.onPressTab] 아래 탭. 없으면 홈만 onClose로 간다
+ * @param {object} [props.me] 홈이 가진 { name, character }. partner · pet · startedOn과 함께, 새로 받기 전까지 먼저 보여 준다
  */
-export default function RecordScreen({ visible, onClose, onPressTab }) {
+export default function RecordScreen({ visible, onClose, onPressTab, ...given }) {
   const insets = useSafeAreaInsets()
   const open = visible !== false
   const [section, setSection] = useState('QNA')
@@ -45,8 +49,12 @@ export default function RecordScreen({ visible, onClose, onPressTab }) {
   const [refreshing, setRefreshing] = useState(false)
   const [question, setQuestion] = useState(null) // 열어 둔 질문
   const [historyOpen, setHistoryOpen] = useState(false)
-  const [startedOn, setStartedOn] = useState(hasServer ? null : HOME_MOCK.startedOn)
-  const [pet, setPet] = useState(hasServer ? null : HOME_MOCK.pet)
+  const [fetchedHome, setFetchedHome] = useState(null)
+  const [fetchedPet, setFetchedPet] = useState(null)
+  const [fakeTurn, setFakeTurn] = useState(0)
+  const known = given.me || hasServer ? given : HOME_MOCK
+  const { me = null, partner = null, startedOn = null } = fetchedHome ?? known
+  const pet = fetchedPet ?? known.pet ?? null
   const latest = useRef(0) // 늦게 온 예전 응답은 버린다
 
   const load = useCallback(async () => {
@@ -54,10 +62,10 @@ export default function RecordScreen({ visible, onClose, onPressTab }) {
     const current = () => turn === latest.current
     // 디데이와 펫은 꾸밈이라 못 받아도 문답은 그대로 보여 준다
     fetchHome()
-      .then((home) => home && current() && setStartedOn(home.startedOn))
+      .then((home) => home && current() && setFetchedHome(home))
       .catch(() => {})
     fetchPet()
-      .then((next) => next && current() && setPet(next))
+      .then((next) => next && current() && setFetchedPet(next))
       .catch(() => {})
     try {
       const next = await fetchQnaHome()
@@ -79,6 +87,11 @@ export default function RecordScreen({ visible, onClose, onPressTab }) {
       sub.remove()
       latest.current += 1
       setRefreshing(false)
+      // 닫힌 사이 꾸미기 등에서 바뀔 수 있으니, 다시 열면 홈이 가진 최신 값부터 보여 준다
+      setFetchedHome(null)
+      setFetchedPet(null)
+      setQuestion(null)
+      setHistoryOpen(false)
     }
   }, [open, load])
 
@@ -91,6 +104,11 @@ export default function RecordScreen({ visible, onClose, onPressTab }) {
     load()
   }
   const changeFake = () => {
+    if (section === 'TIMELAPSE') {
+      nextFakeTimelapse()
+      setFakeTurn(fakeTurn + 1)
+      return
+    }
     nextFakeQna()
     setQna(null)
     retry()
@@ -115,8 +133,12 @@ export default function RecordScreen({ visible, onClose, onPressTab }) {
 
   // 질문 화면 · 지난 문답의 탭. 아직 없는 탭은 안내만 하고 그 화면에 그대로 둔다
   const pressInnerTab = (tab) => {
-    if (tab.key === 'record' || tab.key === 'home' || onPressTab) backToHome()
-    if (tab.key !== 'record') pressTab(tab)
+    if (tab.key === 'record') return backToHome()
+    if (tab.key !== 'home' && !onPressTab) return pressTab(tab)
+    backToHome()
+    // 화면(Modal)을 닫으면서 바로 다른 화면을 열면 검은 화면이 남을 수 있어 닫힌 뒤에 간다. 홈은 닫기만 하면 된다
+    if (tab.key === 'home') pressTab(tab)
+    else setTimeout(() => pressTab(tab), MODAL_CLOSE_MS)
   }
 
   const date = <Text style={styles.date}>{dateLine(startedOn)}</Text>
@@ -155,9 +177,7 @@ export default function RecordScreen({ visible, onClose, onPressTab }) {
         {section === 'QNA' ? (
           <QnaHome qna={qna} pet={pet} error={error} refreshing={refreshing} onRefresh={refresh} onRetry={retry} onOpen={openScreen} />
         ) : (
-          <View style={styles.notReady}>
-            <Text style={styles.notReadyText}>{NOT_READY}</Text>
-          </View>
+          <TimelapseHome fakeTurn={fakeTurn} me={me} partner={partner} />
         )}
       </View>
 
@@ -194,6 +214,4 @@ const styles = StyleSheet.create({
   sectionText: { fontSize: 14, color: colors.muted },
   sectionTextOn: { color: colors.text },
   main: { flex: 1 },
-  notReady: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  notReadyText: { fontSize: 14, color: colors.muted },
 })
