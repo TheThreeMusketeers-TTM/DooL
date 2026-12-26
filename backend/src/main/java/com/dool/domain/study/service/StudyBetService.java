@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 한 주 내기. 결과는 정해진 시각에 돌리는 작업 없이, 주가 끝난 뒤 처음 조회할 때 정해서 저장한다.
+ * 한 주 내기. 주가 끝나면 StudyBetScheduler가 결과를 정하고, 놓친 것은 처음 조회할 때 정한다.
  * 커플 행을 잠가서 두 사람이 동시에 열거나 정해도 한 번만 처리한다
  */
 @Service
@@ -43,9 +43,25 @@ public class StudyBetService {
         Couple couple = lockCouple(userId);
         LocalDateTime now = LocalDateTime.now(clock);
         LocalDate thisWeek = weekStartOf(now.toLocalDate());
-        studyBetRepository.findByCoupleIdAndSettledAtIsNullAndWeekStartBefore(couple.getId(), thisWeek)
-                .forEach(bet -> settle(couple, bet, now));
+        settleEnded(couple, now);
         return responseOf(couple, thisWeek);
+    }
+
+    /** 지난 주까지의 내기 중 결과가 안 정해진 것이 있는 커플 */
+    @Transactional(readOnly = true)
+    public List<Long> coupleIdsToSettle() {
+        return studyBetRepository.findCoupleIdsToSettle(weekStartOf(LocalDate.now(clock)));
+    }
+
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void settleCouple(Long coupleId) {
+        coupleRepository.findByIdForUpdate(coupleId)
+                .ifPresent(couple -> settleEnded(couple, LocalDateTime.now(clock)));
+    }
+
+    private void settleEnded(Couple couple, LocalDateTime now) {
+        studyBetRepository.findByCoupleIdAndSettledAtIsNullAndWeekStartBefore(couple.getId(), weekStartOf(now.toLocalDate()))
+                .forEach(bet -> settle(couple, bet, now));
     }
 
     /** 이번 주 내기를 정하거나 바꾼다 */
