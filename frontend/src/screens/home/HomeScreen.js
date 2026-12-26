@@ -142,6 +142,9 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
 
   // 디데이 화면에서 저장한 값을 홈에 바로 반영한다
   const applyDdayChange = (changed) => setHome((cur) => ({ ...cur, ...changed }))
+  // 마이페이지에서 저장한 내 애칭을 홈에 바로 반영한다
+  const applyProfile = ({ nickname }) =>
+    setHome((cur) => ({ ...cur, me: { ...cur.me, name: nickname } }))
   const defaultTitle = `${home.me.name} ♥ ${home.partner.name}`
 
   return (
@@ -362,6 +365,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK }) {
           onWalletChange={applyWallet}
           onSaveDecor={applyDecor}
           onChangeDday={applyDdayChange}
+          onUpdateProfile={applyProfile}
           onPressTab={(tab) => {
             if (tab.key === 'home') setMyPageOpen(false)
             else if (tab.key === 'calendar') {

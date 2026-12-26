@@ -57,3 +57,28 @@ export function formatStartDateDot(startedOn) {
   if (!startedOn || typeof startedOn !== 'string') return '날짜 미설정'
   return startedOn.replaceAll('-', '.')
 }
+
+export const NICKNAME_MAX_LENGTH = 8
+
+/**
+ * 프로필·애칭 수정 입력값 검증 (DL-81).
+ * 백엔드 users.nickname 제약(최대 8자, 공백만 불가)과 일치시킨다.
+ */
+export function validateProfileInput({ nickname }) {
+  const trimmed = String(nickname ?? '').trim()
+  if (!trimmed) {
+    return { valid: false, error: '애칭을 입력해 주세요.' }
+  }
+  const charCount = [...trimmed].length
+  if (charCount > NICKNAME_MAX_LENGTH) {
+    return { valid: false, error: `애칭은 최대 ${NICKNAME_MAX_LENGTH}자까지 입력할 수 있어요.` }
+  }
+  return { valid: true, error: null, nickname: trimmed }
+}
+
+/** 기존 프로필 대비 변경 사항이 있는지 판별한다 */
+export function hasProfileChanged(initial, draft) {
+  const initName = String(initial?.nickname ?? '').trim()
+  const nextName = String(draft?.nickname ?? '').trim()
+  return initName !== nextName
+}

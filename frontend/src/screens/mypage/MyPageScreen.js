@@ -12,6 +12,7 @@ import { HOME_MOCK } from '../home/homeMock.js'
 import DoolProBannerCard from './DoolProBannerCard.js'
 import PetGrowthAlbumModal from './PetGrowthAlbumModal.js'
 import ProfileCoupleCard from './ProfileCoupleCard.js'
+import ProfileEditModal from './ProfileEditModal.js'
 import QnaBookshelfModal from './QnaBookshelfModal.js'
 import { MYPAGE_COLORS, MYPAGE_MOCK } from './mypageMock.js'
 import { createInitialPetAlbum, summarizePetAlbum } from './petAlbumData.js'
@@ -46,6 +47,7 @@ export default function MyPageScreen({
   onWalletChange,
   onSaveDecor,
   onChangeDday,
+  onUpdateProfile,
   onPressDecor,
   onPressDday,
   onPressEditProfile,
@@ -57,12 +59,41 @@ export default function MyPageScreen({
   const insets = useSafeAreaInsets()
   const [decorOpen, setDecorOpen] = useState(false)
   const [ddayOpen, setDdayOpen] = useState(false)
+  const [profileEditOpen, setProfileEditOpen] = useState(false)
   const [bookshelfOpen, setBookshelfOpen] = useState(false)
   const [petAlbumOpen, setPetAlbumOpen] = useState(false)
   const [qnaBooks, setQnaBooks] = useState(() => createInitialQnaBooks())
+  const [nicknameOverride, setNicknameOverride] = useState(null)
+  const [toastMessage, setToastMessage] = useState(null)
+
+  const resolvedMe = useMemo(
+    () =>
+      !onUpdateProfile && nicknameOverride != null
+        ? { ...me, name: nicknameOverride }
+        : me,
+    [me, nicknameOverride, onUpdateProfile],
+  )
 
   const petAlbum = useMemo(() => createInitialPetAlbum(pet), [pet?.kind, pet?.name, pet?.accessory])
   const petAlbumSummary = useMemo(() => summarizePetAlbum(petAlbum), [petAlbum])
+
+  const handleSaveProfile = (updated) => {
+    if (onUpdateProfile) {
+      onUpdateProfile(updated)
+    } else {
+      setNicknameOverride(updated.nickname)
+    }
+    setToastMessage('프로필을 저장했어요')
+    setTimeout(() => setToastMessage((cur) => (cur === '프로필을 저장했어요' ? null : cur)), 2000)
+  }
+
+  const handleOpenEditProfile = () => {
+    if (onPressEditProfile) {
+      onPressEditProfile()
+      return
+    }
+    setProfileEditOpen(true)
+  }
 
   const handleUpdateQnaBook = (updatedBook) => {
     setQnaBooks((prev) =>
@@ -80,7 +111,7 @@ export default function MyPageScreen({
     petTotalStages: petAlbumSummary.totalStages,
   }
 
-  const defaultTitle = `${me?.name || '나'} ♥ ${partner?.name || '연인'}`
+  const defaultTitle = `${resolvedMe?.name || '나'} ♥ ${partner?.name || '연인'}`
 
   const handleOpenBookshelf = () => {
     if (onPressQnaBookshelf) {
@@ -115,6 +146,10 @@ export default function MyPageScreen({
   }
 
   const handleRequestClose = () => {
+    if (profileEditOpen) {
+      setProfileEditOpen(false)
+      return
+    }
     if (petAlbumOpen) {
       setPetAlbumOpen(false)
       return
@@ -156,8 +191,8 @@ export default function MyPageScreen({
       key: 'profile',
       badge: '내 정보',
       title: '프로필 및 애칭 수정',
-      sub: `현재 애칭 · ${me?.name || '미설정'}`,
-      onPress: onPressEditProfile ?? fallbackAction('프로필 수정', 'DL-81에서 구현 예정이에요'),
+      sub: `현재 애칭 · ${resolvedMe?.name || '미설정'}`,
+      onPress: handleOpenEditProfile,
     },
     {
       key: 'decor',
@@ -213,15 +248,13 @@ export default function MyPageScreen({
         >
           {/* 1. 내 프로필 및 커플 정보 (5-1-1) */}
           <ProfileCoupleCard
-            me={me}
+            me={resolvedMe}
             partner={partner}
             startedOn={startedOn}
             ddayTitle={ddayTitle}
             email={email}
             subscription={subscription}
-            onPressEditProfile={
-              onPressEditProfile ?? fallbackAction('프로필 수정', 'DL-81에서 구현 예정이에요')
-            }
+            onPressEditProfile={handleOpenEditProfile}
             onPressDday={handleOpenDday}
             onPressDecor={handleOpenDecor}
           />
@@ -334,7 +367,30 @@ export default function MyPageScreen({
 
       {showTabBar && <TabBar current="my" onPressTab={handleTab} />}
 
-      {/* 마이페이지 위에서 바로 열리는 1년 서재 책장 · 펫 앨범 · 꾸미기 · 기념일 화면 */}
+      {toastMessage ? (
+        <View pointerEvents="none" style={[styles.toastWrap, { bottom: Math.max(insets.bottom, 12) + 74 }]}>
+          <View style={styles.toastPill}>
+            <Text style={styles.toastText}>{toastMessage}</Text>
+          </View>
+        </View>
+      ) : null}
+
+      {/* 마이페이지 위에서 바로 열리는 프로필 수정 · 1년 서재 · 꾸미기 · 기념일 화면 */}
+      <ProfileEditModal
+        visible={profileEditOpen}
+        me={resolvedMe}
+        email={email}
+        onSave={handleSaveProfile}
+        onPressOpenDecor={() => {
+          setProfileEditOpen(false)
+          handleOpenDecor()
+        }}
+        onPressOpenDday={() => {
+          setProfileEditOpen(false)
+          handleOpenDday()
+        }}
+        onClose={() => setProfileEditOpen(false)}
+      />
       <QnaBookshelfModal
         visible={bookshelfOpen}
         books={qnaBooks}
@@ -590,6 +646,22 @@ const styles = StyleSheet.create({
   dangerChevron: {
     fontSize: 18,
     color: MYPAGE_COLORS.danger,
+  },
+  toastWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  toastPill: {
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    borderRadius: 999,
+    backgroundColor: 'rgba(34, 28, 52, 0.9)',
+  },
+  toastText: {
+    fontSize: 12,
+    color: colors.white,
   },
   pressed: {
     opacity: 0.78,
