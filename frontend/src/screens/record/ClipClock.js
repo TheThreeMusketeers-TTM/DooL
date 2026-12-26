@@ -12,6 +12,7 @@ const NEEDLE_HIDES = 25 // 바늘이 숫자와 이만큼(분) 가까우면 그 �
 const BUBBLE_BORDER = 3 // 흰 테두리. 원 선과 흐린 동그라미 위에서 깔끔하게 떨어져 보인다
 const BUBBLE_GAP = 2 // 보이는 동그라미 사이가 이보다 좁으면 하나로 묶는다
 const CHARACTER_BOUNDS = { x: 3, y: 5, w: 19, h: 27 } // 24×32 그림에서 실제로 보이는 부분
+const CHARACTER_FILL = 0.88 // 숫자와 붙어 보이지 않게 두 사람을 조금 작게 그린다
 
 const clamp = (min, value, max) => Math.min(max, Math.max(min, value))
 
@@ -24,7 +25,10 @@ function measure(size) {
   const ring = (size - bubble) / 2 // 클립이 놓이는 원의 반지름. 동그라미 바깥이 시계판 끝에 닿는다
   const hourGap = 10 + Math.max(0, size - 180) * 0.04
   const hour = ring - bubble / 2 - hourGap
-  const dot = PixelRatio.roundToNearestPixel((hour - 10) / 32) // 캐릭터 도트 하나
+  const full = PixelRatio.roundToNearestPixel((hour - 10) / 32) // 두 사람을 숫자 안쪽에 꽉 채울 때의 도트 하나
+  const dot = PixelRatio.roundToNearestPixel(full * CHARACTER_FILL)
+  // 고르면 커진다. 작은 폰에서는 한 칸도 크게 보여서, 줄인 만큼만 키워 숫자에 닿지 않게 한다
+  const pickedDot = Math.max(PixelRatio.roundToNearestPixel(dot * 1.1), Math.min(full, dot + 1 / PixelRatio.get()))
   return {
     center: size / 2,
     ring,
@@ -34,8 +38,9 @@ function measure(size) {
     needle: { from: hour - hourGap + 1, to: hour + hourGap - 1 },
     bubble,
     dot,
+    pickedDot,
     hourText: Math.round(clamp(9, size * 0.036, 13)),
-    countText: Math.round(clamp(10, dot * 4.5, 16)),
+    countText: Math.round(clamp(10, full * 4.5, 16)),
   }
 }
 
@@ -74,10 +79,10 @@ function Bubble({ group: { minute, clips }, names, at, faded, onPress }) {
 }
 
 // 두 사람 중 하나. 발밑 점이 시계판에서 그 사람의 색이다. 고르면 도트가 조금 커지고 점이 길어진다
-function Person({ look, name, color, dot, picked, faded, onPress }) {
+function Person({ look, name, color, dot, pickedDot, picked, faded, onPress }) {
   const { x, y, w, h } = CHARACTER_BOUNDS
   const slot = { width: w * dot, height: h * dot }
-  const scale = picked ? PixelRatio.roundToNearestPixel(dot * 1.1) : dot
+  const scale = picked ? pickedDot : dot
   return (
     <Pressable
       onPress={onPress}
@@ -126,6 +131,7 @@ export default function ClipClock({ size, clips, now, looks, names, picked, onPi
       name={names[who]}
       color={color}
       dot={at.dot}
+      pickedDot={at.pickedDot}
       picked={picked === who}
       faded={picked !== null && picked !== who}
       onPress={() => onPick(picked === who ? null : who)}
