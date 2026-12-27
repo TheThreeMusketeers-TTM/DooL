@@ -97,6 +97,8 @@ public enum ErrorCode {
     // 타임랩스
     INVALID_CLIP_SECONDS(HttpStatus.BAD_REQUEST, "클립은 10초까지 올릴 수 있어요"),
     INVALID_VIDEO_URL(HttpStatus.BAD_REQUEST, "업로드한 영상 주소가 아니에요. 영상을 먼저 올려 주세요"),
+    NO_WEEKLY_CLIPS(HttpStatus.NOT_FOUND, "이번 주에 찍은 클립이 아직 없어요"),
+    VIDEO_MAKER_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "지금은 영상을 만들 수 없어요. 잠시 후 다시 시도해 주세요"),
 
     // 소셜 로그인
     INVALID_SOCIAL_TOKEN(HttpStatus.UNAUTHORIZED, "로그인 정보를 확인하지 못했어요. 다시 로그인해 주세요"),

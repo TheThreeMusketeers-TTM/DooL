@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, AppState, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { hasServer } from '../../api/client.js'
 import { fetchTimelapse } from '../../api/timelapse.js'
 import { Text } from '../../components/AppText.js'
@@ -9,9 +9,9 @@ import ClipClock from './ClipClock.js'
 import ClipPlayer from './ClipPlayer.js'
 import RecordClip from './RecordClip.js'
 import WeekCard from './WeekCard.js'
+import WeeklyRecap from './WeeklyRecap.js'
 import { DAY_MINUTES } from './clipGroups.js'
 
-const NOT_READY = '준비 중인 화면이에요'
 const TICK_MS = 10_000
 const CLOCK = { min: 150, max: 420, gap: 8 } // 시계판 크기의 끝과, 위아래로 적어도 남길 틈
 
@@ -35,7 +35,6 @@ function Count({ color, name, count, picked, faded, onPress }) {
 
 /**
  * 기록 탭의 "타임랩스": 오늘 클립 시계판, 이번 주 몰아보기 카드, 찍기 버튼.
- * 주간 몰아보기는 DL-54에서 잇는다.
  * @param {{ name: string, character: object }|null} props.me 못 받았으면 null
  * @param {{ name: string, character: object }|null} props.partner
  * @param {number} [props.fakeTurn] 가짜 상태를 바꿀 때마다 커진다. 화면은 그대로 두고 새로 받는다
@@ -48,6 +47,7 @@ export default function TimelapseHome({ me, partner, fakeTurn }) {
   const [playing, setPlaying] = useState(null) // 재생 중인 클립들
   const [picked, setPicked] = useState(null) // 이 사람 클립만 본다: 'me' | 'partner'. null이면 둘 다
   const [recording, setRecording] = useState(false) // 촬영 화면이 열려 있는지
+  const [recap, setRecap] = useState(null) // 열려 있는 주간 몰아보기의 클립들
   const [clockSize, setClockSize] = useState(0) // 자리를 재기 전에는 0
   const latest = useRef(0) // 늦게 온 예전 응답은 버린다
 
@@ -109,7 +109,7 @@ export default function TimelapseHome({ me, partner, fakeTurn }) {
       return {
         ...now,
         today: { ...today, myCount: today.myCount + 1, clips: [...today.clips, clip] },
-        week: week && { count: week.count + 1, totalSeconds: week.totalSeconds + clip.seconds, clips: [...week.clips, clip] },
+        week: week && { ...week, count: week.count + 1, totalSeconds: week.totalSeconds + clip.seconds, clips: [...week.clips, clip] },
       }
     })
     load()
@@ -176,7 +176,7 @@ export default function TimelapseHome({ me, partner, fakeTurn }) {
             )}
           </View>
         </View>
-        <WeekCard week={week} onPress={() => Alert.alert('이번 주 몰아보기', NOT_READY)} />
+        <WeekCard week={week} onPress={() => setRecap(week)} />
       </ScrollView>
       <View style={styles.footer}>
         <Pressable onPress={() => setRecording(true)} accessibilityRole="button" style={({ pressed }) => [styles.record, pressed && styles.pressed]}>
@@ -185,6 +185,8 @@ export default function TimelapseHome({ me, partner, fakeTurn }) {
         </Pressable>
       </View>
       <ClipPlayer clips={playing} names={names} onClose={() => setPlaying(null)} />
+      {/* 보는 중에 다시 받다가 실패해도 화면이 닫히지 않게, 열 때 받은 것을 남겨 둔다 */}
+      {recap && <WeeklyRecap week={week ?? recap} names={names} onAdded={added} onClose={() => setRecap(null)} />}
       {recording && <RecordClip onSaved={added} onClose={() => setRecording(false)} />}
     </View>
   )

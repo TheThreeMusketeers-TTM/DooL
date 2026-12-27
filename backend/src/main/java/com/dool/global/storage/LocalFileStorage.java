@@ -7,7 +7,11 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -50,6 +54,51 @@ public class LocalFileStorage implements FileStorage {
             return Optional.empty();
         }
         return Optional.of(url.substring(start.length()));
+    }
+
+    @Override
+    public Optional<String> find(String key) {
+        Path file = root.resolve(key).normalize();
+        return file.startsWith(root) && Files.isRegularFile(file) ? Optional.of(urlPrefix + "/" + key) : Optional.empty();
+    }
+
+    @Override
+    public Path fetch(String key, Path workDir) throws IOException {
+        return inside(key);
+    }
+
+    @Override
+    public String move(String key, Path file, String contentType) throws IOException {
+        Path target = inside(key);
+        Files.createDirectories(target.getParent());
+        Files.move(file, target, StandardCopyOption.REPLACE_EXISTING);
+        return urlPrefix + "/" + key;
+    }
+
+    @Override
+    public void deleteOlderThan(String folder, Instant time, String keepKey) throws IOException {
+        Path dir = inside(folder);
+        if (!Files.isDirectory(dir)) {
+            return;
+        }
+        Path keep = inside(keepKey);
+        List<Path> files;
+        try (Stream<Path> found = Files.list(dir)) {
+            files = found.filter(Files::isRegularFile).filter(file -> !file.equals(keep)).toList();
+        }
+        for (Path file : files) {
+            if (Files.getLastModifiedTime(file).toInstant().isBefore(time)) {
+                Files.deleteIfExists(file);
+            }
+        }
+    }
+
+    private Path inside(String key) throws IOException {
+        Path path = root.resolve(key).normalize();
+        if (!path.startsWith(root)) {
+            throw new IOException("업로드 폴더 밖의 경로: " + key);
+        }
+        return path;
     }
 
     static Path rootOf(StorageProperties properties) {

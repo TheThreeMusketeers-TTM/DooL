@@ -6,15 +6,17 @@ import { ApiError, hasServer, request, upload } from './client.js'
 const FAKE_DELAY_MS = 400
 
 // 가짜 모드의 화면 상태. 개발 중에는 타임랩스에서 오른쪽 위 날짜를 누를 때마다 다음 상태로 바뀐다
-// 둘 다 찍음 → 나만 → 짝꿍만 → 많이 찍음 (비슷한 시각은 묶임) → 오늘 없음 → 올리기가 한 번 실패 → 네트워크 오류
-const FAKE_STATES = ['BOTH', 'ME', 'PARTNER', 'MANY', 'NONE', 'UPLOAD_FAIL', 'ERROR']
+// 둘 다 찍음 → 나만 → 짝꿍만 → 많이 찍음 (비슷한 시각은 묶임) → 오늘 없음 → 올리기와 주간 영상 만들기가 한 번 실패 → 이번 주도 없음 → 네트워크 오류
+const FAKE_STATES = ['BOTH', 'ME', 'PARTNER', 'MANY', 'NONE', 'UPLOAD_FAIL', 'EMPTY_WEEK', 'ERROR']
 let fakeIndex = 0
 let fakeUploadFails = false // UPLOAD_FAIL 상태의 첫 업로드만 실패한다
+let fakeMakeFails = false // UPLOAD_FAIL 상태의 첫 만들기만 실패한다
 let fakeAdded = [] // 가짜 모드에서 올린 클립. 상태를 바꾸면 비운다
 
 export function nextFakeTimelapse() {
   fakeIndex = (fakeIndex + 1) % FAKE_STATES.length
   fakeUploadFails = FAKE_STATES[fakeIndex] === 'UPLOAD_FAIL'
+  fakeMakeFails = fakeUploadFails
   fakeAdded = []
 }
 
@@ -51,11 +53,14 @@ const FAKE_EARLIER = [
 ]
 
 // 영상 파일이 없어서 videoUrl은 null이다. 재생 화면은 색 바탕으로 대신한다
-const fakeClips = (rows, firstId) =>
+const fakeClips = (rows, firstId, dateOf = () => todayKST()) =>
   rows.map(([time, mine, seconds], i) => {
     const [hour, minute] = time.split(':').map(Number)
-    return { id: firstId + i, mine, userId: mine ? 1 : 2, seconds, videoUrl: null, createdAt: `${todayKST()}T${time}:00`, minuteOfDay: hour * 60 + minute }
+    return { id: firstId + i, mine, userId: mine ? 1 : 2, seconds, videoUrl: null, createdAt: `${dateOf(i)}T${time}:00`, minuteOfDay: hour * 60 + minute }
   })
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const addDays = (date, days) => new Date(Date.parse(date) + days * DAY_MS).toISOString().slice(0, 10)
 
 function fakeTimelapse() {
   const state = FAKE_STATES[fakeIndex]
@@ -66,14 +71,21 @@ function fakeTimelapse() {
     PARTNER: FAKE_DAY.filter(([, mine]) => !mine),
     MANY: FAKE_MANY,
     NONE: [],
+    EMPTY_WEEK: [],
     UPLOAD_FAIL: FAKE_DAY,
   }[state]
   const clips = [...fakeClips(rows, 100), ...fakeAdded]
-  const weekClips = [...fakeClips(FAKE_EARLIER, 1), ...clips]
+  const today = todayKST()
+  const weekday = (new Date(today).getUTCDay() + 6) % 7 // 월요일이 0
+  const monday = addDays(today, -weekday)
+  // 월요일부터 어제까지 하루에 하나씩. 오늘이 월요일이면 모두 오늘로 둔다
+  const earlierDate = (i) => addDays(monday, Math.max(0, Math.min(i, weekday - 1)))
+  const earlier = state === 'EMPTY_WEEK' ? [] : fakeClips(FAKE_EARLIER, 1, earlierDate)
+  const weekClips = [...earlier, ...clips]
   const myCount = clips.filter((clip) => clip.mine).length
   return {
-    today: { date: todayKST(), now: `${todayKST()}T${FAKE_NOW}:00`, myCount, partnerCount: clips.length - myCount, clips },
-    week: { count: weekClips.length, totalSeconds: weekClips.reduce((sum, clip) => sum + clip.seconds, 0), clips: weekClips },
+    today: { date: today, now: `${today}T${FAKE_NOW}:00`, myCount, partnerCount: clips.length - myCount, clips },
+    week: { startDate: monday, endDate: addDays(monday, 6), count: weekClips.length, totalSeconds: weekClips.reduce((sum, clip) => sum + clip.seconds, 0), clips: weekClips },
   }
 }
 
@@ -81,7 +93,7 @@ function fakeTimelapse() {
  * 타임랩스 메인에 필요한 것. 실패: NOT_COUPLED, NETWORK
  * @returns {Promise<{
  *   today: { date: string, now: string, myCount: number, partnerCount: number, clips: Clip[] },
- *   week: { count: number, totalSeconds: number, clips: Clip[] } | null,
+ *   week: { startDate: string, endDate: string, count: number, totalSeconds: number, clips: Clip[] } | null,
  * }>} clips는 찍은 순서대로. 이번 주 클립만 못 받았으면 week가 null
  * Clip = { id, mine: boolean, userId, seconds, videoUrl: string|null, createdAt, minuteOfDay: 0~1439 }
  */
@@ -139,4 +151,24 @@ export async function saveClip(videoUrl, seconds) {
 export async function findClip(videoUrl) {
   const clips = hasServer ? (await request('GET', '/api/timelapse/clips/today')).clips : fakeAdded
   return clips.find((clip) => clip.videoUrl === videoUrl)
+}
+
+/**
+ * 이번 주 클립을 영상 하나로 만들기 시작한다. 새 클립이 없으면 만들어 둔 것을 바로 준다.
+ * 실패: NO_WEEKLY_CLIPS, VIDEO_MAKER_UNAVAILABLE, NOT_COUPLED, NETWORK
+ * @returns {Promise<{ videoId: string, status: 'MAKING'|'READY'|'FAILED', url: string|null }>} url은 READY일 때만
+ */
+export async function makeWeeklyVideo() {
+  if (hasServer) return request('POST', '/api/timelapse/weekly-video')
+  await new Promise((resolve) => setTimeout(resolve, FAKE_DELAY_MS))
+  return { videoId: 'fake', status: 'MAKING', url: null }
+}
+
+/** 만들기가 끝났는지 확인한다. 돌려주는 값은 makeWeeklyVideo와 같다 */
+export async function fetchWeeklyVideo(videoId) {
+  if (hasServer) return request('GET', `/api/timelapse/weekly-video/${videoId}`)
+  await new Promise((resolve) => setTimeout(resolve, FAKE_DELAY_MS))
+  const status = fakeMakeFails ? 'FAILED' : 'READY'
+  fakeMakeFails = false
+  return { videoId, status, url: null }
 }

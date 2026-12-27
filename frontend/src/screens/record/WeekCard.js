@@ -12,14 +12,14 @@ const WIDE_GAP_MAX = 20 // 막대가 이보다 많으면 사이를 좁힌다
  * @param {() => void} props.onPress
  */
 export default function WeekCard({ week, onPress }) {
-  const empty = !week?.count
+  const empty = !week?.count // 이번 주 클립이 없어도 열 수 있다 (안내와 찍기 버튼이 있다). 못 받았을 때만 막는다
   return (
     <Pressable
       onPress={onPress}
-      disabled={empty}
+      disabled={!week}
       accessibilityRole="button"
       accessibilityLabel={empty ? '이번 주 몰아보기, 아직 없음' : `이번 주 몰아보기, 클립 ${week.count}개, ${Math.round(week.totalSeconds)}초`}
-      accessibilityState={{ disabled: empty }}
+      accessibilityState={{ disabled: !week }}
       style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <View style={[styles.play, empty && styles.playOff]}>
