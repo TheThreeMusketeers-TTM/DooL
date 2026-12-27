@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text, TextInput } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
@@ -248,12 +248,23 @@ function BetSheet({ board, names, onChanged }) {
 /** 코르크보드를 눌렀을 때의 팝업. 내기를 바꾸면 onChanged로 보드 요약을 다시 읽는다 */
 export default function CorkPopup({ visible, board, names, onChanged, onClose }) {
   const insets = useSafeAreaInsets()
+  const [typing, setTyping] = useState(false) // 키보드가 떠 있는지
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setTyping(true))
+    const hide = Keyboard.addListener('keyboardDidHide', () => setTyping(false))
+    return () => {
+      show.remove()
+      hide.remove()
+    }
+  }, [])
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <KeyboardAvoidingView style={styles.dim} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="닫기" />
-        <View style={[styles.frame, { marginTop: insets.top + 24, marginBottom: insets.bottom + 24 }]}>
+        {/* 안드로이드는 키보드가 뜨면 insets.bottom이 키보드 높이만큼 커져서, 그때는 쓰지 않는다 */}
+        <View style={[styles.frame, { marginTop: insets.top + 24, marginBottom: (typing ? 0 : insets.bottom) + 24 }]}>
           <ScrollView contentContainerStyle={styles.cork} keyboardShouldPersistTaps="handled">
             {board ? (
               <>
