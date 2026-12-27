@@ -20,6 +20,7 @@ import {
 } from '../../api/decor.js'
 import { hasServer } from '../../api/client.js'
 import { fetchHome } from '../../api/home.js'
+import LineIcon from '../../components/icons/LineIcon.js'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
 import { RepaintContext } from '../../components/pixel/repaint.js'
 import { DEFAULT_COLORS, isDress } from '../../pixel/palette.js'
@@ -78,6 +79,14 @@ const savedDraft = ({ character, ...rest }) => ({
   ...(character && { parts: character.parts, colors: { ...DEFAULT_COLORS, ...character.colors } }),
   ...(rest.furniture && { furniture: ordered(rest.furniture) }),
 })
+
+function HistoryButton({ icon, label, disabled, onPress }) {
+  return (
+    <Pressable onPress={onPress} disabled={disabled} hitSlop={4} style={styles.historyButton} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }}>
+      <LineIcon name={icon} size={18} color={disabled ? colors.faint : colors.text} />
+    </Pressable>
+  )
+}
 
 function Chips({ list, value, onPick }) {
   return (
@@ -174,6 +183,8 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
   const [initial, setInitial] = useState(null)
   const [draft, setDraft] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [history, setHistory] = useState([]) // 되돌리기용. 바꾸기 전 모습을 차례로 쌓는다
+  const [undone, setUndone] = useState([]) // 다시 실행용. 되돌린 모습을 차례로 쌓는다
   const [shopTab, setShopTab] = useState(null)
   const [pickerFor, setPickerFor] = useState(null) // 직접 색을 고르는 중인 색 종류 (skinColor 등)
 
@@ -211,6 +222,8 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
     opened.current += 1
     setInitial(null)
     setDraft(null)
+    setHistory([])
+    setUndone([])
     setTab(initialTab)
     setCharSlot('body')
     setRoomSlot('furniture')
@@ -266,12 +279,41 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
     }
   }
 
-  const setPart = (layer, item) => setDraft((d) => ({ ...d, parts: { ...d.parts, [layer]: item } }))
+  const edit = (change) => {
+    const next = change(draft)
+    if (sameDraft(draft, next)) return
+    setHistory((past) => [...past, draft])
+    setUndone([]) // 새로 바꾸면 다시 실행할 것은 없어진다
+    setDraft(next)
+  }
+  const restore = (target) => {
+    const changed = (...keys) => keys.some((key) => !sameDraft(target[key], draft[key]))
+    // 다른 탭에서 바꾼 것이면 무엇이 달라졌는지 보이게 그 탭으로 간다
+    if (changed('furniture', 'wall', 'floor', 'wallColor', 'floorColor')) setTab('room')
+    else if (changed('petAccessory')) setTab('pet')
+    else setTab('character')
+    if (!target.furniture.some((f) => f.item === pickedFurniture)) setPickedFurniture(null)
+    setDraft(target)
+  }
+  const undo = () => {
+    if (!history.length) return
+    setUndone([...undone, draft])
+    setHistory(history.slice(0, -1))
+    restore(history[history.length - 1])
+  }
+  const redo = () => {
+    if (!undone.length) return
+    setHistory([...history, draft])
+    setUndone(undone.slice(0, -1))
+    restore(undone[undone.length - 1])
+  }
+
+  const setPart = (layer, item) => edit((d) => ({ ...d, parts: { ...d.parts, [layer]: item } }))
   // 벽·바닥 색은 방 값, 나머지(피부·머리·옷)는 캐릭터 색
   const ROOM_COLOR_KEYS = ['wallColor', 'floorColor']
   // furnitureColor는 방에서 선택한 가구의 색
   const setColor = (key, value) =>
-    setDraft((d) => {
+    edit((d) => {
       if (key === 'furnitureColor') return { ...d, furniture: paintFurnitureItem(d.furniture, pickedFurniture, value, FURNITURE_PAINT[pickedFurniture]?.base) }
       if (ROOM_COLOR_KEYS.includes(key)) return { ...d, [key]: value }
       return { ...d, colors: { ...d.colors, [key]: value } }
@@ -313,7 +355,7 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
       )
     }
     const name = (slot, value, base) => wardrobe?.room[slot].find((it) => it.wear[slot] === value)?.name ?? base
-    const setFurniture = (fn) => setDraft((d) => ({ ...d, furniture: fn(d.furniture) }))
+    const setFurniture = (fn) => edit((d) => ({ ...d, furniture: fn(d.furniture) }))
     return (
       <>
         <RoomEditor
@@ -334,7 +376,7 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
             const next = moveFurniture(draft.furniture, item, x, y, w, h)
             const moved = next.find((f) => f.item === item)
             if (!cur || (cur.x === moved.x && cur.y === moved.y)) return false
-            setDraft((d) => ({ ...d, furniture: next }))
+            edit((d) => ({ ...d, furniture: next }))
             return true
           }}
           onFlip={(item) => setFurniture((list) => flipFurniture(list, item))}
@@ -402,7 +444,7 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
                 return (
                   <Pressable
                     key={b.key}
-                    onPress={() => !on && setDraft((d) => ({ ...d, parts: changeBody(d.parts, b.key, allItems) }))}
+                    onPress={() => !on && edit((d) => ({ ...d, parts: changeBody(d.parts, b.key, allItems) }))}
                     style={[styles.bodyButton, on && styles.bodyButtonOn]}
                     accessibilityRole="button"
                     accessibilityState={{ selected: on }}
@@ -452,7 +494,7 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
       if (wardrobe.pet.length === 0) return <EmptyOwned label="펫 소품" onShop={() => setShopTab('pet')} />
       return (
         <View style={[styles.grid, styles.gridTop]}>
-          <OptionCard width={cardWidth} label="없음" selected={!draft.petAccessory} onPress={() => setDraft((d) => ({ ...d, petAccessory: null }))} />
+          <OptionCard width={cardWidth} label="없음" selected={!draft.petAccessory} onPress={() => edit((d) => ({ ...d, petAccessory: null }))} />
           {wardrobe.pet.map((it) => (
             <OptionCard
               key={it.id}
@@ -460,7 +502,7 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
               label={it.name}
               preview={it.preview}
               selected={draft.petAccessory === it.wear.petAccessory}
-              onPress={() => setDraft((d) => ({ ...d, petAccessory: it.wear.petAccessory }))}
+              onPress={() => edit((d) => ({ ...d, petAccessory: it.wear.petAccessory }))}
             />
           ))}
         </View>
@@ -475,7 +517,7 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
       const pick = (item) => {
         if (!draft.furniture.some((f) => f.item === item)) {
           const [w, h] = FURNITURE_SIZE[item] ?? [16, 16]
-          setDraft((d) => ({ ...d, furniture: placeFurniture(d.furniture, item, w, h) }))
+          edit((d) => ({ ...d, furniture: placeFurniture(d.furniture, item, w, h) }))
         }
         setPickedFurniture(item)
       }
@@ -526,7 +568,7 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
           onCustom={() => setPickerFor(colorKey)}
         />
         <View style={styles.grid}>
-          <OptionCard width={cardWidth} label="기본" preview={{ type: slot.key, item: base }} selected={draft[slot.key] === base} onPress={() => setDraft((d) => ({ ...d, [slot.key]: base }))} />
+          <OptionCard width={cardWidth} label="기본" preview={{ type: slot.key, item: base }} selected={draft[slot.key] === base} onPress={() => edit((d) => ({ ...d, [slot.key]: base }))} />
           {owned.map((it) => (
             <OptionCard
               key={it.id}
@@ -534,7 +576,7 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
               label={it.name}
               preview={it.preview}
               selected={draft[slot.key] === it.wear[slot.key]}
-              onPress={() => setDraft((d) => ({ ...d, [slot.key]: it.wear[slot.key] }))}
+              onPress={() => edit((d) => ({ ...d, [slot.key]: it.wear[slot.key] }))}
             />
           ))}
         </View>
@@ -567,6 +609,10 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
                 {renderPreview(t.key)}
               </View>
             ))}
+            <View style={styles.historyRow} pointerEvents="box-none">
+              <HistoryButton icon="undo" label="되돌리기" disabled={!history.length || saving} onPress={undo} />
+              <HistoryButton icon="redo" label="다시 실행" disabled={!undone.length || saving} onPress={redo} />
+            </View>
           </View>
 
           <View style={styles.tabs} accessibilityRole="tablist">
@@ -628,6 +674,8 @@ const styles = StyleSheet.create({
   previewLayer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 10 },
   previewHidden: { opacity: 0 },
   previewNote: { fontSize: 12, color: colors.text2 },
+  historyRow: { position: 'absolute', left: 8, bottom: 8, flexDirection: 'row', gap: 6 },
+  historyButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
 
   tabs: { flexDirection: 'row', paddingHorizontal: SIDE, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 11, borderBottomWidth: 2, borderBottomColor: 'transparent' },
