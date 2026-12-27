@@ -13,8 +13,10 @@ import {
   withdrawAccount,
 } from '../../api/mypage.js'
 import { Text } from '../../components/AppText.js'
+import ConfirmDialogModal from '../../components/ConfirmDialogModal.js'
 import { PixelPet } from '../../components/pixel'
 import TabBar from '../../components/TabBar.js'
+import { unregisterDevice } from '../../push/device.js'
 import { colors } from '../../theme/colors.js'
 import DdayScreen from '../dday/DdayScreen.js'
 import DecorScreen from '../decor/DecorScreen.js'
@@ -68,6 +70,7 @@ export default function MyPageScreen({
   onPressPetAlbum,
   onPressNotificationSettings,
   onPressAccountDanger,
+  onLogout,
   onWithdraw,
 }) {
   const insets = useSafeAreaInsets()
@@ -78,6 +81,8 @@ export default function MyPageScreen({
   const [petAlbumOpen, setPetAlbumOpen] = useState(false)
   const [notificationSettingsOpen, setNotificationSettingsOpen] = useState(false)
   const [withdrawOpen, setWithdrawOpen] = useState(false)
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
+  const [loggingOut, setLoggingOut] = useState(false)
   const [qnaBooks, setQnaBooks] = useState(() => (hasServer ? [] : createInitialQnaBooks()))
   const [booksLoading, setBooksLoading] = useState(false)
   const [booksError, setBooksError] = useState(null)
@@ -302,7 +307,26 @@ export default function MyPageScreen({
     setWithdrawOpen(true)
   }
 
+  const handleConfirmLogout = async () => {
+    if (loggingOut) return
+    setLoggingOut(true)
+    try {
+      await unregisterDevice()
+    } catch {
+      // 푸시 토큰 해제 실패가 로그아웃 자체를 막지 않도록 넘어간다
+    } finally {
+      setLoggingOut(false)
+      setLogoutConfirmOpen(false)
+    }
+    const finishLogout = onLogout ?? onWithdraw
+    finishLogout?.()
+  }
+
   const handleRequestClose = () => {
+    if (logoutConfirmOpen) {
+      if (!loggingOut) setLogoutConfirmOpen(false)
+      return
+    }
     if (withdrawOpen) {
       setWithdrawOpen(false)
       return
@@ -379,6 +403,13 @@ export default function MyPageScreen({
       title: '푸시 알림 상세 설정',
       sub: '전체 알림 · 종류별 ON/OFF · 방해 금지 시간',
       onPress: handleOpenNotificationSettings,
+    },
+    {
+      key: 'logout',
+      badge: '계정',
+      title: '로그아웃',
+      sub: '계정과 기록은 유지하고 로그인 화면으로 이동',
+      onPress: () => setLogoutConfirmOpen(true),
     },
   ]
 
@@ -608,6 +639,16 @@ export default function MyPageScreen({
           onWithdraw?.()
         }}
         onClose={() => setWithdrawOpen(false)}
+      />
+      <ConfirmDialogModal
+        visible={logoutConfirmOpen}
+        title="로그아웃할까요?"
+        message="계정과 커플 기록은 안전하게 유지되며, 로그인 화면으로 이동해요."
+        confirmLabel="로그아웃"
+        cancelLabel="취소"
+        loading={loggingOut}
+        onCancel={() => !loggingOut && setLogoutConfirmOpen(false)}
+        onConfirm={handleConfirmLogout}
       />
     </View>
   )
