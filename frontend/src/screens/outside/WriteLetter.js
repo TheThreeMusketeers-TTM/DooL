@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text, TextInput } from '../../components/AppText.js'
 import PixelIcon from '../../components/icons/PixelIcon.js'
@@ -119,6 +119,16 @@ function WriteForm({ partner, onClose }) {
   const [scheduled, setScheduled] = useState(false)
   const [deliverOn, setDeliverOn] = useState(null)
   const [sending, setSending] = useState(false)
+  const [typing, setTyping] = useState(false) // 키보드가 떠 있는지
+
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setTyping(true))
+    const hide = Keyboard.addListener('keyboardDidHide', () => setTyping(false))
+    return () => {
+      show.remove()
+      hide.remove()
+    }
+  }, [])
 
   useEffect(() => {
     let current = true
@@ -164,7 +174,8 @@ function WriteForm({ partner, onClose }) {
 
   return (
     <Modal visible animationType="slide" onRequestClose={close}>
-      <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      {/* 안드로이드는 창이 키보드만큼 알아서 줄어든다. 여기서 또 줄이면 쓰는 칸이 거의 안 남는다 */}
+      <KeyboardAvoidingView style={[styles.screen, { paddingTop: insets.top }]} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={styles.nav}>
           <Pressable onPress={close} hitSlop={12} accessibilityRole="button" accessibilityLabel="뒤로">
             <Text style={styles.back}>‹</Text>
@@ -196,7 +207,8 @@ function WriteForm({ partner, onClose }) {
           {scheduled && <Calendar today={today} selected={deliverOn} onSelect={setDeliverOn} />}
         </ScrollView>
 
-        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 12) }]}>
+        {/* 안드로이드는 키보드가 뜨면 insets.bottom이 키보드 높이만큼 커져서, 그때는 쓰지 않는다 */}
+        <View style={[styles.footer, { paddingBottom: typing ? 12 : Math.max(insets.bottom, 12) }]}>
           {scheduled && (
             <Text style={styles.note}>
               {deliverOn ? `그날까지 ${partner.name}에게는 내용 없이 D-${ddayCount(today, deliverOn) - 1}만 보여요` : '도착할 날짜를 골라 주세요'}
