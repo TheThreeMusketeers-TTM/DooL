@@ -1,7 +1,8 @@
 import { memo, useMemo, useState } from 'react'
 import { Animated, PixelRatio, Pressable, StyleSheet, View } from 'react-native'
-import { Canvas, FilterMode, Image, MipmapMode, Rect } from '@shopify/react-native-skia'
+import { FilterMode, Image, MipmapMode, Rect } from '@shopify/react-native-skia'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
+import { RepaintingCanvas } from '../../components/pixel/repaint.js'
 import { drawableParts } from '../../pixel/sprites.js'
 import { sceneLayout } from '../home/roomLayout.js'
 import { useRoomImage } from '../home/useRoomImage.js'
@@ -18,7 +19,7 @@ function Layer({ layout, children }) {
   const { scale, cols, rows, left, top } = layout
   return (
     <View style={[styles.abs, { left, top }]} pointerEvents="none">
-      <Canvas style={{ width: cols * scale, height: rows * scale }}>{children}</Canvas>
+      <RepaintingCanvas style={{ width: cols * scale, height: rows * scale }}>{children}</RepaintingCanvas>
     </View>
   )
 }

@@ -1,17 +1,18 @@
 import { memo, useMemo, useState } from 'react'
 import { PixelRatio, Pressable, StyleSheet, View } from 'react-native'
-import { Canvas, Rect } from '@shopify/react-native-skia'
+import { Rect } from '@shopify/react-native-skia'
 import { PixelPet } from '../../components/pixel'
+import { RepaintingCanvas } from '../../components/pixel/repaint.js'
 import { fitRoom } from '../home/roomLayout.js'
 import { OUTSIDE_HEIGHT, OUTSIDE_SPOTS, OUTSIDE_WIDTH, mailboxRects, outsideRects } from './outsideShapes.js'
 
 const RectLayer = memo(function RectLayer({ rects, scale, width, height }) {
   return (
-    <Canvas style={[styles.abs, { width, height }]} pointerEvents="none">
+    <RepaintingCanvas style={[styles.abs, { width, height }]} pointerEvents="none">
       {rects.map(([color, x, y, w, h], i) => (
         <Rect key={i} x={x * scale} y={y * scale} width={w * scale} height={h * scale} color={color} antiAlias={false} />
       ))}
-    </Canvas>
+    </RepaintingCanvas>
   )
 })
 

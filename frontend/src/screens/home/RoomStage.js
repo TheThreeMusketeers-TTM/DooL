@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Animated, Easing, PixelRatio, Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
-import { Canvas, FilterMode, Group, Image, MipmapMode, Rect } from '@shopify/react-native-skia'
+import { FilterMode, Group, Image, MipmapMode, Rect } from '@shopify/react-native-skia'
 import { PixelCharacter, PixelPet } from '../../components/pixel'
+import { RepaintingCanvas } from '../../components/pixel/repaint.js'
 import { FLAT_FURNITURE, FURNITURE_SIZE, FURNITURE_SPRITES, drawableParts } from '../../pixel/sprites.js'
 import { paintFurniture } from '../../pixel/furnitureColors.js'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
@@ -47,7 +48,7 @@ function RoomCanvas({ room, layout }) {
 
   // 가구·그림자 좌표는 방 그림 기준이라 방 그림이 놓인 자리만큼 옮겨서 그린다
   return (
-    <Canvas style={{ width: cols * scale, height: rows * scale }}>
+    <RepaintingCanvas style={{ width: cols * scale, height: rows * scale }}>
       {background && (
         <Image image={background} x={0} y={0} width={cols * scale} height={rows * scale} fit="fill" sampling={NEAREST} />
       )}
@@ -61,7 +62,7 @@ function RoomCanvas({ room, layout }) {
           )),
         )}
       </Group>
-    </Canvas>
+    </RepaintingCanvas>
   )
 }
 
@@ -70,13 +71,13 @@ function FrontFurniture({ room, layout }) {
   const { scale, cols, rows, artX, artY } = layout
   return (
     <View style={[styles.abs, { left: layout.left, top: layout.top }]} pointerEvents="none">
-      <Canvas style={{ width: cols * scale, height: rows * scale }}>
+      <RepaintingCanvas style={{ width: cols * scale, height: rows * scale }}>
         <Group transform={[{ translateX: artX * scale }, { translateY: artY * scale }]}>
           {splitRoomFurniture(room).front.map((f, i) => (
             <Furniture key={`${f.item}-${i}`} {...f} scale={scale} />
           ))}
         </Group>
-      </Canvas>
+      </RepaintingCanvas>
     </View>
   )
 }
