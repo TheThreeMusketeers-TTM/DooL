@@ -1,6 +1,9 @@
 package com.dool.global.storage;
 
+import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Path;
+import java.time.Instant;
 import java.util.Optional;
 
 /**
@@ -23,4 +26,20 @@ public interface FileStorage {
      * 주소 모양은 저장소마다 달라서(서버 폴더는 /files/..., S3는 https://...) 구현체가 정한다.
      */
     Optional<String> keyOf(String url);
+
+    /** 이 이름으로 저장된 파일이 있으면 그 주소 */
+    Optional<String> find(String key);
+
+    /**
+     * 서버가 파일 내용을 직접 읽어야 할 때 쓴다 (예: 영상 합치기). 돌려준 파일은 읽기만 한다.
+     *
+     * @param workDir 저장소가 서버 밖(S3 등)이면 여기에 내려받는다. 서버 폴더면 복사하지 않고 원본 위치를 돌려준다
+     */
+    Path fetch(String key, Path workDir) throws IOException;
+
+    /** 서버가 만든 파일을 저장소로 옮긴다. 같은 이름이 있으면 바꾼다. 돌려주는 값은 save와 같다 */
+    String move(String key, Path file, String contentType) throws IOException;
+
+    /** folder 바로 아래에서 time보다 먼저 저장된 파일을 지운다. keepKey는 남긴다 */
+    void deleteOlderThan(String folder, Instant time, String keepKey) throws IOException;
 }

@@ -25,7 +25,9 @@
       "expo-font",
       "expo-notifications",
       "expo-secure-store",
-      "expo-video"
+      "expo-video",
+      "expo-sharing",
+      "expo-image"
     ]
   }
 }

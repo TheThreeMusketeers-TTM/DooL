@@ -41,6 +41,12 @@ export function pointAt(center, minute, radius) {
 /** 0시부터 센 분 → '7:05' */
 export const clipTime = (minute) => `${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, '0')}`
 
+/** 찍은 날 → '12.27' */
+export const clipDate = (clip) => shortDate(clip.createdAt)
+
+/** '2026-12-27...' → '12.27' */
+export const shortDate = (date) => date.slice(5, 10).replace('-', '.')
+
 /** 초 → '0:42' */
 export function clipLength(seconds) {
   const whole = Math.round(seconds)

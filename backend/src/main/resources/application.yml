@@ -43,6 +43,11 @@ storage:
   max-image-size: ${UPLOAD_MAX_IMAGE_SIZE:10MB}
   max-video-size: ${UPLOAD_MAX_VIDEO_SIZE:100MB}
 
+# 주간 몰아보기를 영상 하나로 합칠 때 쓰는 ffmpeg (DL-54). PATH에 있으면 그대로 두고, 아니면 실행 파일 위치를 넣는다
+# 없어도 서버는 켜지고 "릴스로 저장"만 503으로 막힌다
+timelapse:
+  ffmpeg-path: ${FFMPEG_PATH:ffmpeg}
+
 # 로그인 토큰(JWT). JWT_SECRET은 32자 이상. 기본값은 로컬 개발 전용이라 배포할 때는 반드시 환경 변수로 넣는다
 jwt:
   secret: ${JWT_SECRET:dool-local-dev-only-secret-key-0123456789}

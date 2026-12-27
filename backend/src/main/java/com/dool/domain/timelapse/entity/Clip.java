@@ -20,7 +20,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 타임랩스 클립. 영상 파일은 업로드 API(DL-50)로 먼저 올리고, 여기에는 주소와 실제 찍힌 길이만 저장한다.
- * 주간 몰아보기는 폰에서 클립을 이어 재생하므로 따로 합친 영상을 만들지 않는다.
+ * 주간 몰아보기는 폰에서 클립을 이어 재생한다. 앨범에 저장할 때만 합친 영상 파일을 만든다(WeeklyVideoService).
  */
 @Entity
 @Table(name = "clips", indexes = @Index(name = "idx_clips_couple_created_at", columnList = "couple_id, created_at"))
