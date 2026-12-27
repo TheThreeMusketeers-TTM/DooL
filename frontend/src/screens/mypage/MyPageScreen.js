@@ -1,6 +1,17 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { hasServer } from '../../api/client.js'
+import {
+  fetchMypageSummary,
+  fetchPetAlbum,
+  fetchQnaBookDetail,
+  fetchQnaBooks,
+  mypageErrorMessage,
+  saveQnaBookCover,
+  updateMyProfile,
+  withdrawAccount,
+} from '../../api/mypage.js'
 import { Text } from '../../components/AppText.js'
 import { PixelPet } from '../../components/pixel'
 import TabBar from '../../components/TabBar.js'
@@ -67,29 +78,121 @@ export default function MyPageScreen({
   const [petAlbumOpen, setPetAlbumOpen] = useState(false)
   const [notificationSettingsOpen, setNotificationSettingsOpen] = useState(false)
   const [withdrawOpen, setWithdrawOpen] = useState(false)
-  const [qnaBooks, setQnaBooks] = useState(() => createInitialQnaBooks())
+  const [qnaBooks, setQnaBooks] = useState(() => (hasServer ? [] : createInitialQnaBooks()))
+  const [booksLoading, setBooksLoading] = useState(false)
+  const [booksError, setBooksError] = useState(null)
+  const [serverPetAlbum, setServerPetAlbum] = useState(null)
+  const [petAlbumLoading, setPetAlbumLoading] = useState(false)
+  const [petAlbumError, setPetAlbumError] = useState(null)
   const [nicknameOverride, setNicknameOverride] = useState(null)
+  const [serverSummary, setServerSummary] = useState(null)
   const [toastMessage, setToastMessage] = useState(null)
 
-  const resolvedMe = useMemo(
-    () =>
-      !onUpdateProfile && nicknameOverride != null
-        ? { ...me, name: nicknameOverride }
-        : me,
-    [me, nicknameOverride, onUpdateProfile],
-  )
+  useEffect(() => {
+    if (visible === false) return
+    let active = true
+    fetchMypageSummary()
+      .then((summary) => {
+        if (active && summary) setServerSummary(summary)
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [visible])
 
-  const petAlbum = useMemo(() => createInitialPetAlbum(pet), [pet?.kind, pet?.name, pet?.accessory])
+  const loadQnaBooks = useCallback(async () => {
+    if (!hasServer) return
+    setBooksLoading(true)
+    setBooksError(null)
+    try {
+      const list = await fetchQnaBooks()
+      setQnaBooks(list)
+    } catch (e) {
+      setBooksError(mypageErrorMessage(e, '책장을 불러오지 못했어요.'))
+    } finally {
+      setBooksLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (bookshelfOpen && hasServer) {
+      loadQnaBooks()
+    }
+  }, [bookshelfOpen, loadQnaBooks])
+
+  const loadPetAlbum = useCallback(async () => {
+    if (!hasServer) return
+    setPetAlbumLoading(true)
+    setPetAlbumError(null)
+    try {
+      const album = await fetchPetAlbum(pet)
+      setServerPetAlbum(album)
+    } catch (e) {
+      setPetAlbumError(mypageErrorMessage(e, '펫 성장 앨범을 불러오지 못했어요.'))
+    } finally {
+      setPetAlbumLoading(false)
+    }
+  }, [pet])
+
+  useEffect(() => {
+    if (petAlbumOpen && hasServer) {
+      loadPetAlbum()
+    }
+  }, [petAlbumOpen, loadPetAlbum])
+
+  const resolvedMe = useMemo(() => {
+    const baseName =
+      !onUpdateProfile && nicknameOverride != null
+        ? nicknameOverride
+        : me?.name ?? serverSummary?.me?.nickname
+    return {
+      ...me,
+      ...(baseName ? { name: baseName } : {}),
+    }
+  }, [me, nicknameOverride, onUpdateProfile, serverSummary?.me?.nickname])
+
+  const resolvedPartner = useMemo(() => {
+    const partnerName = partner?.name ?? serverSummary?.partner?.nickname
+    return partnerName ? { ...partner, name: partnerName } : partner
+  }, [partner, serverSummary?.partner?.nickname])
+
+  const resolvedEmail = serverSummary?.me?.email ?? email
+  const resolvedSubscription = serverSummary?.subscription ?? subscription
+  const resolvedStartedOn = serverSummary?.couple?.startedOn ?? startedOn
+  const resolvedDdayTitle = serverSummary?.couple?.ddayTitle ?? ddayTitle
+  const resolvedCoins = serverSummary?.couple?.coins ?? coins
+
+  const mockPetAlbum = useMemo(
+    () => createInitialPetAlbum(pet),
+    [pet?.kind, pet?.name, pet?.accessory],
+  )
+  const petAlbum = serverPetAlbum ?? mockPetAlbum
   const petAlbumSummary = useMemo(() => summarizePetAlbum(petAlbum), [petAlbum])
 
-  const handleSaveProfile = (updated) => {
-    if (onUpdateProfile) {
-      onUpdateProfile(updated)
-    } else {
-      setNicknameOverride(updated.nickname)
+  const showToast = (message) => {
+    setToastMessage(message)
+    setTimeout(() => setToastMessage((cur) => (cur === message ? null : cur)), 2000)
+  }
+
+  const handleSaveProfile = async (updated) => {
+    try {
+      const saved = await updateMyProfile(updated)
+      const nextNickname = saved?.nickname ?? updated.nickname
+      setServerSummary((cur) =>
+        cur ? { ...cur, me: { ...cur.me, nickname: nextNickname } } : cur,
+      )
+      if (onUpdateProfile) {
+        onUpdateProfile({ nickname: nextNickname })
+      } else {
+        setNicknameOverride(nextNickname)
+      }
+      showToast('프로필을 저장했어요')
+    } catch (e) {
+      const err = new Error(e?.code || 'UNKNOWN')
+      err.userMessage = mypageErrorMessage(e, '애칭을 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      throw err
     }
-    setToastMessage('프로필을 저장했어요')
-    setTimeout(() => setToastMessage((cur) => (cur === '프로필을 저장했어요' ? null : cur)), 2000)
   }
 
   const handleOpenEditProfile = () => {
@@ -100,23 +203,46 @@ export default function MyPageScreen({
     setProfileEditOpen(true)
   }
 
-  const handleUpdateQnaBook = (updatedBook) => {
-    setQnaBooks((prev) =>
-      prev.map((book) => (book.id === updatedBook.id ? updatedBook : book)),
-    )
+  const handleLoadBookDetail = async (year) => {
+    if (!hasServer) return
+    try {
+      const detail = await fetchQnaBookDetail(year)
+      if (!detail) return
+      setQnaBooks((prev) =>
+        prev.map((book) => (book.year === year ? { ...book, ...detail } : book)),
+      )
+    } catch (e) {
+      const err = new Error(e?.code || 'UNKNOWN')
+      err.userMessage = mypageErrorMessage(e, '문답 내용을 불러오지 못했어요.')
+      throw err
+    }
+  }
+
+  const handleUpdateQnaBook = async (updatedBook, draft, originalBook) => {
+    try {
+      const saved = await saveQnaBookCover(originalBook ?? updatedBook, draft ?? updatedBook)
+      setQnaBooks((prev) =>
+        prev.map((book) => (book.id === saved.id ? saved : book)),
+      )
+      showToast('책 표지를 저장했어요')
+    } catch (e) {
+      const err = new Error(e?.code || 'UNKNOWN')
+      err.userMessage = mypageErrorMessage(e, '표지를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      throw err
+    }
   }
 
   const shelfSummary = useMemo(() => summarizeBookshelf(qnaBooks), [qnaBooks])
   const resolvedLibrarySummary = {
     ...librarySummary,
-    qnaBookCount: shelfSummary.totalBooks,
-    completedQnaCount: shelfSummary.totalAnswered,
-    currentYear: shelfSummary.latestYear,
-    petReachedStages: petAlbumSummary.reachedCount,
-    petTotalStages: petAlbumSummary.totalStages,
+    qnaBookCount: serverSummary?.librarySummary?.qnaBookCount ?? shelfSummary.totalBooks,
+    completedQnaCount: serverSummary?.librarySummary?.completedQnaCount ?? shelfSummary.totalAnswered,
+    currentYear: serverSummary?.librarySummary?.currentYear ?? shelfSummary.latestYear,
+    petReachedStages: serverSummary?.librarySummary?.petReachedStages ?? petAlbumSummary.reachedCount,
+    petTotalStages: serverSummary?.librarySummary?.petTotalStages ?? petAlbumSummary.totalStages,
   }
 
-  const defaultTitle = `${resolvedMe?.name || '나'} ♥ ${partner?.name || '연인'}`
+  const defaultTitle = `${resolvedMe?.name || '나'} ♥ ${resolvedPartner?.name || '연인'}`
 
   const handleOpenBookshelf = () => {
     if (onPressQnaBookshelf) {
@@ -156,6 +282,16 @@ export default function MyPageScreen({
       return
     }
     setNotificationSettingsOpen(true)
+  }
+
+  const handleCompleteWithdraw = async (confirmText) => {
+    try {
+      await withdrawAccount(confirmText)
+    } catch (e) {
+      const err = new Error(e?.code || 'UNKNOWN')
+      err.userMessage = mypageErrorMessage(e, '탈퇴 처리를 완료하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      throw err
+    }
   }
 
   const handleOpenAccountDanger = () => {
@@ -250,7 +386,7 @@ export default function MyPageScreen({
     <View style={[styles.root, showTopBar && { paddingTop: insets.top }]}>
       {showTopBar && (
         <TopBar
-          coins={coins}
+          coins={resolvedCoins}
           hasUnread={hasUnread}
           onPressCoin={onPressCoin ?? fallbackAction('상점')}
           onPressBuyCoin={onPressBuyCoin ?? fallbackAction('코인 충전')}
@@ -276,18 +412,18 @@ export default function MyPageScreen({
           {/* 1. 내 프로필 및 커플 정보 (5-1-1) */}
           <ProfileCoupleCard
             me={resolvedMe}
-            partner={partner}
-            startedOn={startedOn}
-            ddayTitle={ddayTitle}
-            email={email}
-            subscription={subscription}
+            partner={resolvedPartner}
+            startedOn={resolvedStartedOn}
+            ddayTitle={resolvedDdayTitle}
+            email={resolvedEmail}
+            subscription={resolvedSubscription}
             onPressEditProfile={handleOpenEditProfile}
             onPressDday={handleOpenDday}
             onPressDecor={handleOpenDecor}
           />
 
           {/* 2. DooL Pro (커플 패스) 안내 영역 공간 */}
-          <DoolProBannerCard subscription={subscription} />
+          <DoolProBannerCard subscription={resolvedSubscription} />
 
           {/* 3. 1년 서재 섹션 (5-2) */}
           <View style={styles.section}>
@@ -403,7 +539,7 @@ export default function MyPageScreen({
       <ProfileEditModal
         visible={profileEditOpen}
         me={resolvedMe}
-        email={email}
+        email={resolvedEmail}
         onSave={handleSaveProfile}
         onPressOpenDecor={() => {
           setProfileEditOpen(false)
@@ -418,12 +554,19 @@ export default function MyPageScreen({
       <QnaBookshelfModal
         visible={bookshelfOpen}
         books={qnaBooks}
+        loading={booksLoading}
+        error={booksError}
+        onRetry={loadQnaBooks}
+        onLoadBookDetail={hasServer ? handleLoadBookDetail : undefined}
         onUpdateBook={handleUpdateQnaBook}
         onClose={() => setBookshelfOpen(false)}
       />
       <PetGrowthAlbumModal
         visible={petAlbumOpen}
         album={petAlbum}
+        loading={petAlbumLoading}
+        error={petAlbumError}
+        onRetry={loadPetAlbum}
         onClose={() => setPetAlbumOpen(false)}
       />
       <DecorScreen
@@ -454,11 +597,12 @@ export default function MyPageScreen({
       <AccountWithdrawModal
         visible={withdrawOpen}
         me={resolvedMe}
-        partner={partner}
+        partner={resolvedPartner}
         pet={pet}
-        startedOn={startedOn}
+        startedOn={resolvedStartedOn}
         completedQnaCount={resolvedLibrarySummary.completedQnaCount}
-        coins={coins}
+        coins={resolvedCoins}
+        onCompleteWithdraw={handleCompleteWithdraw}
         onFinishWithdraw={() => {
           setWithdrawOpen(false)
           onWithdraw?.()

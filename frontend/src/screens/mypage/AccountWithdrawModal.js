@@ -46,18 +46,23 @@ export default function AccountWithdrawModal({
   const [step, setStep] = useState(1) // 1 | 2 | 'done'
   const [checkedMap, setCheckedMap] = useState(INITIAL_CHECKS)
   const [confirmText, setConfirmText] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [submitError, setSubmitError] = useState(null)
 
   useEffect(() => {
     if (!visible) return
     setStep(1)
     setCheckedMap(INITIAL_CHECKS)
     setConfirmText('')
+    setSubmitting(false)
+    setSubmitError(null)
   }, [visible])
 
   const partnerName = partner?.name || '연인'
   const myName = me?.name || '나'
   const days = startedOn ? ddayCount(startedOn) : null
   const { ok, phraseMatched } = canConfirmWithdraw({ checkedMap, confirmText })
+  const canSubmit = ok && !submitting
   const hasTyped = confirmText.trim().length > 0
 
   const handleToggleCheck = (key) => {
@@ -84,10 +89,18 @@ export default function AccountWithdrawModal({
     onClose?.()
   }
 
-  const handleConfirmWithdraw = () => {
-    if (!ok) return
-    onCompleteWithdraw?.()
-    setStep('done')
+  const handleConfirmWithdraw = async () => {
+    if (!canSubmit) return
+    setSubmitting(true)
+    setSubmitError(null)
+    try {
+      await onCompleteWithdraw?.(confirmText.trim())
+      setStep('done')
+    } catch (e) {
+      setSubmitError(e?.userMessage || '탈퇴 처리를 완료하지 못했어요. 잠시 후 다시 시도해 주세요.')
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -319,13 +332,15 @@ export default function AccountWithdrawModal({
                     "{WITHDRAW_CONFIRM_PHRASE}"를 정확히 입력해 주세요.
                   </Text>
                 ) : null}
+                {submitError ? <Text style={styles.matchErrorText}>{submitError}</Text> : null}
               </View>
             </ScrollView>
 
             <View style={[styles.footerRow, { paddingBottom: Math.max(insets.bottom, 14) + 8 }]}>
               <Pressable
                 onPress={() => setStep(1)}
-                style={({ pressed }) => [styles.prevBtn, pressed && styles.pressed]}
+                disabled={submitting}
+                style={({ pressed }) => [styles.prevBtn, pressed && !submitting && styles.pressed]}
                 accessibilityRole="button"
                 accessibilityLabel="이전으로"
               >
@@ -333,11 +348,11 @@ export default function AccountWithdrawModal({
               </Pressable>
               <Pressable
                 onPress={handleConfirmWithdraw}
-                disabled={!ok}
+                disabled={!canSubmit}
                 style={({ pressed }) => [
                   styles.finalWithdrawBtn,
-                  !ok && styles.finalWithdrawBtnDisabled,
-                  pressed && ok && styles.pressed,
+                  !canSubmit && styles.finalWithdrawBtnDisabled,
+                  pressed && canSubmit && styles.pressed,
                 ]}
                 accessibilityRole="button"
                 accessibilityLabel="연결 해제 및 탈퇴하기"
@@ -345,10 +360,10 @@ export default function AccountWithdrawModal({
                 <Text
                   style={[
                     styles.finalWithdrawBtnText,
-                    !ok && styles.finalWithdrawBtnTextDisabled,
+                    !canSubmit && styles.finalWithdrawBtnTextDisabled,
                   ]}
                 >
-                  연결 해제 및 탈퇴하기
+                  {submitting ? '처리 중...' : '연결 해제 및 탈퇴하기'}
                 </Text>
               </Pressable>
             </View>
