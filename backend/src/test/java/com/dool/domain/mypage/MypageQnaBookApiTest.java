@@ -124,8 +124,8 @@ class MypageQnaBookApiTest {
                 .andExpect(jsonPath("$[0].year").value(2026))
                 .andExpect(jsonPath("$[0].status").value("ACTIVE"))
                 .andExpect(jsonPath("$[0].completedCount").value(1))
-                .andExpect(jsonPath("$[0].availableMonths[0]").value(8))
-                .andExpect(jsonPath("$[0].availableMonths[1]").value(4))
+                .andExpect(jsonPath("$[0].availableMonths[0]").value(4))
+                .andExpect(jsonPath("$[0].availableMonths[1]").value(8))
                 .andExpect(jsonPath("$[0].previewEntries.length()").value(2))
                 .andExpect(jsonPath("$[1].year").value(2025))
                 .andExpect(jsonPath("$[1].status").value("ARCHIVED"))
@@ -159,23 +159,23 @@ class MypageQnaBookApiTest {
                 CoupleQuestion.of(couple, q2, 11, LocalDate.of(2026, 8, 20)));
         answerRepository.save(Answer.of(cqAug, junho, "김치찌개", null, NOW.minusMonths(4)));
 
-        // 전체 조회
+        // 전체 조회 (오름차순: 4월 Q.10 → 8월 Q.11)
         mockMvc.perform(get("/api/mypage/qna-books/2026")
                         .header("Authorization", bearer(minji)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.year").value(2026))
                 .andExpect(jsonPath("$.entries.length()").value(2))
-                .andExpect(jsonPath("$.entries[0].no").value(11))
-                .andExpect(jsonPath("$.entries[0].bothAnswered").value(false))
-                .andExpect(jsonPath("$.entries[0].partnerAnswered").value(true))
-                .andExpect(jsonPath("$.entries[0].partnerAnswer").doesNotExist())
-                .andExpect(jsonPath("$.entries[1].no").value(10))
-                .andExpect(jsonPath("$.entries[1].bothAnswered").value(true))
-                .andExpect(jsonPath("$.entries[1].myAnswer.content").value("제주도!"))
-                .andExpect(jsonPath("$.entries[1].partnerAnswer.content").value("강릉 바다!"))
-                .andExpect(jsonPath("$.entries[1].replies.length()").value(2))
-                .andExpect(jsonPath("$.entries[1].replies[0].content").value("강릉도 너무 좋지 ㅎㅎ"))
-                .andExpect(jsonPath("$.entries[1].replies[0].mine").value(true));
+                .andExpect(jsonPath("$.entries[0].no").value(10))
+                .andExpect(jsonPath("$.entries[0].bothAnswered").value(true))
+                .andExpect(jsonPath("$.entries[0].myAnswer.content").value("제주도!"))
+                .andExpect(jsonPath("$.entries[0].partnerAnswer.content").value("강릉 바다!"))
+                .andExpect(jsonPath("$.entries[0].replies.length()").value(2))
+                .andExpect(jsonPath("$.entries[0].replies[0].content").value("강릉도 너무 좋지 ㅎㅎ"))
+                .andExpect(jsonPath("$.entries[0].replies[0].mine").value(true))
+                .andExpect(jsonPath("$.entries[1].no").value(11))
+                .andExpect(jsonPath("$.entries[1].bothAnswered").value(false))
+                .andExpect(jsonPath("$.entries[1].partnerAnswered").value(true))
+                .andExpect(jsonPath("$.entries[1].partnerAnswer").doesNotExist());
 
         // 4월만 월별 필터 조회
         mockMvc.perform(get("/api/mypage/qna-books/2026")
