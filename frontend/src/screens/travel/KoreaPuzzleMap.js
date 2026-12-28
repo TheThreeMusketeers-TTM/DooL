@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import Svg, {
   ClipPath,
   Defs,
@@ -42,10 +42,40 @@ const COMPACT_LABEL_CODES = new Set([
   'DOKDO',
 ])
 
+const GRASS_HELP_DESCRIPTIONS = {
+  0: '아직 방문하지 않은 지역',
+  1: '첫 발자취를 남긴 지역',
+  2: '여러 번 함께 찾은 지역',
+  3: '자주 다녀온 단골 여행지',
+  4: '우리만의 최애 여행지',
+}
+
+const PHOTO_HELP_ITEMS = [
+  {
+    key: 'visited',
+    label: '대표 사진 · 방문',
+    desc: '방문한 지역은 대표 사진으로 채워져요 (사진이 없으면 연보라색)',
+    swatchStyle: { backgroundColor: TRAVEL_COLORS.visitedFill, borderColor: TRAVEL_COLORS.primaryBorder },
+  },
+  {
+    key: 'unvisited',
+    label: '미방문',
+    desc: '아직 여행 기록이 없는 지역이에요',
+    swatchStyle: { backgroundColor: TRAVEL_COLORS.unvisitedFill, borderColor: TRAVEL_COLORS.unvisitedStroke },
+  },
+  {
+    key: 'selected',
+    label: '선택됨',
+    desc: '현재 선택한 지역에 진한 테두리가 표시돼요',
+    swatchStyle: { backgroundColor: TRAVEL_COLORS.primarySoft, borderColor: TRAVEL_COLORS.selectedStroke, borderWidth: 1.8 },
+  },
+]
+
 /**
- * 대한민국 17개 행정구역(시/도) 도트 퍼즐 맵 (DL-61, DL-62).
+ * 대한민국 17개 행정구역(시/도) 도트 퍼즐 맵 (DL-61, DL-62, DL-107).
  * - 포토 뷰: 방문한 시/도 퍼즐 영역 안에 해당 지역의 대표 사진을 ClipPath로 렌더링 (로딩 실패 시 안전 폴백)
  * - 잔디 뷰: 방문 횟수(0 / 1~2 / 3~5 / 6~9 / 10+)에 따른 GitHub 잔디 스타일 5단계 보라 그라데이션
+ * - 도움말(?): 제목 옆 ? 버튼으로 현재 뷰 모드의 범례와 사용 안내 팝업을 표시한다
  */
 export default function KoreaPuzzleMap({
   viewMode = 'photo',
@@ -56,6 +86,7 @@ export default function KoreaPuzzleMap({
 }) {
   // 사진 로딩 실패 시 깨진 이미지 대신 안전하게 기본 방문 배경으로 폴백한다
   const [failedUrls, setFailedUrls] = useState({})
+  const [helpOpen, setHelpOpen] = useState(false)
 
   // 대표 사진 URL이 바뀌면 실패 상태를 자연스럽게 다시 시도할 수 있게 URL 키로 관리한다
   const markUrlFailed = (url) => {
@@ -68,10 +99,21 @@ export default function KoreaPuzzleMap({
 
   return (
     <View style={styles.card}>
-      {/* 상단 제목 + 포토 뷰 / 잔디 뷰 세그먼트 토글 */}
+      {/* 상단 제목 + ? 도움말 버튼 + 포토 뷰 / 잔디 뷰 세그먼트 토글 */}
       <View style={styles.cardHeader}>
         <View style={styles.titleBlock}>
-          <Text style={styles.cardTitle}>대한민국 발자취 지도</Text>
+          <View style={styles.titleRow}>
+            <Text style={styles.cardTitle}>대한민국 발자취 지도</Text>
+            <Pressable
+              onPress={() => setHelpOpen(true)}
+              hitSlop={10}
+              style={({ pressed }) => [styles.helpBtn, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel={`${isPhotoMode ? '포토 뷰' : '잔디 뷰'} 도움말 보기`}
+            >
+              <Text style={styles.helpBtnText}>?</Text>
+            </Pressable>
+          </View>
           <Text style={styles.cardHint}>
             {isPhotoMode ? '지역별 대표 사진으로 채워져요' : '방문할수록 보라색이 진해져요'}
           </Text>
@@ -283,46 +325,7 @@ export default function KoreaPuzzleMap({
         </Svg>
       </View>
 
-      {/* 뷰 모드별 하단 범례 */}
-      {isPhotoMode ? (
-        <View style={styles.legendRow}>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendSwatch, { backgroundColor: TRAVEL_COLORS.visitedFill, borderColor: TRAVEL_COLORS.primaryBorder }]} />
-            <Text style={styles.legendText}>대표 사진 · 방문</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendSwatch, { backgroundColor: TRAVEL_COLORS.unvisitedFill, borderColor: TRAVEL_COLORS.unvisitedStroke }]} />
-            <Text style={styles.legendText}>미방문</Text>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.legendSwatch, { backgroundColor: TRAVEL_COLORS.primarySoft, borderColor: TRAVEL_COLORS.selectedStroke, borderWidth: 1.8 }]} />
-            <Text style={styles.legendText}>선택됨</Text>
-          </View>
-        </View>
-      ) : (
-        <View style={styles.grassLegendWrap}>
-          <Text style={styles.grassEndText}>적음</Text>
-          <View style={styles.grassSwatches}>
-            {GRASS_LEVELS.map((step) => (
-              <View key={step.level} style={styles.grassStepItem}>
-                <View
-                  style={[
-                    styles.grassSwatch,
-                    {
-                      backgroundColor: step.fill,
-                      borderColor: step.level === 0 ? TRAVEL_COLORS.unvisitedStroke : 'rgba(91,73,163,0.18)',
-                    },
-                  ]}
-                />
-                <Text style={styles.grassStepLabel}>{step.label}</Text>
-              </View>
-            ))}
-          </View>
-          <Text style={styles.grassEndText}>많음</Text>
-        </View>
-      )}
-
-      {/* 작은 광역시도 쉽게 고를 수 있는 17개 시·도 퀵 선택 바 */}
+      {/* 작은 광역시도 쉽게 고를 수 있는 19개 지역 퀵 선택 바 */}
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -362,6 +365,91 @@ export default function KoreaPuzzleMap({
           )
         })}
       </ScrollView>
+
+      {/* 뷰 모드별 범례 · 사용 안내 팝업 (DL-107) */}
+      <Modal
+        visible={helpOpen}
+        transparent
+        animationType="fade"
+        statusBarTranslucent
+        onRequestClose={() => setHelpOpen(false)}
+      >
+        <View style={styles.helpBackdrop}>
+          <Pressable
+            style={styles.helpBackdropTap}
+            onPress={() => setHelpOpen(false)}
+            accessibilityLabel="지도 도움말 닫기"
+          />
+          <View style={styles.helpDialog} accessibilityViewIsModal>
+            <View style={styles.helpTitleWrap}>
+              <View style={styles.helpBadge}>
+                <Text style={styles.helpBadgeText}>{isPhotoMode ? '포토 뷰' : '잔디 뷰'}</Text>
+              </View>
+              <Text style={styles.helpTitle}>
+                {isPhotoMode ? '포토 뷰 보는 법' : '잔디 뷰 색상 안내'}
+              </Text>
+            </View>
+
+            <Text style={styles.helpSubtitle}>
+              {isPhotoMode
+                ? '다녀온 지역의 대표 사진으로 대한민국 지도를 채워요.'
+                : '방문 기록이 쌓일수록 보라색이 5단계로 진해져요.'}
+            </Text>
+
+            <View style={styles.helpList}>
+              {isPhotoMode
+                ? PHOTO_HELP_ITEMS.map((item) => (
+                    <View key={item.key} style={styles.helpItemRow}>
+                      <View style={[styles.helpSwatch, item.swatchStyle]} />
+                      <View style={styles.helpItemTextWrap}>
+                        <Text style={styles.helpItemLabel}>{item.label}</Text>
+                        <Text style={styles.helpItemDesc}>{item.desc}</Text>
+                      </View>
+                    </View>
+                  ))
+                : GRASS_LEVELS.map((step) => (
+                    <View key={step.level} style={styles.helpItemRow}>
+                      <View
+                        style={[
+                          styles.helpSwatch,
+                          {
+                            backgroundColor: step.fill,
+                            borderColor:
+                              step.level === 0 ? TRAVEL_COLORS.unvisitedStroke : 'rgba(91,73,163,0.22)',
+                          },
+                        ]}
+                      />
+                      <View style={styles.helpItemTextWrap}>
+                        <Text style={styles.helpItemLabel}>
+                          {step.level === 4 ? '10회 이상' : step.label}
+                        </Text>
+                        <Text style={styles.helpItemDesc}>
+                          {GRASS_HELP_DESCRIPTIONS[step.level]}
+                        </Text>
+                      </View>
+                    </View>
+                  ))}
+            </View>
+
+            <View style={styles.helpTipBox}>
+              <Text style={styles.helpTipText}>
+                {isPhotoMode
+                  ? 'TIP · 지역을 고른 뒤 아래 카드의 "대표 사진 변경"에서 지도에 보일 사진을 바꿀 수 있어요.'
+                  : 'TIP · 지역을 한 번 누르면 요약 카드, 한 번 더 누르면 해당 지역 기록 목록이 열려요.'}
+              </Text>
+            </View>
+
+            <Pressable
+              onPress={() => setHelpOpen(false)}
+              style={({ pressed }) => [styles.helpConfirmBtn, pressed && styles.pressed]}
+              accessibilityRole="button"
+              accessibilityLabel="확인"
+            >
+              <Text style={styles.helpConfirmText}>확인</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   )
 }
@@ -385,9 +473,29 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   cardTitle: {
     fontSize: 13,
     color: colors.text,
+  },
+  helpBtn: {
+    width: 19,
+    height: 19,
+    borderRadius: 10,
+    backgroundColor: TRAVEL_COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: TRAVEL_COLORS.primaryBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  helpBtnText: {
+    fontSize: 11,
+    color: TRAVEL_COLORS.primaryDark,
+    lineHeight: 13,
   },
   cardHint: {
     fontSize: 10,
@@ -428,59 +536,6 @@ const styles = StyleSheet.create({
   svg: {
     flex: 1,
   },
-  legendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 14,
-    marginTop: 10,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  legendSwatch: {
-    width: 11,
-    height: 11,
-    borderRadius: 3,
-    borderWidth: 1,
-  },
-  legendText: {
-    fontSize: 11,
-    color: TRAVEL_COLORS.textMuted,
-  },
-  grassLegendWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    marginTop: 10,
-  },
-  grassSwatches: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  grassStepItem: {
-    alignItems: 'center',
-    gap: 3,
-  },
-  grassSwatch: {
-    width: 16,
-    height: 12,
-    borderRadius: 3,
-    borderWidth: 1,
-  },
-  grassStepLabel: {
-    fontSize: 9,
-    color: TRAVEL_COLORS.textMuted,
-  },
-  grassEndText: {
-    fontSize: 10,
-    color: TRAVEL_COLORS.textMuted,
-    marginBottom: 12,
-  },
   chipRow: {
     paddingTop: 12,
     gap: 6,
@@ -518,5 +573,112 @@ const styles = StyleSheet.create({
   },
   pressed: {
     opacity: 0.78,
+  },
+  helpBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(26, 22, 38, 0.54)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  helpBackdropTap: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+  },
+  helpDialog: {
+    width: '100%',
+    maxWidth: 332,
+    backgroundColor: TRAVEL_COLORS.card,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: TRAVEL_COLORS.border,
+    padding: 18,
+    gap: 12,
+    elevation: 10,
+  },
+  helpTitleWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  helpBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+    backgroundColor: TRAVEL_COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: TRAVEL_COLORS.primaryBorder,
+  },
+  helpBadgeText: {
+    fontSize: 10,
+    color: TRAVEL_COLORS.primaryDark,
+  },
+  helpTitle: {
+    fontSize: 14,
+    color: colors.text,
+  },
+  helpSubtitle: {
+    fontSize: 11.5,
+    lineHeight: 17,
+    color: TRAVEL_COLORS.textMuted,
+  },
+  helpList: {
+    gap: 8,
+  },
+  helpItemRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 6,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    backgroundColor: TRAVEL_COLORS.bg,
+    borderWidth: 1,
+    borderColor: TRAVEL_COLORS.border,
+  },
+  helpSwatch: {
+    width: 22,
+    height: 16,
+    borderRadius: 4,
+    borderWidth: 1,
+  },
+  helpItemTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  helpItemLabel: {
+    fontSize: 12,
+    color: colors.text,
+  },
+  helpItemDesc: {
+    fontSize: 10.5,
+    lineHeight: 15,
+    color: TRAVEL_COLORS.textMuted,
+  },
+  helpTipBox: {
+    paddingVertical: 9,
+    paddingHorizontal: 11,
+    borderRadius: 10,
+    backgroundColor: TRAVEL_COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: TRAVEL_COLORS.primaryBorder,
+  },
+  helpTipText: {
+    fontSize: 10.5,
+    lineHeight: 16,
+    color: TRAVEL_COLORS.primaryDark,
+  },
+  helpConfirmBtn: {
+    paddingVertical: 11,
+    borderRadius: 12,
+    backgroundColor: TRAVEL_COLORS.primary,
+    alignItems: 'center',
+  },
+  helpConfirmText: {
+    fontSize: 12.5,
+    color: colors.white,
   },
 })
