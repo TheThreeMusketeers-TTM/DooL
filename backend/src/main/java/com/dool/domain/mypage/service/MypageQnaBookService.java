@@ -107,6 +107,7 @@ public class MypageQnaBookService {
                 .stream()
                 .filter(cq -> cq.getDate().getYear() == year)
                 .filter(cq -> !answersByQuestion.getOrDefault(cq.getId(), List.of()).isEmpty())
+                .sorted(Comparator.comparing(CoupleQuestion::getDate).thenComparingInt(CoupleQuestion::getNo))
                 .toList();
         QnaBookCover cover = qnaBookCoverRepository.findByCoupleIdAndBookYear(couple.getId(), year).orElse(null);
 
@@ -180,6 +181,7 @@ public class MypageQnaBookService {
                 .stream()
                 .filter(cq -> cq.getDate().getYear() == year)
                 .filter(cq -> !answersByQuestion.getOrDefault(cq.getId(), List.of()).isEmpty())
+                .sorted(Comparator.comparing(CoupleQuestion::getDate).thenComparingInt(CoupleQuestion::getNo))
                 .toList();
 
         return toSummary(year, currentYear, yearQuestions, answersByQuestion, cover);
@@ -313,10 +315,11 @@ public class MypageQnaBookService {
         List<Integer> availableMonths = yearQuestions.stream()
                 .map(cq -> cq.getDate().getMonthValue())
                 .distinct()
-                .sorted(Comparator.reverseOrder())
+                .sorted()
                 .toList();
 
         List<PreviewEntry> previews = yearQuestions.stream()
+                .sorted(Comparator.comparing(CoupleQuestion::getDate).thenComparingInt(CoupleQuestion::getNo).reversed())
                 .limit(PREVIEW_LIMIT)
                 .map(cq -> new PreviewEntry(
                         cq.getId(),

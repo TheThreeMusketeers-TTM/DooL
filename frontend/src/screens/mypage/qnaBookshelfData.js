@@ -100,21 +100,31 @@ export function getEntryMonth(entry) {
   return Number.isInteger(month) && month >= 1 && month <= 12 ? month : null
 }
 
-/** 책에 담긴 문답들이 존재하는 월 목록을 최신 월(내림차순) 순으로 반환한다 */
+/** 책에 담긴 문답들이 존재하는 월 목록을 오래된 월(오름차순, 1월 → 12월) 순으로 반환한다 */
 export function getAvailableMonths(entries = []) {
   const monthSet = new Set()
   for (const entry of entries) {
     const m = getEntryMonth(entry)
     if (m != null) monthSet.add(m)
   }
-  return [...monthSet].sort((a, b) => b - a)
+  return [...monthSet].sort((a, b) => a - b)
 }
 
-/** 특정 월(null이면 전체)의 문답만 최신순으로 필터링한다 */
+/** 문답 목록을 날짜·질문 번호 오름차순(오래된 순)으로 정렬한다 */
+export function sortEntriesAscending(entries = []) {
+  const list = Array.isArray(entries) ? [...entries] : []
+  return list.sort((a, b) => {
+    const dateCmp = String(a?.date ?? '').localeCompare(String(b?.date ?? ''))
+    if (dateCmp !== 0) return dateCmp
+    return (Number(a?.no) || 0) - (Number(b?.no) || 0)
+  })
+}
+
+/** 특정 월(null이면 전체)의 문답만 오름차순(오래된 순)으로 필터링한다 */
 export function filterEntriesByMonth(entries = [], month = null) {
-  const list = Array.isArray(entries) ? entries : []
-  if (month == null) return list
-  return list.filter((entry) => getEntryMonth(entry) === month)
+  const sorted = sortEntriesAscending(entries)
+  if (month == null) return sorted
+  return sorted.filter((entry) => getEntryMonth(entry) === month)
 }
 
 /** 책 표지 수정값 검증 및 정규화 (DL-79) */
