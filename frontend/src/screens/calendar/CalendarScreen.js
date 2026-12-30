@@ -6,6 +6,7 @@ import {
   createCalendarEvent as createCalendarEventApi,
   fetchMonthlyEvents,
   resetCalendarUserCache,
+  updateCalendarEvent as updateCalendarEventApi,
 } from '../../api/calendar.js'
 import { hasServer } from '../../api/client.js'
 import { Text } from '../../components/AppText.js'
@@ -169,7 +170,16 @@ export default function CalendarScreen({
   const handleSubmitEvent = async (draft) => {
     if (editingEvent) {
       if (!canEditCalendarEvent(editingEvent)) return
-      const updated = await updateCalendarEvent(editingEvent, draft)
+      let updated
+      try {
+        updated = hasServer && !initialEvents
+          ? await updateCalendarEventApi(editingEvent.id, draft)
+          : await updateCalendarEvent(editingEvent, draft)
+      } catch (e) {
+        const err = new Error(calendarErrorMessage(e, '일정을 수정하지 못했어요.'))
+        err.userMessage = err.message
+        throw err
+      }
       const target = parseDateString(updated.eventDate)
       setEvents((cur) => cur.map((item) => (item.id === updated.id ? updated : item)))
       setViewYear(target.year)

@@ -94,6 +94,19 @@ export async function createCalendarEvent(draft) {
   return adaptCalendarEvent(dto, myUserId)
 }
 
+/**
+ * 공유 캘린더 일정 수정 (PATCH /api/calendar/events/{eventId}).
+ * 서버 주소가 없으면 null을 반환해 목 데이터 동작으로 폴백한다.
+ */
+export async function updateCalendarEvent(eventId, draft) {
+  if (!hasServer) return null
+  const [myUserId, dto] = await Promise.all([
+    resolveMyUserId(),
+    request('PATCH', `/api/calendar/events/${encodeURIComponent(eventId)}`, toCalendarEventPayload(draft)),
+  ])
+  return adaptCalendarEvent(dto, myUserId)
+}
+
 /** 캘린더 API 오류 코드를 쉬운 한국어 문구로 바꾼다 */
 export function calendarErrorMessage(
   error,
