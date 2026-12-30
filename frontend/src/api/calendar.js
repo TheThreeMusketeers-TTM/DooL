@@ -107,6 +107,16 @@ export async function updateCalendarEvent(eventId, draft) {
   return adaptCalendarEvent(dto, myUserId)
 }
 
+/**
+ * 공유 캘린더 일정 삭제 (DELETE /api/calendar/events/{eventId}).
+ * 서버 주소가 없으면 false를 반환해 목 데이터 동작으로 폴백한다.
+ */
+export async function deleteCalendarEvent(eventId) {
+  if (!hasServer) return false
+  await request('DELETE', `/api/calendar/events/${encodeURIComponent(eventId)}`)
+  return true
+}
+
 /** 캘린더 API 오류 코드를 쉬운 한국어 문구로 바꾼다 */
 export function calendarErrorMessage(
   error,

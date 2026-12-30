@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
   calendarErrorMessage,
   createCalendarEvent as createCalendarEventApi,
+  deleteCalendarEvent as deleteCalendarEventApi,
   fetchMonthlyEvents,
   resetCalendarUserCache,
   updateCalendarEvent as updateCalendarEventApi,
@@ -209,7 +210,17 @@ export default function CalendarScreen({
 
   const handleDeleteEvent = async (targetEvent) => {
     if (!canEditCalendarEvent(targetEvent)) return
-    await deleteCalendarEvent(targetEvent.id)
+    try {
+      if (hasServer && !initialEvents) {
+        await deleteCalendarEventApi(targetEvent.id)
+      } else {
+        await deleteCalendarEvent(targetEvent.id)
+      }
+    } catch (e) {
+      const err = new Error(calendarErrorMessage(e, '일정을 삭제하지 못했어요.'))
+      err.userMessage = err.message
+      throw err
+    }
     setEvents((cur) => cur.filter((item) => item.id !== targetEvent.id))
     closeForm()
   }
