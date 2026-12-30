@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.dool.domain.couple.entity.Couple;
 import com.dool.domain.couple.repository.CoupleRepository;
+import com.dool.domain.pet.entity.PastPet;
 import com.dool.domain.pet.entity.Pet;
 import com.dool.domain.pet.entity.PetAction;
 import com.dool.domain.pet.entity.PetLog;
@@ -324,6 +325,20 @@ class PetCareApiTest {
                 .andExpect(jsonPath("$.companions[0].name").value("둘째"))
                 .andExpect(jsonPath("$.companions[1].name").value("셋째"));
         assertThat(pastPetRepository.findByCoupleIdOrderByIdDesc(pet.getCouple().getId())).hasSize(3);
+    }
+
+    @Test
+    void 새_알은_함께_사는_펫과_다른_종이다() throws Exception {
+        fillRoom();
+        // 무작위라 여러 번 받아서 확인한다
+        for (int i = 0; i < 30; i++) {
+            growTo(5, 0, 0);
+            adopt(minji, "{\"releaseCurrent\":true}").andExpect(status().isOk());
+
+            assertThat(pastPetRepository.findByCoupleIdAndInRoomTrueOrderByIdAsc(pet.getCouple().getId()))
+                    .extracting(PastPet::getSpecies)
+                    .doesNotContain(pet.getSpecies());
+        }
     }
 
     @Test

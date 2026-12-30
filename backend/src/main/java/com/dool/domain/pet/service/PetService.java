@@ -24,8 +24,11 @@ import com.dool.global.error.ErrorCode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Collectors;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -117,7 +120,12 @@ public class PetService {
         }
         releaseForRoom(pet.getCouple().getId(), request);
         eventPublisher.publishEvent(new PetRetiringEvent(pet.getId(), !request.releasesCurrent()));
-        pet.restartAsEgg(randomSpecies(), LocalDateTime.now(clock));
+        // 방에 함께 사는 펫과 다른 종이 나오게 한다
+        Set<PetSpecies> living = pastPetRepository.findByCoupleIdAndInRoomTrueOrderByIdAsc(pet.getCouple().getId())
+                .stream()
+                .map(PastPet::getSpecies)
+                .collect(Collectors.toSet());
+        pet.restartAsEgg(randomSpecies(living), LocalDateTime.now(clock));
         return responseOf(pet, userId);
     }
 
@@ -226,11 +234,13 @@ public class PetService {
     }
 
     private Pet createEgg(Couple couple) {
-        return petRepository.save(Pet.egg(couple, randomSpecies(), LocalDateTime.now(clock)));
+        return petRepository.save(Pet.egg(couple, randomSpecies(Set.of()), LocalDateTime.now(clock)));
     }
 
-    private PetSpecies randomSpecies() {
-        PetSpecies[] all = PetSpecies.values();
-        return all[ThreadLocalRandom.current().nextInt(all.length)];
+    private PetSpecies randomSpecies(Set<PetSpecies> exclude) {
+        List<PetSpecies> candidates = Arrays.stream(PetSpecies.values())
+                .filter(s -> !exclude.contains(s))
+                .toList();
+        return candidates.get(ThreadLocalRandom.current().nextInt(candidates.size()));
     }
 }
