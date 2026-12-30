@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
 import { formatShortDate, formatVisitRange } from '../../utils/koreaMap.js'
 import { TRAVEL_COLORS } from './travelMock.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 /**
  * 포토 뷰 지역 대표 사진 변경 피커 모달 (DL-65).
@@ -52,7 +53,7 @@ export default function CoverPhotoPickerModal({
     try {
       await onSelectSave?.(region.code, selectedPhoto.id)
     } catch {
-      Alert.alert('대표 사진을 변경하지 못했어요', '잠시 후 다시 시도해 주세요.')
+      showDialog('대표 사진을 변경하지 못했어요', '잠시 후 다시 시도해 주세요.')
     } finally {
       savingRef.current = false
       setSaving(false)
@@ -245,6 +246,7 @@ export default function CoverPhotoPickerModal({
           )}
         </View>
       </View>
+      <DialogHost />
     </Modal>
   )
 }

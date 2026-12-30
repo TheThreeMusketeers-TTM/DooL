@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, FlatList, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { FlatList, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import LineIcon from '../../components/icons/LineIcon.js'
@@ -7,6 +7,7 @@ import { colors } from '../../theme/colors.js'
 import { deleteNotifications, fetchNotifications, readAllNotifications, readNotification } from '../../api/notifications.js'
 import NoticeRow from './NoticeRow.js'
 import NotificationSettings from './NotificationSettings.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 const TABS = [
   { key: 'all', label: '전체', empty: '아직 알림이 없어요' },
@@ -111,7 +112,7 @@ export default function NotificationScreen({ visible, onUnread, onOpen, onClose 
   const toggle = (id) => setPicked((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]))
 
   const remove = () => {
-    Alert.alert('알림 삭제', `${picked.length}개를 삭제할까요? 되돌릴 수 없어요`, [
+    showDialog('알림 삭제', `${picked.length}개를 삭제할까요? 되돌릴 수 없어요`, [
       { text: '취소', style: 'cancel' },
       {
         text: '삭제',
@@ -119,7 +120,7 @@ export default function NotificationScreen({ visible, onUnread, onOpen, onClose 
         onPress: () =>
           deleteNotifications(picked)
             .then(() => load())
-            .catch(() => Alert.alert('삭제하지 못했어요', '잠시 뒤에 다시 눌러 주세요')),
+            .catch(() => showDialog('삭제하지 못했어요', '잠시 뒤에 다시 눌러 주세요')),
       },
     ])
   }
@@ -208,6 +209,7 @@ export default function NotificationScreen({ visible, onUnread, onOpen, onClose 
         )}
         <NotificationSettings visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
       </View>
+      <DialogHost />
     </Modal>
   )
 }

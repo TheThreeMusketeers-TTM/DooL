@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Alert, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import ConfirmDialogModal from '../../components/ConfirmDialogModal.js'
@@ -7,6 +7,7 @@ import { colors } from '../../theme/colors.js'
 import { canEditTravelLog, formatVisitRange, getTripDurationLabel } from '../../utils/koreaMap.js'
 import PhotoViewerModal from './PhotoViewerModal.js'
 import { TRAVEL_COLORS } from './travelMock.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 const COLLAPSE_THRESHOLD = 90
 
@@ -169,7 +170,7 @@ export default function RegionLogsModal({
       await onPressDelete(targetLog)
       setPendingDeleteLog(null)
     } catch {
-      Alert.alert('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.')
+      showDialog('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.')
     } finally {
       setDeletingId(null)
     }
@@ -305,6 +306,7 @@ export default function RegionLogsModal({
           onConfirm={handleConfirmDelete}
         />
       </View>
+      <DialogHost />
     </Modal>
   )
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, Modal, Pressable, StyleSheet, View } from 'react-native'
+import { Modal, Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import PixelIcon from '../../components/icons/PixelIcon.js'
@@ -15,6 +15,7 @@ import MailboxSheet from './MailboxSheet.js'
 import OutsideScene from './OutsideScene.js'
 import WriteLetter from './WriteLetter.js'
 import { OUTSIDE_SPOTS } from './outsideShapes.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 const BOX = 160 // 말풍선·숫자를 가운데 맞추는 칸의 폭
 
@@ -72,7 +73,7 @@ export default function OutsideScreen({ visible, partner, pet, newLetters, coins
         setMailbox((cur) => cur && { ...cur, unread: cur.unread.filter((l) => l.id !== opened.id), read: [opened, ...cur.read] })
       }
     } catch {
-      Alert.alert('편지를 열지 못했어요', '잠시 뒤에 다시 눌러 주세요')
+      showDialog('편지를 열지 못했어요', '잠시 뒤에 다시 눌러 주세요')
     } finally {
       opening.current = false
     }
@@ -159,6 +160,7 @@ export default function OutsideScreen({ visible, partner, pet, newLetters, coins
         {!boxOpen && letterView}
         <WriteLetter visible={writing} partner={partner} onClose={() => setWriting(false)} />
       </View>
+      <DialogHost />
     </Modal>
   )
 }
