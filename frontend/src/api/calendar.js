@@ -53,6 +53,20 @@ export function adaptCalendarEvent(dto, myUserId = null) {
   return adapted
 }
 
+/** 폼 입력값(draft) → 백엔드 CalendarEventRequest payload 변환 */
+function toCalendarEventPayload(draft) {
+  const startDate = draft.eventDate
+  const endDate = draft.endDate && draft.endDate > startDate ? draft.endDate : null
+  return {
+    title: draft.title.trim(),
+    startDate,
+    endDate,
+    category: draft.category,
+    colorCode: draft.colorCode ?? null,
+    memo: draft.memo?.trim() || null,
+  }
+}
+
 /**
  * 월별 공유 캘린더 일정 조회 (GET /api/calendar/events?year=&month=).
  * 서버 주소가 없으면 null을 반환해 목 데이터를 유지한다.
@@ -65,6 +79,19 @@ export async function fetchMonthlyEvents(year, month) {
   ])
   const list = Array.isArray(data?.events) ? data.events : []
   return list.map((dto) => adaptCalendarEvent(dto, myUserId))
+}
+
+/**
+ * 공유 캘린더 일정 등록 (POST /api/calendar/events).
+ * 서버 주소가 없으면 null을 반환해 목 데이터 동작으로 폴백한다.
+ */
+export async function createCalendarEvent(draft) {
+  if (!hasServer) return null
+  const [myUserId, dto] = await Promise.all([
+    resolveMyUserId(),
+    request('POST', '/api/calendar/events', toCalendarEventPayload(draft)),
+  ])
+  return adaptCalendarEvent(dto, myUserId)
 }
 
 /** 캘린더 API 오류 코드를 쉬운 한국어 문구로 바꾼다 */

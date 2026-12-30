@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { calendarErrorMessage, fetchMonthlyEvents, resetCalendarUserCache } from '../../api/calendar.js'
+import {
+  calendarErrorMessage,
+  createCalendarEvent as createCalendarEventApi,
+  fetchMonthlyEvents,
+  resetCalendarUserCache,
+} from '../../api/calendar.js'
 import { hasServer } from '../../api/client.js'
 import { Text } from '../../components/AppText.js'
 import TabBar from '../../components/TabBar.js'
@@ -174,7 +179,16 @@ export default function CalendarScreen({
       return
     }
 
-    const created = await createCalendarEvent(draft)
+    let created
+    try {
+      created = hasServer && !initialEvents
+        ? await createCalendarEventApi(draft)
+        : await createCalendarEvent(draft)
+    } catch (e) {
+      const err = new Error(calendarErrorMessage(e, '일정을 등록하지 못했어요.'))
+      err.userMessage = err.message
+      throw err
+    }
     const target = parseDateString(created.eventDate)
     setEvents((cur) => [...cur, created])
     setViewYear(target.year)
