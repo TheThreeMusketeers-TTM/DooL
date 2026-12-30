@@ -1,5 +1,7 @@
 package com.dool.domain.shop.controller;
 
+import com.dool.domain.shop.dto.CartPurchaseRequest;
+import com.dool.domain.shop.dto.CartPurchaseResponse;
 import com.dool.domain.shop.dto.CoinProductResponse;
 import com.dool.domain.shop.dto.PurchaseResponse;
 import com.dool.domain.shop.dto.ShopItemResponse;
@@ -13,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -36,6 +39,11 @@ public class ShopController {
     @GetMapping("/coin-products")
     public List<CoinProductResponse> getCoinProducts() {
         return shopService.getCoinProducts();
+    }
+
+    @PostMapping("/purchase")
+    public CartPurchaseResponse purchaseCart(@LoginUserId Long userId, @RequestBody CartPurchaseRequest request) {
+        return purchaseService.purchase(userId, request.items());
     }
 
     @PostMapping("/items/{code}/purchase")

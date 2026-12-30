@@ -214,6 +214,67 @@ class PurchaseApiTest {
         purchase(minji, "dress-sky").andExpect(jsonPath("$.snacks").value(12));
     }
 
+    // ---------- 한 번에 사기 ----------
+
+    @Test
+    void 아이템_여러_개와_간식_여러_개를_한_번에_산다() throws Exception {
+        couple.addCoins(1000);
+
+        cart(minji, line("dress-sky", 1), line("shoes-sneakers", 1), line("snack-5", 3))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.codes.length()").value(3))
+                .andExpect(jsonPath("$.total").value(830))
+                .andExpect(jsonPath("$.coins").value(170))
+                .andExpect(jsonPath("$.snacks").value(15));
+
+        assertThat(coupleItemRepository.existsByCoupleIdAndItemId(couple.getId(), item("dress-sky").getId())).isTrue();
+        assertThat(logsOf(couple)).extracting(CoinLog::getAmount).containsExactly(-280, -160, -390);
+        assertThat(logsOf(couple)).extracting(CoinLog::getBalance).containsExactly(720, 560, 170);
+    }
+
+    @Test
+    void 합계가_모자라면_하나도_사지_않는다() throws Exception {
+        couple.addCoins(439);
+
+        cart(minji, line("dress-sky", 1), line("shoes-sneakers", 1))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("NOT_ENOUGH_COINS"));
+
+        assertNothingBought(439);
+    }
+
+    @Test
+    void 이미_가진_것이_섞여_있으면_전부_취소한다() throws Exception {
+        couple.addCoins(1000);
+
+        cart(minji, line("dress-sky", 1), line("hair-bob", 1))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ITEM_ALREADY_OWNED"));
+
+        assertNothingBought(1000);
+    }
+
+    @Test
+    void 간식이_아닌_상품은_하나만_살_수_있다() throws Exception {
+        couple.addCoins(1000);
+
+        cart(minji, line("dress-sky", 2)).andExpect(status().isBadRequest());
+
+        assertNothingBought(1000);
+    }
+
+    @Test
+    void 빈_장바구니와_겹친_상품과_이상한_개수는_거절한다() throws Exception {
+        couple.addCoins(1000);
+
+        cart(minji).andExpect(status().isBadRequest());
+        cart(minji, line("snack-1", 1), line("snack-1", 1)).andExpect(status().isBadRequest());
+        cart(minji, line("snack-1", 0)).andExpect(status().isBadRequest());
+        cart(minji, line("snack-1", 100)).andExpect(status().isBadRequest());
+
+        assertNothingBought(1000);
+    }
+
     // ---------- 코인 내역 ----------
 
     @Test
@@ -280,6 +341,23 @@ class PurchaseApiTest {
 
     private ResultActions purchase(User user, String code) throws Exception {
         return mockMvc.perform(post("/api/shop/items/" + code + "/purchase").header("Authorization", bearer(user)));
+    }
+
+    private static String line(String code, int quantity) {
+        return "{\"code\":\"" + code + "\",\"quantity\":" + quantity + "}";
+    }
+
+    private ResultActions cart(User user, String... lines) throws Exception {
+        return mockMvc.perform(post("/api/shop/purchase")
+                .header("Authorization", bearer(user))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"items\":[" + String.join(",", lines) + "]}"));
+    }
+
+    private void assertNothingBought(int coins) {
+        assertThat(couple.getCoins()).isEqualTo(coins);
+        assertThat(logsOf(couple)).isEmpty();
+        assertThat(coupleItemRepository.findItemIdsByCoupleId(couple.getId())).isEmpty();
     }
 
     private Couple connect(User owner, User joiner) throws Exception {
