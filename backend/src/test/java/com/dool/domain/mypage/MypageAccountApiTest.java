@@ -1,6 +1,7 @@
 package com.dool.domain.mypage;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -226,7 +227,8 @@ class MypageAccountApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nickname").value("준호"))
                 .andExpect(jsonPath("$.hasCharacter").value(true))
-                .andExpect(jsonPath("$.connected").value(false));
+                .andExpect(jsonPath("$.connected").value(false))
+                .andExpect(jsonPath("$.startDate", nullValue()));
     }
 
     private User newUser(String nickname, Gender gender) {

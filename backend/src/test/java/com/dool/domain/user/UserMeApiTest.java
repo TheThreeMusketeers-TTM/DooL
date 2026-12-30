@@ -1,6 +1,8 @@
 package com.dool.domain.user;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -13,7 +15,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
@@ -55,6 +59,20 @@ class UserMeApiTest {
     }
 
     @Test
+    void 사귄_날은_저장_전에는_null이고_저장하면_날짜_비우면_다시_null이다() throws Exception {
+        User user = userRepository.save(User.ofSocial(Provider.KAKAO, "kakao-start-date", null));
+        String token = jwtProvider.createAccessToken(user.getId());
+
+        me(token).andExpect(status().isOk()).andExpect(jsonPath("$.startDate", nullValue()));
+
+        saveStartDate(token, "\"2025-03-01\"");
+        me(token).andExpect(status().isOk()).andExpect(jsonPath("$.startDate").value("2025-03-01"));
+
+        saveStartDate(token, "null");
+        me(token).andExpect(status().isOk()).andExpect(jsonPath("$.startDate", nullValue()));
+    }
+
+    @Test
     void 토큰이_없으면_401_UNAUTHORIZED() throws Exception {
         mockMvc.perform(get("/api/users/me"))
                 .andExpect(status().isUnauthorized())
@@ -80,6 +98,19 @@ class UserMeApiTest {
     @Test
     void 서버_상태_확인은_토큰_없이_열린다() throws Exception {
         mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk());
+    }
+
+    private ResultActions me(String token) throws Exception {
+        return mockMvc.perform(get("/api/users/me").header("Authorization", "Bearer " + token));
+    }
+
+    /** dateJson은 "\"2025-03-01\"" 또는 "null" */
+    private void saveStartDate(String token, String dateJson) throws Exception {
+        mockMvc.perform(put("/api/couples/start-date")
+                        .header("Authorization", "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"startDate\":" + dateJson + "}"))
                 .andExpect(status().isOk());
     }
 }
