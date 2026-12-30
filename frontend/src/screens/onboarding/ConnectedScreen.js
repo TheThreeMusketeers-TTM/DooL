@@ -13,7 +13,6 @@ import { useHardwareBack } from '../../utils/useHardwareBack.js'
 import { useReduceMotion } from '../../utils/useReduceMotion.js'
 import { useWave } from '../../utils/useWave.js'
 import AuthButton from '../auth/AuthButton.js'
-import { HOME_MOCK } from '../home/homeMock.js'
 
 // 연결 완료. 크기와 간격은 디자인 "완전 최종 · 연결 완료"(390×844) 값이다.
 // 두 사람이 먼저 보이고, 잠시 뒤 알이 별과 함께 통통 튀며 나타난다. 어떤 펫인지는 알이 깨어날 때까지 알려 주지 않는다.
@@ -59,13 +58,21 @@ const FALLBACK = {
   startedOn: undefined,
 }
 
-/** 두 사람의 이름·모습과 사귄 날. 서버가 없으면 이 앱에서 방금 고른 값과 홈의 가짜 짝꿍을 쓴다 */
-async function loadCouple(made, startDate) {
-  if (hasServer) return fetchHome()
+// 나와 다른 쪽 기본 캐릭터
+const oppositeOf = ({ character }) => (character.parts.body === 'MALE' ? DEFAULT_COUPLE.me : DEFAULT_COUPLE.partner)
+
+/**
+ * 두 사람의 이름·모습과 사귄 날. 서버가 없으면 방금 정한 사귄 날만 쓴다.
+ * 캐릭터를 아직 안 만든 사람은 이름이 없고 서버가 모두 같은 모습으로 주므로, 둘이 달라 보이게 기본 캐릭터를 세운다.
+ */
+async function loadCouple(startDate) {
+  if (!hasServer) return { ...FALLBACK, startedOn: startDate ?? null }
+  const { me, partner, startedOn } = await fetchHome()
+  if (!me.name && !partner.name) return { ...FALLBACK, startedOn }
   return {
-    me: made ? { name: made.nickname, character: made.look } : HOME_MOCK.me,
-    partner: HOME_MOCK.partner,
-    startedOn: startDate === undefined ? HOME_MOCK.startedOn : startDate,
+    me: me.name ? me : { ...me, character: oppositeOf(partner) },
+    partner: partner.name ? partner : { ...partner, character: oppositeOf(me) },
+    startedOn,
   }
 }
 
@@ -111,11 +118,11 @@ function ddayText(startedOn) {
 }
 
 /**
- * @param {{ nickname: string, look: object }|null} props.made 방금 만든 내 캐릭터 (서버가 없을 때만 쓴다)
+ * @param {boolean} props.hasCharacter 내 캐릭터가 이미 있는지. 짝꿍이 탈퇴해서 다시 연결한 사람은 있다
  * @param {string|null} [props.startDate] 방금 정한 사귄 날 (서버가 없을 때만 쓴다). 나중에 정하면 null
- * @param {() => void} props.onDone 홈으로
+ * @param {() => void} props.onDone 캐릭터 만들기로, 캐릭터가 있으면 홈으로
  */
-export default function ConnectedScreen({ made, startDate, onDone }) {
+export default function ConnectedScreen({ hasCharacter, startDate, onDone }) {
   const insets = useSafeAreaInsets()
   const reduce = useReduceMotion()
   const [couple, setCouple] = useState(null) // 아직 받는 중이면 null
@@ -129,7 +136,7 @@ export default function ConnectedScreen({ made, startDate, onDone }) {
     // 먼저 정해진 쪽만 쓴다. 기본 캐릭터가 나온 뒤에 갑자기 바뀌지 않게 한다
     const show = (next) => setCouple((prev) => prev ?? next)
     const timer = setTimeout(() => show(FALLBACK), LOAD_WAIT_MS)
-    loadCouple(made, startDate)
+    loadCouple(startDate)
       .then(show)
       .catch(() => show(FALLBACK))
     return () => clearTimeout(timer)
@@ -233,7 +240,7 @@ export default function ConnectedScreen({ made, startDate, onDone }) {
       </ScrollView>
 
       <View style={[styles.footer, { paddingBottom: 18 + insets.bottom }]}>
-        <AuthButton label="우리 방으로 가기" onPress={onDone} />
+        <AuthButton label={hasCharacter ? '우리 방으로 가기' : '캐릭터 만들기'} onPress={onDone} />
       </View>
     </View>
   )

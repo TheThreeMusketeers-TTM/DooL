@@ -67,7 +67,7 @@ function confirmHint(password, confirm) {
 
 /**
  * 이메일 가입. 이메일·비밀번호·비밀번호 확인과 필수 약관을 다 채워야 가입하기가 켜진다.
- * @param {() => void} props.onDone 가입 성공 (바로 로그인된다) → 캐릭터 만들기
+ * @param {() => void} props.onDone 가입 성공 (바로 로그인된다) → 사귄 날짜
  */
 export default function SignupScreen({ onBack, onDone }) {
   const [email, setEmail] = useState('')

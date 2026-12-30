@@ -22,7 +22,7 @@ const SOCIAL = [
 
 /**
  * 로그인 첫 화면. 소셜 로그인(처음이면 자동 가입)과 이메일 로그인·가입으로 가는 길.
- * @param {(provider: string, step: string) => void} props.onSocialDone 소셜 로그인 성공. step은 api/auth.js nextStep 값
+ * @param {(provider: string, next: object) => void} props.onSocialDone 소셜 로그인 성공. next는 api/auth.js의 Next
  * @param {() => void} props.onEmailLogin
  * @param {() => void} props.onSignup
  */
@@ -36,8 +36,8 @@ export default function LoginScreen({ onSocialDone, onEmailLogin, onSignup }) {
     setLoading(provider)
     setError(null)
     try {
-      const step = await loginWithSocial(provider)
-      onSocialDone(provider, step)
+      const next = await loginWithSocial(provider)
+      onSocialDone(provider, next)
     } catch (e) {
       setError(authErrorMessage(e))
     } finally {

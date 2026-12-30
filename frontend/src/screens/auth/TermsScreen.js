@@ -11,7 +11,7 @@ import { authErrorMessage } from './authMessages.js'
 /**
  * 소셜로 처음 가입한 뒤 약관 동의. 필수 2개를 골라야 버튼이 켜진다.
  * @param {'kakao'|'naver'|'google'} props.provider 가입한 방법 (안내 문구에 쓴다)
- * @param {(step: string) => void} props.onDone 동의 저장 성공. step은 api/auth.js nextStep 값
+ * @param {(next: object) => void} props.onDone 동의 저장 성공. next는 api/auth.js의 Next
  */
 export default function TermsScreen({ provider, onBack, onDone }) {
   const [agreements, setAgreements] = useState(NO_AGREEMENTS)
@@ -46,7 +46,7 @@ export default function TermsScreen({ provider, onBack, onDone }) {
   return (
     <AuthLayout label="TERMS" title={'시작하기 전에\n약관에 동의해 주세요'} onBack={onBack} footer={footer}>
       <Text style={styles.desc}>
-        {PROVIDER_LABELS[provider] ?? '소셜'} 계정으로 가입했어요. 필수 약관에 동의하면 바로 캐릭터를 만들 수 있어요.
+        {PROVIDER_LABELS[provider] ?? '소셜'} 계정으로 가입했어요. 필수 약관에 동의하면 바로 시작할 수 있어요.
       </Text>
       <TermsChecklist style={styles.terms} value={agreements} onChange={setAgreements} />
     </AuthLayout>
