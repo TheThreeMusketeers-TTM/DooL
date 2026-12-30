@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { hasServer } from '../../api/client.js'
 import {
   createTravelLog as createTravelLogApi,
+  deleteTravelLog as deleteTravelLogApi,
   fetchTravelOverview,
   fetchTravelStamps,
   travelErrorMessage,
@@ -262,10 +263,21 @@ export default function TravelScreen({
 
   const handleDeleteLog = async (targetLog) => {
     if (!canEditTravelLog(targetLog)) return
-    await deleteTravelLog(targetLog.id)
+    try {
+      if (hasServer && !initialLogs) {
+        await deleteTravelLogApi(targetLog.id)
+      } else {
+        await deleteTravelLog(targetLog.id)
+      }
+    } catch (e) {
+      const err = new Error(travelErrorMessage(e, '여행 기록을 삭제하지 못했어요.'))
+      err.userMessage = err.message
+      throw err
+    }
     const nextLogs = logs.filter((item) => item.id !== targetLog.id)
     setLogs(nextLogs)
     setRegionCoverMap((cur) => pruneRegionCoverMap(nextLogs, cur))
+    setServerStampBook(null)
     if (editingLog?.id === targetLog.id) {
       closeForm()
     }

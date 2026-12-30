@@ -212,8 +212,9 @@ export default function TravelLogFormModal({
     try {
       await onDelete(initialLog)
       setDeleteConfirmOpen(false)
-    } catch {
-      showDialog('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.')
+    } catch (e) {
+      setDeleteConfirmOpen(false)
+      showDialog('삭제하지 못했어요', e?.userMessage || '잠시 후 다시 시도해 주세요.')
     } finally {
       submittingRef.current = false
       setSubmitting(false)
