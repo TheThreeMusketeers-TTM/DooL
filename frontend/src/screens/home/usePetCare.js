@@ -15,7 +15,7 @@ function levelUpText(level) {
 }
 
 // 돌보기로 바뀌는 값만. 실패해서 되돌릴 때 소품 같은 다른 값은 건드리지 않는다
-const careFields = ({ level, exp, snacks, strokesLeft }) => ({ level, exp, snacks, strokesLeft })
+const careFields = ({ level, exp, snacks, strokesLeft, snackFeedsLeft }) => ({ level, exp, snacks, strokesLeft, snackFeedsLeft })
 
 /**
  * 펫 불러오기 · 쓰다듬기 · 간식 · 이름. 방에 보여줄 연출(petEvent)도 정한다.
@@ -54,6 +54,7 @@ export default function usePetCare(pet, setHome, { atHome, openSnackShop }) {
 
   const explain = (code) => {
     if (code === 'STROKE_LIMIT') show('message', '오늘은 충분히 쓰다듬었어요')
+    else if (code === 'SNACK_LIMIT') show('message', '오늘 간식은 다 먹었어요')
     else if (code === 'NO_SNACK')
       showDialog('간식이 없어요', '미션을 하거나 상점에서 간식을 살 수 있어요.', [
         { text: '닫기', style: 'cancel' },
