@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import {
-  Alert,
   KeyboardAvoidingView,
   Modal,
   Platform,
@@ -23,6 +22,7 @@ import {
   MAX_BOOK_TITLE_LENGTH,
   normalizeBookCoverUpdate,
 } from './qnaBookshelfData.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 /**
  * 연간 1일 1문답 책 표지 꾸미기 화면 (DL-79, 5-2-2).
@@ -66,7 +66,7 @@ export default function BookCoverEditorModal({ visible, book, onSave, onClose })
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync()
       if (!perm.granted) {
-        Alert.alert('사진 접근 권한 필요', '표지에 넣을 사진을 고르려면 갤러리 권한을 허용해 주세요.')
+        showDialog('사진 접근 권한 필요', '표지에 넣을 사진을 고르려면 갤러리 권한을 허용해 주세요.')
         return
       }
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -79,7 +79,7 @@ export default function BookCoverEditorModal({ visible, book, onSave, onClose })
         setCoverPhotoUrl(result.assets[0].uri)
       }
     } catch {
-      Alert.alert('사진을 불러오지 못했어요', '잠시 후 다시 시도해 주세요.')
+      showDialog('사진을 불러오지 못했어요', '잠시 후 다시 시도해 주세요.')
     } finally {
       setPickingPhoto(false)
     }
@@ -108,7 +108,7 @@ export default function BookCoverEditorModal({ visible, book, onSave, onClose })
       await onSave?.(updated, draft)
       onClose?.()
     } catch (e) {
-      Alert.alert(
+      showDialog(
         '표지를 저장하지 못했어요',
         e?.userMessage || '잠시 후 다시 시도해 주세요.',
       )
@@ -343,6 +343,7 @@ export default function BookCoverEditorModal({ visible, book, onSave, onClose })
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
+      <DialogHost />
     </Modal>
   )
 }

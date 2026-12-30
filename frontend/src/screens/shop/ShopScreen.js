@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Animated, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { SHOP_SORTS, SHOP_SUBTABS, SHOP_TABS, ShopError, fetchShopItems, fetchWallet, purchaseItem, shopItemsFor } from '../../api/shop.js'
@@ -9,6 +9,7 @@ import { MODAL_CLOSE_MS } from '../notification/noticeContext.js'
 import { todayKST } from '../../utils/dday.js'
 import CoinScreen from './CoinScreen.js'
 import ItemPreview from './ItemPreview.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 const COLUMNS = 3
 const GAP = 10
@@ -123,6 +124,7 @@ function BuySheet({ item, bought, coins, snacks, buying, onCancel, onBuy, onChar
           )}
         </View>
       </View>
+      <DialogHost />
     </Modal>
   )
 }
@@ -247,10 +249,10 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
     } catch (e) {
       const code = e instanceof ShopError ? e.code : null
       // 화면의 코인이 옛 값이면 모자란 수를 알 수 없다
-      if (code === 'NOT_ENOUGH_COINS') Alert.alert('코인이 모자라요', e.detail.lack > 0 ? `${coinText(e.detail.lack)}코인이 더 필요해요.` : undefined)
-      else if (code === 'OWNED') Alert.alert('이미 가지고 있어요')
-      else if (code === 'NETWORK') Alert.alert('서버에 연결하지 못했어요', '산 것이 반영됐는지 상점을 다시 열어 확인해 주세요.')
-      else Alert.alert('사지 못했어요', '잠시 후 다시 시도해 주세요.')
+      if (code === 'NOT_ENOUGH_COINS') showDialog('코인이 모자라요', e.detail.lack > 0 ? `${coinText(e.detail.lack)}코인이 더 필요해요.` : undefined)
+      else if (code === 'OWNED') showDialog('이미 가지고 있어요')
+      else if (code === 'NETWORK') showDialog('서버에 연결하지 못했어요', '산 것이 반영됐는지 상점을 다시 열어 확인해 주세요.')
+      else showDialog('사지 못했어요', '잠시 후 다시 시도해 주세요.')
       // 상대가 먼저 샀거나 코인을 썼을 수 있어 목록과 코인을 다시 받는다
       if (code && code !== 'PURCHASE_FAILED') {
         setPicked(null)
@@ -391,6 +393,7 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
 
       <BuySheet item={picked} bought={bought} coins={coins} snacks={snacks} buying={buying} onCancel={closeSheet} onBuy={buy} onCharge={openCharge} onDecorate={decorate} />
       <CoinScreen visible={coinOpen} coins={coins} onChange={(next) => onChange({ coins: next.coins, snacks })} onClose={() => setCoinOpen(false)} />
+      <DialogHost />
     </Modal>
   )
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Animated, Modal, Pressable, StyleSheet, View } from 'react-native'
+import { Animated, Modal, Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import PixelIcon from '../../components/icons/PixelIcon.js'
@@ -12,6 +12,7 @@ import CorkPopup from './CorkPopup.js'
 import StudyScene from './StudyScene.js'
 import { STUDY_SPOTS } from './studyShapes.js'
 import useStudy from './useStudy.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 const TAG_BOX = 120
 // 낮·밤 화면에서 같아야 장면 크기가 안 바뀌어 전환이 끊기지 않는다
@@ -68,11 +69,11 @@ export default function StudyScreen({ visible, me, partner, pet, coins, hasUnrea
 
   const start = () => {
     setHidden(false)
-    study.start().catch(() => Alert.alert('시작하지 못했어요', '잠시 뒤에 다시 눌러 주세요'))
+    study.start().catch(() => showDialog('시작하지 못했어요', '잠시 뒤에 다시 눌러 주세요'))
   }
   const stop = () =>
     study.stop().catch(() =>
-      Alert.alert('멈추지 못했어요', '타이머는 계속 흐르고 있어요', [
+      showDialog('멈추지 못했어요', '타이머는 계속 흐르고 있어요', [
         { text: '화면만 닫기', onPress: () => setHidden(true) },
         { text: '다시 시도', onPress: stop },
       ]),
@@ -188,6 +189,7 @@ export default function StudyScreen({ visible, me, partner, pet, coins, hasUnrea
           onClose={() => setCorkOpen(false)}
         />
       </View>
+      <DialogHost />
     </Modal>
   )
 }

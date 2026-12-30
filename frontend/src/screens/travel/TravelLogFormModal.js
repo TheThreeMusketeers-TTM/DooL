@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
   ActivityIndicator,
-  Alert,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -29,6 +28,7 @@ import ConfirmDialogModal from '../../components/ConfirmDialogModal.js'
 import DatePickerModal from '../../components/DatePickerModal.js'
 import PhotoViewerModal from './PhotoViewerModal.js'
 import { TRAVEL_COLORS } from './travelMock.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 /**
  * 여행 기록 등록·수정 모달 (DL-64).
@@ -130,7 +130,7 @@ export default function TravelLogFormModal({
   const handlePickPhotos = async () => {
     if (pickingPhoto || submittingRef.current) return
     if (remainingSlots <= 0) {
-      Alert.alert('사진 첨부 한도', `사진은 최대 ${MAX_TRAVEL_PHOTOS}장까지 올릴 수 있어요.`)
+      showDialog('사진 첨부 한도', `사진은 최대 ${MAX_TRAVEL_PHOTOS}장까지 올릴 수 있어요.`)
       return
     }
 
@@ -138,7 +138,7 @@ export default function TravelLogFormModal({
     try {
       const perm = await ImagePicker.requestMediaLibraryPermissionsAsync()
       if (!perm.granted) {
-        Alert.alert(
+        showDialog(
           '앨범 접근 권한이 필요해요',
           '여행 사진을 올리려면 기기 설정에서 사진(앨범) 접근 권한을 허용해 주세요.',
         )
@@ -169,7 +169,7 @@ export default function TravelLogFormModal({
           .map((p, idx) => ({ ...p, sortOrder: idx })),
       )
     } catch {
-      Alert.alert('사진을 불러오지 못했어요', '앨범에서 사진을 가져오는 중 문제가 생겼어요. 다시 시도해 주세요.')
+      showDialog('사진을 불러오지 못했어요', '앨범에서 사진을 가져오는 중 문제가 생겼어요. 다시 시도해 주세요.')
     } finally {
       setPickingPhoto(false)
     }
@@ -196,7 +196,7 @@ export default function TravelLogFormModal({
         photos,
       })
     } catch {
-      Alert.alert('저장하지 못했어요', '잠시 후 다시 시도해 주세요.')
+      showDialog('저장하지 못했어요', '잠시 후 다시 시도해 주세요.')
     } finally {
       submittingRef.current = false
       setSubmitting(false)
@@ -211,7 +211,7 @@ export default function TravelLogFormModal({
       await onDelete(initialLog)
       setDeleteConfirmOpen(false)
     } catch {
-      Alert.alert('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.')
+      showDialog('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.')
     } finally {
       submittingRef.current = false
       setSubmitting(false)
@@ -548,6 +548,7 @@ export default function TravelLogFormModal({
           onConfirm={runDelete}
         />
       </KeyboardAvoidingView>
+      <DialogHost />
     </Modal>
   )
 }

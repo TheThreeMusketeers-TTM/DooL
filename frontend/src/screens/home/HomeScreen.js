@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Alert, Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import PixelIcon from '../../components/icons/PixelIcon.js'
@@ -28,10 +28,11 @@ import { fetchStudyRoom } from '../../api/study.js'
 import { MODAL_CLOSE_MS, NoticeContext } from '../notification/noticeContext.js'
 import { listenPush, registerDevice } from '../../push/device.js'
 import { readNotification } from '../../api/notifications.js'
+import { showDialog } from '../../components/dialog.js'
 
 // 아직 만들지 않은 화면으로 가는 자리. 화면이 생기면 실제 이동으로 바꾼다.
 function goTo(screenName) {
-  Alert.alert(screenName, '준비 중인 화면이에요')
+  showDialog(screenName, '준비 중인 화면이에요')
 }
 
 // 앱을 열면 처음 보이는 홈(기본 방) 화면의 틀

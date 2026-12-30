@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Alert, Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native'
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
 import { fetchNotificationSettings, saveNotificationSettings } from '../../api/notifications.js'
 import { isPushBlocked } from '../../push/device.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 const TYPES = [
   { key: 'LETTER', label: '편지', note: '편지가 도착했을 때' },
@@ -68,7 +69,7 @@ export default function NotificationSettings({ visible, onClose }) {
     const next = { ...settings, ...patch }
     setSettings(next)
     saveNotificationSettings(next).catch(() => {
-      Alert.alert('저장하지 못했어요', '잠시 뒤에 다시 바꿔 주세요')
+      showDialog('저장하지 못했어요', '잠시 뒤에 다시 바꿔 주세요')
       load()
     })
   }
@@ -117,6 +118,7 @@ export default function NotificationSettings({ visible, onClose }) {
           )}
         </ScrollView>
       </View>
+      <DialogHost />
     </Modal>
   )
 }
