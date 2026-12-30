@@ -1,21 +1,26 @@
 import { useEffect, useState } from 'react'
+import { AppState } from 'react-native'
+import { hasServer } from './api/client.js'
 import { DEFAULT_COUPLE, findStart, loadSplashCouple } from './auth/startStep.js'
 import { clearToken } from './auth/tokenStorage.js'
 import AuthFlow from './screens/auth/AuthFlow.js'
 import { authErrorMessage } from './screens/auth/authMessages.js'
 import HomeScreen from './screens/home/HomeScreen.js'
+import { HOME_MOCK } from './screens/home/homeMock.js'
 import CharacterScreen from './screens/onboarding/CharacterScreen.js'
 import ConnectedScreen from './screens/onboarding/ConnectedScreen.js'
 import CoupleFlow from './screens/onboarding/CoupleFlow.js'
+import DisconnectedScreen from './screens/onboarding/DisconnectedScreen.js'
 import StartDateScreen from './screens/onboarding/StartDateScreen.js'
 import RecordScreen from './screens/record/RecordScreen.js'
 import SplashScreen from './screens/splash/SplashScreen.js'
 
 // 앱의 첫 화면을 고른다. 화면 이동 라이브러리가 정해지기 전이라 상태값(step)으로 화면만 바꾼다.
 //
-//   스플래시 ─▶ 로그인·약관(AuthFlow) ─▶ 캐릭터 만들기 ─▶ 사귄 날짜 ─▶ 커플 연결(연결 대기) ─▶ 연결 완료 ─▶ 홈
-//            └ 이미 끝난 단계는 건너뛴다 (auth/startStep.js)
-// 사귄 날짜는 캐릭터를 만든 직후에만 보여 준다. 정했는지 서버에서 알 수 없어서, 앱을 다시 켜면 커플 연결로 간다.
+//   스플래시 ─▶ 로그인·약관(AuthFlow) ─▶ 사귄 날짜 ─▶ 커플 연결(연결 대기) ─▶ 연결 완료 ─▶ 캐릭터 만들기 ─▶ 홈
+//            └ 이미 끝난 단계는 건너뛴다 (api/auth.js nextStep)
+// 연결 전 화면에서 가입을 취소하거나 탈퇴하면, 또는 사귄 날짜에서 뒤로 가면(로그아웃만) 로그인으로 간다.
+// 짝꿍이 탈퇴하면 연결 끊김 화면을 거쳐 사귄 날짜부터 다시 시작한다.
 
 const SPLASH_MIN_MS = 1500 // 확인이 빨리 끝나도 화면에 보인 뒤 이만큼은 보여 준다
 const SHOWN_FALLBACK_MS = 3000 // 보였다는 신호가 오지 않아도 스플래시에 갇히지 않게 한다
@@ -23,14 +28,16 @@ const SHOWN_FALLBACK_MS = 3000 // 보였다는 신호가 오지 않아도 스플
 const SPLASH_HOLD = __DEV__ && process.env.EXPO_PUBLIC_SPLASH_HOLD === '1'
 const COUPLE_WAIT_MS = 800 // 꾸민 캐릭터가 이보다 늦으면 기본 캐릭터로 보여 준다
 
+// 홈은 서버에서 이름을 못 받으면 처음 값을 그대로 보여 준다. 짝꿍이 아직 캐릭터를 안 만들었을 때 가짜 이름이 뜨지 않게 한다
+const FIRST_HOME = hasServer ? { ...HOME_MOCK, partner: { ...HOME_MOCK.partner, name: '짝꿍' } } : HOME_MOCK
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /** @param {boolean} props.fontsReady 폰트를 다 불러왔는지. 그 전에는 스플래시에 머문다 */
 export default function AppRoot({ fontsReady }) {
-  const [start, setStart] = useState(null) // 처음 갈 곳. null이면 아직 확인하는 중
-  const [moved, setMoved] = useState(null) // 첫 화면 다음에 옮겨 간 곳
-  const [character, setCharacter] = useState(null) // 방금 만든 캐릭터. 사귄 날짜에서 뒤로 가면 다시 보여 준다
-  const [startDate, setStartDate] = useState(undefined) // 사귄 날짜에서 정한 날. 나중에 정하면 null, 그 화면을 거치지 않았으면 undefined
+  const [start, setStart] = useState(null) // 앱을 켰거나 로그인했을 때 갈 곳과 내 정보. null이면 아직 확인하는 중
+  const [moved, setMoved] = useState(null) // 그다음에 옮겨 간 곳
+  const [startDate, setStartDate] = useState(undefined) // 연결 전에 정한 사귄 날. 안 정했으면 null이나 undefined
   const [shown, setShown] = useState(false) // 스플래시가 화면에 보이기 시작했는지
   const [waited, setWaited] = useState(false) // 보인 뒤 최소 시간이 지났는지
   const [held, setHeld] = useState(SPLASH_HOLD)
@@ -38,12 +45,21 @@ export default function AppRoot({ fontsReady }) {
   const [error, setError] = useState(null)
   const [attempt, setAttempt] = useState(0)
 
+  const step = moved ?? start?.step
+
+  // 서버가 알려 준 단계로 간다
+  const enter = (next) => {
+    setStart(next)
+    setStartDate(next.startDate)
+    setMoved(null)
+  }
+
   useEffect(() => {
     let current = true
     // 먼저 온 쪽만 쓴다. 기본 캐릭터가 나온 뒤에 갑자기 바뀌지 않게 한다
     Promise.race([loadSplashCouple(), sleep(COUPLE_WAIT_MS).then(() => DEFAULT_COUPLE)]).then((next) => current && setCouple((prev) => prev ?? next))
     findStart()
-      .then((next) => current && setStart(next))
+      .then((next) => current && enter(next))
       .catch((e) => current && setError(authErrorMessage(e)))
     return () => {
       current = false
@@ -55,6 +71,22 @@ export default function AppRoot({ fontsReady }) {
     return () => clearTimeout(timer)
   }, [shown])
 
+  // 연결된 뒤에 앱으로 돌아오면 그 사이 짝꿍이 탈퇴했는지 확인한다. 연결이 끊겼으면 연결 끊김 화면으로 간다
+  useEffect(() => {
+    if (!hasServer || (step !== 'HOME' && step !== 'CHARACTER')) return undefined
+    let current = true
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') return
+      findStart()
+        .then((next) => current && next.step !== step && enter(next))
+        .catch(() => {}) // 확인하지 못하면 지금 화면에 둔다
+    })
+    return () => {
+      current = false
+      sub.remove()
+    }
+  }, [step])
+
   const retry = () => {
     setError(null)
     setAttempt((n) => n + 1)
@@ -63,9 +95,7 @@ export default function AppRoot({ fontsReady }) {
   // 저장된 토큰을 지우고 로그인 화면으로. 다음에 앱을 켜도 로그인부터 시작한다
   const logout = async () => {
     await clearToken().catch(() => {})
-    setCharacter(null)
-    setStartDate(undefined)
-    setMoved('LOGIN')
+    enter({ step: 'LOGIN' })
   }
 
   if (!start || !waited || !fontsReady || held) {
@@ -80,32 +110,27 @@ export default function AppRoot({ fontsReady }) {
     )
   }
 
-  const step = moved ?? start.step
+  // 캐릭터는 연결된 뒤에 만들므로, 연결 전인데 캐릭터가 있으면 짝꿍이 탈퇴해서 돌아온 사람이다
+  const returning = Boolean(start.hasCharacter)
 
   switch (step) {
     case 'LOGIN':
     case 'TERMS':
-      return <AuthFlow initialScreen={step} initialProvider={start.provider} onFinish={setMoved} />
-    case 'CHARACTER':
-      return (
-        <CharacterScreen
-          initial={character}
-          onBack={logout}
-          onDone={(made) => {
-            setCharacter(made)
-            setMoved('START_DATE')
-          }}
-        />
-      )
+      return <AuthFlow initialScreen={step} initialProvider={start.provider} onFinish={enter} />
+    case 'DISCONNECTED':
+      return <DisconnectedScreen onRestart={() => setMoved('START_DATE')} onCanceled={logout} onConnected={() => setMoved('CONNECTED')} />
     case 'START_DATE':
       return (
         <StartDateScreen
           initial={startDate}
-          onBack={() => setMoved('CHARACTER')}
+          returning={returning}
           onDone={(date) => {
             setStartDate(date)
             setMoved('COUPLE')
           }}
+          onBack={logout}
+          onCanceled={logout}
+          onConnected={() => setMoved('CONNECTED')}
         />
       )
     case 'COUPLE':
@@ -113,20 +138,22 @@ export default function AppRoot({ fontsReady }) {
       return (
         <CoupleFlow
           waiting={step === 'WAITING'}
-          look={character?.look}
-          // 사귄 날짜에서 왔으면 그리로, 앱을 다시 켜거나 로그인해서 왔으면 로그인 화면으로
-          onBack={startDate === undefined ? logout : () => setMoved('START_DATE')}
-          onWaiting={(on) => setMoved(on ? 'WAITING' : 'COUPLE')}
+          returning={returning}
+          onBack={() => setMoved('START_DATE')}
+          onWait={() => setMoved('WAITING')}
+          onCanceled={logout}
           onConnected={() => setMoved('CONNECTED')}
         />
       )
-    // 연결된 순간에만 보여 준다. 앱을 다시 켜면 바로 홈으로 간다
+    // 연결된 순간에만 보여 준다. 앱을 다시 켜면 캐릭터 만들기나 홈으로 간다
     case 'CONNECTED':
-      return <ConnectedScreen made={character} startDate={startDate} onDone={() => setMoved('HOME')} />
+      return <ConnectedScreen hasCharacter={returning} startDate={startDate} onDone={() => setMoved(returning ? 'HOME' : 'CHARACTER')} />
+    case 'CHARACTER':
+      return <CharacterScreen onDone={() => setMoved('HOME')} />
     // 서버 없이 기록 화면부터 열어 확인할 때만 온다. 평소에는 홈의 기록 탭으로 연다 (EXPO_PUBLIC_FAKE_STEP=RECORD)
     case 'RECORD':
       return <RecordScreen onClose={() => setMoved('HOME')} />
     default:
-      return <HomeScreen onLogout={logout} />
+      return <HomeScreen initialHome={FIRST_HOME} onLogout={logout} />
   }
 }

@@ -10,12 +10,12 @@ import TermsScreen from './TermsScreen.js'
 //
 //   로그인 ─ 소셜(처음 가입) ─▶ 약관 동의 ─▶ onFinish
 //          ├ 이메일로 로그인 ───────────▶ onFinish
-//          └ 이메일로 가입하기 ─────────▶ onFinish('CHARACTER')
+//          └ 이메일로 가입하기 ─────────▶ onFinish(사귄 날짜)
 
 /**
  * @param {'LOGIN'|'TERMS'} props.initialScreen 처음 보여 줄 화면. 약관 동의 전에 앱을 껐다 켠 사람은 TERMS부터
  * @param {string} props.initialProvider TERMS부터 시작할 때 가입한 방법
- * @param {(step: 'CHARACTER'|'COUPLE'|'HOME') => void} props.onFinish 로그인 완료. 캐릭터 만들기 / 커플 연결 / 홈
+ * @param {(next: import('../../api/auth.js').Next) => void} props.onFinish 로그인 완료. 다음에 갈 곳
  */
 export default function AuthFlow({ initialScreen = 'LOGIN', initialProvider = null, onFinish }) {
   const [screen, setScreen] = useState(initialScreen) // LOGIN | EMAIL_LOGIN | SIGNUP | TERMS
@@ -33,24 +33,24 @@ export default function AuthFlow({ initialScreen = 'LOGIN', initialProvider = nu
     return () => sub.remove()
   }, [screen])
 
-  const afterLogin = (step) => {
-    if (step === 'TERMS') setScreen('TERMS')
-    else onFinish(step)
+  const afterLogin = (next) => {
+    if (next.step === 'TERMS') setScreen('TERMS')
+    else onFinish(next)
   }
 
   switch (screen) {
     case 'EMAIL_LOGIN':
       return <EmailLoginScreen onBack={goLogin} onSignup={() => setScreen('SIGNUP')} onDone={afterLogin} />
     case 'SIGNUP':
-      return <SignupScreen onBack={goLogin} onDone={() => onFinish('CHARACTER')} />
+      return <SignupScreen onBack={goLogin} onDone={() => onFinish({ step: 'START_DATE' })} />
     case 'TERMS':
       return <TermsScreen provider={provider} onBack={goLogin} onDone={afterLogin} />
     default:
       return (
         <LoginScreen
-          onSocialDone={(p, step) => {
+          onSocialDone={(p, next) => {
             setProvider(p)
-            afterLogin(step)
+            afterLogin(next)
           }}
           onEmailLogin={() => setScreen('EMAIL_LOGIN')}
           onSignup={() => setScreen('SIGNUP')}

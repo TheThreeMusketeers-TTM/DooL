@@ -13,9 +13,10 @@ import { useWave } from '../../utils/useWave.js'
 import AuthButton from '../auth/AuthButton.js'
 import AuthHeader from '../auth/AuthHeader.js'
 import { authErrorMessage } from '../auth/authMessages.js'
+import CancelSignup, { useCancelSignup } from './CancelSignup.js'
 import DateWheel, { WHEEL_ROW } from './DateWheel.js'
 
-// 사귄 날짜 (온보딩 2/3). 디자인 "완전 최종 · 사귄 날짜"를 바탕으로 한다.
+// 사귄 날짜 (온보딩 첫 화면). 디자인 "완전 최종 · 사귄 날짜"를 바탕으로 한다.
 // 스크롤 없이 한 화면에 맞추고, 제목은 위에, 휠·카드 묶음은 제목과 버튼 사이 세로 가운데에 둔다.
 // 여기서 정한 날짜는 내 회원 정보에 저장됐다가, 커플로 연결될 때 서버가 두 사람 날짜를 합친다 (코드 만든 사람 우선).
 
@@ -44,11 +45,14 @@ const EGG_SCALE = 3
 const EGG = { x: 3, y: 6, w: 12, h: 14 }
 
 /**
- * @param {() => void} props.onBack 캐릭터 만들기로
+ * @param {boolean} props.returning 짝꿍이 탈퇴해서 돌아온 사람인지 (캐릭터가 이미 있다)
  * @param {string|null} props.initial 이미 저장한 날짜 'YYYY-MM-DD'. 커플 연결에서 뒤로 왔을 때 다시 보여 준다
  * @param {(date: string|null) => void} props.onDone 저장했거나(날짜) 나중에 정하기로 했을 때(null)
+ * @param {() => void} props.onBack 로그아웃만 하고 로그인으로. 계정은 남아서 다시 로그인하면 이어서 한다
+ * @param {() => void} props.onCanceled 가입을 취소해서 계정을 지웠을 때
+ * @param {() => void} props.onConnected 가입을 취소하려는데 이미 짝꿍과 연결돼 있을 때
  */
-export default function StartDateScreen({ initial = null, onBack, onDone }) {
+export default function StartDateScreen({ initial = null, returning, onDone, onBack, onCanceled, onConnected }) {
   const insets = useSafeAreaInsets()
   const [todayText] = useState(() => todayKST())
   const today = parseDateString(todayText)
@@ -62,18 +66,17 @@ export default function StartDateScreen({ initial = null, onBack, onDone }) {
 
   const { year, month, day, years, months, days } = resolve(picked, today)
   const date = toDateString(year, month, day)
-  const busy = saving || leaving
+  const { canceling, askCancel } = useCancelSignup(returning, onCanceled, onConnected)
+  const busy = saving || leaving || canceling
+  const back = () => !busy && onBack()
+  useHardwareBack(back)
 
   const pick = (key) => (value) => {
     setPicked((cur) => ({ ...cur, [key]: value }))
     setError(null)
   }
 
-  // 저장하는 중에는 뒤로 가지 않는다 (저장이 끝나면서 화면이 엉뚱하게 넘어간다)
-  const back = () => !saving && onBack()
-  useHardwareBack(back)
-
-  // 안내를 잠깐 보여 준 뒤 넘어간다. 그 사이에 뒤로 가면 화면이 사라지면서 취소된다
+  // 안내를 잠깐 보여 준 뒤 넘어간다
   useEffect(() => {
     if (!leaving) return undefined
     const timer = setTimeout(() => onDone(null), LATER_NOTICE_MS)
@@ -115,13 +118,13 @@ export default function StartDateScreen({ initial = null, onBack, onDone }) {
   }
 
   const footer = (
-    <View style={{ paddingBottom: 18 + insets.bottom }}>
+    <View style={{ paddingBottom: 8 + insets.bottom }}>
       {error && (
         <Text style={styles.error} accessibilityRole="alert">
           {error}
         </Text>
       )}
-      <AuthButton label="다음" onPress={submit} loading={saving} />
+      <AuthButton label="다음" onPress={submit} loading={saving} disabled={canceling} />
       <Pressable onPress={later} disabled={busy} style={styles.later} accessibilityRole="button">
         <Text style={styles.laterText}>나중에 정할게요</Text>
       </Pressable>
@@ -130,7 +133,7 @@ export default function StartDateScreen({ initial = null, onBack, onDone }) {
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <AuthHeader label="STEP 2 / 3" onBack={back} />
+      <AuthHeader onBack={back} right={<CancelSignup returning={returning} onPress={askCancel} disabled={busy} />} />
       <View style={styles.body}>
         <Text style={styles.caption}>짝꿍과 연결하기 전에 미리 정해요</Text>
         <Text style={styles.title} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
@@ -204,6 +207,6 @@ const styles = StyleSheet.create({
   notice: { maxWidth: '100%', paddingVertical: 9, paddingHorizontal: 18, borderRadius: 20, backgroundColor: colors.text },
   noticeText: { fontSize: 13, color: colors.white },
   error: { marginBottom: 10, fontSize: 13, color: colors.danger, textAlign: 'center' },
-  later: { height: 44, marginTop: 4, alignItems: 'center', justifyContent: 'center' },
+  later: { height: 36, marginTop: 4, alignItems: 'center', justifyContent: 'center' },
   laterText: { fontSize: 12, letterSpacing: 0.6, color: colors.muted },
 })

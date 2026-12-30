@@ -10,7 +10,7 @@ import { authErrorMessage } from './authMessages.js'
 
 /**
  * 이메일 로그인. 둘 다 입력하면 로그인 버튼이 켜진다. 틀리면 입력칸 아래에 안내.
- * @param {(step: string) => void} props.onDone 로그인 성공. step은 api/auth.js nextStep 값
+ * @param {(next: object) => void} props.onDone 로그인 성공. next는 api/auth.js의 Next
  */
 export default function EmailLoginScreen({ onBack, onSignup, onDone }) {
   const [email, setEmail] = useState('')

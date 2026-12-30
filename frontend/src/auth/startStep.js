@@ -1,4 +1,4 @@
-import { FAKE_START_STEP, getMe, nextStep } from '../api/auth.js'
+import { FAKE_START, getMe, nextOf } from '../api/auth.js'
 import { hasServer, request } from '../api/client.js'
 import { clearToken, loadToken } from './tokenStorage.js'
 
@@ -11,14 +11,14 @@ const canAskServer = async () => hasServer && Boolean((await loadToken()) ?? DEV
 /**
  * 저장된 토큰(없으면 개발용 토큰)으로 내 정보를 받아 첫 화면을 정한다.
  * 토큰이 없거나 만료됐거나 없는 회원이면 로그인. 서버에 연결하지 못하면 토큰은 그대로 두고 오류를 던진다.
- * @returns {Promise<{ step: 'LOGIN'|'TERMS'|'CHARACTER'|'COUPLE'|'HOME', provider?: 'kakao'|'naver'|'google'|'email' }>}
+ * @returns {Promise<import('../api/auth.js').Next & { provider?: 'kakao'|'naver'|'google'|'email' }>}
  */
 export async function findStart() {
-  if (!hasServer) return { step: FAKE_START_STEP, provider: 'kakao' }
+  if (!hasServer) return { ...FAKE_START, provider: 'kakao' }
   if (!(await canAskServer())) return { step: 'LOGIN' }
   try {
     const me = await getMe()
-    return { step: nextStep(me), provider: me.provider.toLowerCase() }
+    return { ...nextOf(me), provider: me.provider.toLowerCase() }
   } catch (e) {
     if (e.status !== 401 && e.code !== 'USER_NOT_FOUND') throw e
     await clearToken().catch(() => {})
