@@ -19,6 +19,9 @@ import com.dool.domain.user.entity.Provider;
 import com.dool.domain.user.entity.User;
 import com.dool.domain.user.repository.UserRepository;
 import com.dool.global.auth.JwtProvider;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
@@ -230,6 +233,34 @@ class PetCareApiTest {
                 .andExpect(jsonPath("$.code").value("PET_IS_EGG"));
         assertThat(pet.getSnacks()).isEqualTo(2);
         assertThat(pet.getExp()).isZero();
+    }
+
+    @Test
+    void 간식은_커플이_하루_다섯_번까지_줄_수_있다() throws Exception {
+        growTo(2, 0, 10);
+        for (int i = 0; i < 3; i++) {
+            snack(minji).andExpect(status().isOk());
+        }
+        snack(junho).andExpect(status().isOk()).andExpect(jsonPath("$.snackFeedsLeft").value(1));
+        snack(junho).andExpect(status().isOk()).andExpect(jsonPath("$.snackFeedsLeft").value(0));
+
+        snack(minji)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("SNACK_LIMIT_EXCEEDED"));
+        assertThat(pet.getSnacks()).isEqualTo(5);
+        assertThat(pet.getExp()).isEqualTo(100);
+        pet(junho).andExpect(jsonPath("$.snackFeedsLeft").value(0));
+    }
+
+    @Test
+    void 어제_준_간식은_오늘_제한에_넣지_않는다() throws Exception {
+        growTo(2, 0, 1);
+        LocalDateTime yesterday = LocalDate.now(ZoneId.of("Asia/Seoul")).atStartOfDay().minusMinutes(1);
+        for (int i = 0; i < 5; i++) {
+            petLogRepository.save(PetLog.of(pet, minji, PetAction.SNACK, 20, yesterday));
+        }
+
+        snack(minji).andExpect(status().isOk()).andExpect(jsonPath("$.snackFeedsLeft").value(4));
     }
 
     // ---------- 이름 ----------

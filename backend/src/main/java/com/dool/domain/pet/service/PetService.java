@@ -25,6 +25,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -56,7 +57,7 @@ public class PetService {
     @Transactional
     public PetResponse petOf(Couple couple, Long userId) {
         Pet pet = petRepository.findByCoupleId(couple.getId()).orElseGet(() -> createEgg(couple));
-        return PetResponse.of(pet, strokesLeft(userId));
+        return responseOf(pet, userId);
     }
 
     @Transactional
@@ -69,11 +70,15 @@ public class PetService {
         return care(pet, userId, PetAction.STROKE, PetGrowth.STROKE_EXP);
     }
 
-    @Transactional
+    // 잠금을 얻은 뒤에 상대가 방금 남긴 기록까지 세려면 READ_COMMITTED여야 한다
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public PetCareResponse feedSnack(Long userId) {
         Pet pet = lockMyPet(userId);
         if (pet.isEgg()) {
             throw new BusinessException(ErrorCode.PET_IS_EGG);
+        }
+        if (snackFeedsLeft(pet) <= 0) {
+            throw new BusinessException(ErrorCode.SNACK_LIMIT_EXCEEDED);
         }
         if (pet.getSnacks() <= 0) {
             throw new BusinessException(ErrorCode.NO_SNACK);
@@ -93,7 +98,7 @@ public class PetService {
             throw new BusinessException(ErrorCode.PET_IS_EGG);
         }
         pet.rename(name);
-        return PetResponse.of(pet, strokesLeft(userId));
+        return responseOf(pet, userId);
     }
 
     /** 간식을 산 커플의 간식 수를 늘린다. 펫 행을 잠가서 쓰다듬기·간식 주기와 겹치지 않게 한다 */
@@ -125,7 +130,7 @@ public class PetService {
             throw new BusinessException(ErrorCode.ITEM_NOT_AVAILABLE);
         }
         pet.equipAccessory(accessory);
-        return PetResponse.of(pet, strokesLeft(userId));
+        return responseOf(pet, userId);
     }
 
     private PetCareResponse care(Pet pet, Long userId, PetAction action, int exp) {
@@ -137,7 +142,7 @@ public class PetService {
         if (leveledUp) {
             eventPublisher.publishEvent(new PetLeveledUpEvent(pet.getCouple().getId(), pet.getId(), pet.getLevel()));
         }
-        return PetCareResponse.of(pet, leveledUp, strokesLeft(userId));
+        return PetCareResponse.of(pet, leveledUp, strokesLeft(userId), snackFeedsLeft(pet));
     }
 
     private Couple findCouple(Long userId) {
@@ -149,6 +154,18 @@ public class PetService {
     private Pet lockMyPet(Long userId) {
         Couple couple = findCouple(userId);
         return petRepository.findByCoupleIdForUpdate(couple.getId()).orElseGet(() -> createEgg(couple));
+    }
+
+    private PetResponse responseOf(Pet pet, Long userId) {
+        return PetResponse.of(pet, strokesLeft(userId), snackFeedsLeft(pet));
+    }
+
+    /** 커플이 오늘 더 줄 수 있는 간식 수. 두 사람이 합쳐서 센다 */
+    private int snackFeedsLeft(Pet pet) {
+        LocalDate today = LocalDate.now(clock);
+        long done = petLogRepository.countByPetAndAction(
+                pet.getId(), PetAction.SNACK, today.atStartOfDay(), today.plusDays(1).atStartOfDay());
+        return (int) Math.max(0, PetGrowth.SNACK_FEEDS_PER_DAY - done);
     }
 
     private int strokesLeft(Long userId) {

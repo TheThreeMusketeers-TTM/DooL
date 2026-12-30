@@ -6,14 +6,14 @@ import { ApiError, hasServer, request } from './client.js'
 export const PET_NAME_MAX = 8
 
 export class PetCareError extends Error {
-  /** @param {'STROKE_LIMIT'|'NO_SNACK'|'EGG'} code */
+  /** @param {'STROKE_LIMIT'|'SNACK_LIMIT'|'NO_SNACK'|'EGG'} code */
   constructor(code) {
     super(code)
     this.code = code
   }
 }
 
-const SERVER_CODES = { STROKE_LIMIT_EXCEEDED: 'STROKE_LIMIT', NO_SNACK: 'NO_SNACK', PET_IS_EGG: 'EGG' }
+const SERVER_CODES = { STROKE_LIMIT_EXCEEDED: 'STROKE_LIMIT', NO_SNACK: 'NO_SNACK', SNACK_LIMIT_EXCEEDED: 'SNACK_LIMIT', PET_IS_EGG: 'EGG' }
 
 async function send(method, path, body) {
   try {
@@ -33,13 +33,14 @@ export async function fetchPet() {
 export function careBlocker(kind, pet) {
   if (kind === 'pat') return (pet.strokesLeft ?? 0) <= 0 ? 'STROKE_LIMIT' : null
   if (pet.level <= 1) return 'EGG'
+  if (pet.snackFeedsLeft <= 0) return 'SNACK_LIMIT'
   return (pet.snacks ?? 0) <= 0 ? 'NO_SNACK' : null
 }
 
 /** 돌본 뒤의 예상 상태. 응답을 기다리지 않고 먼저 보여줄 때도 쓴다 */
 export function predictCare(kind, pet) {
-  if (kind === 'pat') return { ...addExp(pet, STROKE_EXP), strokesLeft: pet.strokesLeft - 1, snacks: pet.snacks }
-  return { ...addExp(pet, SNACK_EXP), strokesLeft: pet.strokesLeft, snacks: pet.snacks - 1 }
+  if (kind === 'pat') return { ...addExp(pet, STROKE_EXP), strokesLeft: pet.strokesLeft - 1, snacks: pet.snacks, snackFeedsLeft: pet.snackFeedsLeft }
+  return { ...addExp(pet, SNACK_EXP), strokesLeft: pet.strokesLeft, snacks: pet.snacks - 1, snackFeedsLeft: pet.snackFeedsLeft - 1 }
 }
 
 async function care(kind, path, pet) {
@@ -51,13 +52,13 @@ async function care(kind, path, pet) {
 
 /**
  * 쓰다듬기. 경험치 +5, 한 사람당 하루 정해진 횟수까지.
- * @returns {Promise<{ level, exp, leveledUp, strokesLeft, snacks }>}
+ * @returns {Promise<{ level, exp, leveledUp, strokesLeft, snacks, snackFeedsLeft }>}
  */
 export const strokePet = (pet) => care('pat', '/api/pets/me/stroke', pet)
 
 /**
- * 간식 주기. 간식 1개를 쓰고 경험치 +20. 알(Lv1)은 간식을 먹지 못한다.
- * @returns {Promise<{ level, exp, leveledUp, strokesLeft, snacks }>}
+ * 간식 주기. 간식 1개를 쓰고 경험치 +20, 커플당 하루 정해진 횟수까지. 알(Lv1)은 간식을 먹지 못한다.
+ * @returns {Promise<{ level, exp, leveledUp, strokesLeft, snacks, snackFeedsLeft }>}
  */
 export const feedSnack = (pet) => care('snack', '/api/pets/me/snack', pet)
 

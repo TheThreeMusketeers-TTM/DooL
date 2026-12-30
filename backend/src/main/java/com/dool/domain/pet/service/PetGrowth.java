@@ -5,6 +5,7 @@ public final class PetGrowth {
 
     public static final int MAX_LEVEL = 5;
     public static final int STROKES_PER_DAY = 3;
+    public static final int SNACK_FEEDS_PER_DAY = 5;
     public static final int STROKE_EXP = 5;
     public static final int SNACK_EXP = 20;
     public static final int NAME_MAX_LENGTH = 8;

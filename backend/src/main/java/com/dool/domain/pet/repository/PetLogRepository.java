@@ -16,4 +16,12 @@ public interface PetLogRepository extends JpaRepository<PetLog, Long> {
             @Param("action") PetAction action,
             @Param("from") LocalDateTime from,
             @Param("to") LocalDateTime to);
+
+    @Query("select count(l) from PetLog l where l.pet.id = :petId and l.action = :action"
+            + " and l.createdAt >= :from and l.createdAt < :to")
+    long countByPetAndAction(
+            @Param("petId") Long petId,
+            @Param("action") PetAction action,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
 }
