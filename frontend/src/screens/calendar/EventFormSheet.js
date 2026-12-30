@@ -126,8 +126,8 @@ export default function EventFormSheet({
         colorCode,
         memo: memo.trim() || null,
       })
-    } catch {
-      showDialog('저장하지 못했어요', '잠시 후 다시 시도해 주세요.')
+    } catch (e) {
+      showDialog('저장하지 못했어요', e?.userMessage || '잠시 후 다시 시도해 주세요.')
     } finally {
       submittingRef.current = false
       setSubmitting(false)
@@ -141,8 +141,9 @@ export default function EventFormSheet({
     try {
       await onDelete(initialEvent)
       setDeleteConfirmOpen(false)
-    } catch {
-      showDialog('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.')
+    } catch (e) {
+      setDeleteConfirmOpen(false)
+      showDialog('삭제하지 못했어요', e?.userMessage || '잠시 후 다시 시도해 주세요.')
     } finally {
       submittingRef.current = false
       setSubmitting(false)
