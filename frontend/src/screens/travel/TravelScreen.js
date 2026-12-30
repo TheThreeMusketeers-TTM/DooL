@@ -7,6 +7,7 @@ import {
   fetchTravelOverview,
   fetchTravelStamps,
   travelErrorMessage,
+  updateTravelLog as updateTravelLogApi,
 } from '../../api/travel.js'
 import { Text } from '../../components/AppText.js'
 import TabBar from '../../components/TabBar.js'
@@ -223,10 +224,20 @@ export default function TravelScreen({
   const handleSubmitLog = async (draft) => {
     if (editingLog) {
       if (!canEditTravelLog(editingLog)) return
-      const updated = await updateTravelLog(editingLog, draft)
+      let updated
+      try {
+        updated = hasServer && !initialLogs
+          ? await updateTravelLogApi(editingLog.id, draft)
+          : await updateTravelLog(editingLog, draft)
+      } catch (e) {
+        const err = new Error(travelErrorMessage(e, '여행 기록을 수정하지 못했어요.'))
+        err.userMessage = err.message
+        throw err
+      }
       const nextLogs = logs.map((item) => (item.id === updated.id ? updated : item))
       setLogs(nextLogs)
       setRegionCoverMap((cur) => pruneRegionCoverMap(nextLogs, cur))
+      setServerStampBook(null)
       setSelectedRegionCode(updated.region)
       closeForm()
       return

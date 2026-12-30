@@ -226,6 +226,21 @@ export async function createTravelLog(draft) {
   return adaptTravelLog(dto)
 }
 
+/**
+ * 여행 기록 수정 (신규 사진만 POST /api/files/images 업로드 + PATCH /api/travel/logs/{logId}).
+ * 서버 주소가 없으면 null을 반환해 목 데이터 동작으로 폴백한다.
+ */
+export async function updateTravelLog(logId, draft) {
+  if (!hasServer) return null
+  const photoUrls = await resolvePhotoUrls(draft.photos)
+  const dto = await request(
+    'PATCH',
+    `/api/travel/logs/${encodeURIComponent(logId)}`,
+    toTravelLogPayload(draft, photoUrls),
+  )
+  return adaptTravelLog(dto)
+}
+
 /** 여행 지도 API 오류 코드를 쉬운 한국어 문구로 바꾼다 */
 export function travelErrorMessage(
   error,
