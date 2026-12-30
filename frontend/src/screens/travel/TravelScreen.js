@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { hasServer } from '../../api/client.js'
-import { fetchTravelOverview, travelErrorMessage } from '../../api/travel.js'
+import { fetchTravelOverview, fetchTravelStamps, travelErrorMessage } from '../../api/travel.js'
 import { Text } from '../../components/AppText.js'
 import TabBar from '../../components/TabBar.js'
 import { colors } from '../../theme/colors.js'
@@ -60,6 +60,9 @@ export default function TravelScreen({
   const [regionCoverMap, setRegionCoverMap] = useState({})
   const [loading, setLoading] = useState(false)
   const [loadError, setLoadError] = useState(null)
+  const [serverStampBook, setServerStampBook] = useState(null)
+  const [stampsLoading, setStampsLoading] = useState(false)
+  const [stampsError, setStampsError] = useState(null)
   const [viewMode, setViewMode] = useState('photo')
   const [selectedRegionCode, setSelectedRegionCode] = useState('SEOUL')
   const [stampBookOpen, setStampBookOpen] = useState(false)
@@ -70,6 +73,29 @@ export default function TravelScreen({
   const returnToLogsRef = useRef(false)
   const coverReturnToLogsRef = useRef(false)
   const latestReqRef = useRef(0)
+  const stampReqRef = useRef(0)
+
+  const loadStampBook = useCallback(async () => {
+    if (!hasServer || initialLogs) return
+    const reqId = ++stampReqRef.current
+    setStampsLoading(true)
+    setStampsError(null)
+    try {
+      const book = await fetchTravelStamps()
+      if (reqId !== stampReqRef.current || !book) return
+      setServerStampBook(book)
+    } catch (e) {
+      if (reqId !== stampReqRef.current) return
+      setStampsError(travelErrorMessage(e, '스탬프 도감을 불러오지 못했어요.'))
+    } finally {
+      if (reqId === stampReqRef.current) setStampsLoading(false)
+    }
+  }, [initialLogs])
+
+  useEffect(() => {
+    if (!stampBookOpen) return
+    loadStampBook()
+  }, [stampBookOpen, loadStampBook])
 
   const loadTravelOverview = useCallback(async () => {
     if (!hasServer || initialLogs) return
@@ -316,10 +342,13 @@ export default function TravelScreen({
 
       <StampBookModal
         visible={stampBookOpen}
-        entries={stampEntries}
-        visitedCount={summary.visitedCount}
-        totalCount={summary.totalCount}
-        progressPercent={summary.progressPercent}
+        entries={serverStampBook?.entries ?? stampEntries}
+        visitedCount={serverStampBook?.visitedCount ?? summary.visitedCount}
+        totalCount={serverStampBook?.totalCount ?? summary.totalCount}
+        progressPercent={serverStampBook?.progressPercent ?? summary.progressPercent}
+        loading={stampsLoading}
+        error={stampsError}
+        onRetry={loadStampBook}
         selectedRegionCode={selectedRegionCode}
         onSelectRegion={setSelectedRegionCode}
         onClose={() => setStampBookOpen(false)}

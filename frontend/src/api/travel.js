@@ -1,3 +1,4 @@
+import { GRASS_LEVELS, KOREA_REGIONS, getGrassLevel } from '../utils/koreaMap.js'
 import { fileUrl, hasServer, request } from './client.js'
 
 // 여행 지도 · 여행 기록 API 클라이언트 (DL-68).
@@ -71,6 +72,52 @@ export async function fetchTravelLogs(region = null) {
   const data = await request('GET', `/api/travel/logs${query}`)
   const list = Array.isArray(data?.logs) ? data.logs : []
   return list.map(adaptTravelLog)
+}
+
+/** 서버 TravelStampBookResponse → StampBookModal 표시 모델 변환 */
+export function adaptTravelStampBook(dto) {
+  const byCode = {}
+  const serverStamps = Array.isArray(dto?.stamps) ? dto.stamps : []
+  for (const item of serverStamps) {
+    if (item?.region) byCode[item.region] = item
+  }
+
+  const entries = KOREA_REGIONS.map((region) => {
+    const stamp = byCode[region.code]
+    const visitCount = stamp?.visitCount ?? 0
+    return {
+      code: region.code,
+      name: stamp?.name ?? region.name,
+      shortName: stamp?.shortName ?? region.shortName,
+      landmark: region.landmark,
+      stampColor: region.stampColor,
+      stampIcon: region.stampIcon,
+      acquired: Boolean(stamp?.acquired),
+      visitCount,
+      firstVisitedDate: stamp?.firstVisitedDate ?? null,
+      latestVisitedDate: stamp?.latestVisitedDate ?? null,
+      grassLevel: GRASS_LEVELS[stamp?.grassLevel] ?? getGrassLevel(visitCount),
+      coverPhotoUrl: stamp?.coverPhotoUrl ? fileUrl(stamp.coverPhotoUrl) : null,
+    }
+  })
+
+  return {
+    visitedCount: dto?.visitedCount ?? 0,
+    totalCount: dto?.totalCount ?? entries.length,
+    progressPercent: dto?.progressPercent ?? 0,
+    rankLabel: dto?.rankLabel ?? '첫 발자취 대기 중',
+    entries,
+  }
+}
+
+/**
+ * 전국 19개 지역 스탬프 도감 조회 (GET /api/travel/stamps).
+ * 서버 주소가 없으면 null을 반환해 목/로컬 집계 데이터를 유지한다.
+ */
+export async function fetchTravelStamps() {
+  if (!hasServer) return null
+  const data = await request('GET', '/api/travel/stamps')
+  return adaptTravelStampBook(data)
 }
 
 /**
