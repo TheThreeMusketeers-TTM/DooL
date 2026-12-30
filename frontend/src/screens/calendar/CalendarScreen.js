@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import TabBar from '../../components/TabBar.js'
@@ -27,6 +27,7 @@ import {
   deleteCalendarEvent,
   updateCalendarEvent,
 } from './calendarMock.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 const DEFAULT_COINS = 1240
 
@@ -164,7 +165,7 @@ export default function CalendarScreen({
     onClose?.()
   }
 
-  const fallbackAction = (label) => () => Alert.alert(label, '준비 중인 화면이에요')
+  const fallbackAction = (label) => () => showDialog(label, '준비 중인 화면이에요')
 
   const handleTab = (tab) => {
     if (onPressTab) {
@@ -176,7 +177,7 @@ export default function CalendarScreen({
       return
     }
     if (tab.key !== 'calendar') {
-      Alert.alert(tab.label, '준비 중인 화면이에요')
+      showDialog(tab.label, '준비 중인 화면이에요')
     }
   }
 
@@ -251,6 +252,7 @@ export default function CalendarScreen({
   return (
     <Modal visible={visible} animationType="none" statusBarTranslucent onRequestClose={handleRequestClose}>
       {body}
+      <DialogHost />
     </Modal>
   )
 }

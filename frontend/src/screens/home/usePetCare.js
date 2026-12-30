@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, AppState } from 'react-native'
+import { AppState } from 'react-native'
 import { careBlocker, feedSnack, fetchPet, predictCare, renamePet, strokePet } from '../../api/pet.js'
 import { hasServer } from '../../api/client.js'
 import { MAX_LEVEL } from '../../utils/petGrowth.js'
+import { showDialog } from '../../components/dialog.js'
 
 const LEVEL_UP_DELAY_MS = 700 // 쓰다듬기·간식 연출이 끝난 뒤에 레벨 업을 보여준다
 const NAMING_DELAY_MS = 1800 // "알이 깼어요!"를 본 다음에 이름을 묻는다
@@ -55,12 +56,12 @@ export default function usePetCare(pet, setHome, { atHome, openSnackShop }) {
     if (code === 'STROKE_LIMIT') show('message', '오늘은 충분히 쓰다듬었어요')
     else if (code === 'SNACK_LIMIT') show('message', '오늘 간식은 다 먹었어요')
     else if (code === 'NO_SNACK')
-      Alert.alert('간식이 없어요', '미션을 하거나 상점에서 간식을 살 수 있어요.', [
+      showDialog('간식이 없어요', '미션을 하거나 상점에서 간식을 살 수 있어요.', [
         { text: '닫기', style: 'cancel' },
         { text: '상점 가기', onPress: openSnackShop },
       ])
-    else if (code === 'NETWORK') Alert.alert('서버에 연결하지 못했어요', '인터넷 연결을 확인하고 다시 시도해 주세요.')
-    else Alert.alert('잠시 후 다시 시도해 주세요', '펫을 돌보지 못했어요.')
+    else if (code === 'NETWORK') showDialog('서버에 연결하지 못했어요', '인터넷 연결을 확인하고 다시 시도해 주세요.')
+    else showDialog('잠시 후 다시 시도해 주세요', '펫을 돌보지 못했어요.')
   }
 
   const care = async (kind) => {
@@ -105,7 +106,7 @@ export default function usePetCare(pet, setHome, { atHome, openSnackShop }) {
     try {
       apply({ name: (await renamePet(name)).name })
     } catch {
-      Alert.alert('이름을 저장하지 못했어요', '잠시 후 다시 시도해 주세요.')
+      showDialog('이름을 저장하지 못했어요', '잠시 후 다시 시도해 주세요.')
     }
   }
 

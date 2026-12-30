@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { COIN_PRODUCTS, ShopError, buyCoins } from '../../api/shop.js'
 import CoinIcon from '../../components/CoinIcon.js'
 import { colors } from '../../theme/colors.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 const coinText = (n) => n.toLocaleString('ko-KR')
 
@@ -53,11 +54,11 @@ export default function CoinScreen({ visible, coins, onChange, onClose }) {
     try {
       const result = await buyCoins(product, coins)
       onChange({ coins: result.coins })
-      Alert.alert('충전했어요', `${coinText(result.added)}코인이 들어왔어요.`)
+      showDialog('충전했어요', `${coinText(result.added)}코인이 들어왔어요.`)
     } catch (e) {
       if (e instanceof ShopError && e.code === 'PURCHASE_CANCELLED') return
-      if (e instanceof ShopError && e.code === 'NOT_READY') return Alert.alert('코인 충전은 준비 중이에요')
-      Alert.alert('충전하지 못했어요', '결제가 되지 않았어요. 잠시 후 다시 시도해 주세요.')
+      if (e instanceof ShopError && e.code === 'NOT_READY') return showDialog('코인 충전은 준비 중이에요')
+      showDialog('충전하지 못했어요', '결제가 되지 않았어요. 잠시 후 다시 시도해 주세요.')
     } finally {
       setBusy(null)
     }
@@ -65,7 +66,7 @@ export default function CoinScreen({ visible, coins, onChange, onClose }) {
 
   const confirm = (product) => {
     const total = product.coins + product.bonus
-    Alert.alert(`${coinText(total)}코인을 충전할까요?`, `${product.priceLabel}이 결제돼요.\n(지금은 테스트라 실제로 결제되지 않아요)`, [
+    showDialog(`${coinText(total)}코인을 충전할까요?`, `${product.priceLabel}이 결제돼요.\n(지금은 테스트라 실제로 결제되지 않아요)`, [
       { text: '취소', style: 'cancel' },
       { text: '충전하기', onPress: () => charge(product) },
     ])
@@ -102,6 +103,7 @@ export default function CoinScreen({ visible, coins, onChange, onClose }) {
           </Text>
         </ScrollView>
       </View>
+      <DialogHost />
     </Modal>
   )
 }

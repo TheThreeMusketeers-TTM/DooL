@@ -15,6 +15,7 @@ const DIALOG_COLORS = {
 
 /**
  * DooL 공용 커스텀 확인 팝업 (DL-64).
+ * - cancelLabel={null}이면 버튼 하나짜리 알림이 된다. 화면에서는 보통 dialog.js의 showDialog로 띄운다.
  * - OS 기본 Alert 대신 도트 폰트(Galmuri9)와 앱 컬러로 통일된 삭제/확인 다이얼로그를 제공한다.
  */
 export default function ConfirmDialogModal({
@@ -27,6 +28,7 @@ export default function ConfirmDialogModal({
   loading = false,
   onCancel,
   onConfirm,
+  onDismiss = onCancel,
 }) {
   if (!visible) return null
 
@@ -36,19 +38,19 @@ export default function ConfirmDialogModal({
       transparent
       animationType="fade"
       statusBarTranslucent
-      onRequestClose={() => !loading && onCancel?.()}
+      onRequestClose={() => !loading && onDismiss?.()}
     >
       <View style={styles.backdrop}>
         <Pressable
           style={StyleSheet.absoluteFill}
-          onPress={() => !loading && onCancel?.()}
+          onPress={() => !loading && onDismiss?.()}
           accessibilityLabel="확인 팝업 닫기"
         />
 
         <View style={styles.dialog} accessibilityViewIsModal>
           <View style={[styles.iconBadge, destructive ? styles.iconBadgeDanger : styles.iconBadgePrimary]}>
             <Text style={[styles.iconText, destructive ? styles.iconTextDanger : styles.iconTextPrimary]}>
-              {destructive ? '!' : '?'}
+              {destructive || cancelLabel === null ? '!' : '?'}
             </Text>
           </View>
 
@@ -56,15 +58,17 @@ export default function ConfirmDialogModal({
           {message ? <Text style={styles.message}>{message}</Text> : null}
 
           <View style={styles.buttonRow}>
-            <Pressable
-              onPress={() => !loading && onCancel?.()}
-              disabled={loading}
-              style={({ pressed }) => [styles.btn, styles.cancelBtn, loading && styles.disabled, pressed && styles.pressed]}
-              accessibilityRole="button"
-              accessibilityLabel={cancelLabel}
-            >
-              <Text style={styles.cancelText}>{cancelLabel}</Text>
-            </Pressable>
+            {cancelLabel !== null && (
+              <Pressable
+                onPress={() => !loading && onCancel?.()}
+                disabled={loading}
+                style={({ pressed }) => [styles.btn, styles.cancelBtn, loading && styles.disabled, pressed && styles.pressed]}
+                accessibilityRole="button"
+                accessibilityLabel={cancelLabel}
+              >
+                <Text style={styles.cancelText}>{cancelLabel}</Text>
+              </Pressable>
+            )}
 
             <Pressable
               onPress={() => !loading && onConfirm?.()}

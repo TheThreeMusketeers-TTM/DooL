@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text, TextInput } from '../../components/AppText.js'
 import ConfirmDialogModal from '../../components/ConfirmDialogModal.js'
@@ -8,6 +8,7 @@ import { colors } from '../../theme/colors.js'
 import { EVENT_MEMO_MAX, EVENT_TITLE_MAX, canEditCalendarEvent, formatEventRange, validateEventInput } from '../../utils/calendar.js'
 import { formatDate } from '../../utils/dday.js'
 import { CALENDAR_CATEGORIES, CALENDAR_COLORS, getCategoryMeta } from './calendarMock.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 const CATEGORY_LIST = Object.values(CALENDAR_CATEGORIES)
 
@@ -126,7 +127,7 @@ export default function EventFormSheet({
         memo: memo.trim() || null,
       })
     } catch {
-      Alert.alert('저장하지 못했어요', '잠시 후 다시 시도해 주세요.')
+      showDialog('저장하지 못했어요', '잠시 후 다시 시도해 주세요.')
     } finally {
       submittingRef.current = false
       setSubmitting(false)
@@ -141,7 +142,7 @@ export default function EventFormSheet({
       await onDelete(initialEvent)
       setDeleteConfirmOpen(false)
     } catch {
-      Alert.alert('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.')
+      showDialog('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.')
     } finally {
       submittingRef.current = false
       setSubmitting(false)
@@ -464,6 +465,7 @@ export default function EventFormSheet({
           onConfirm={runDelete}
         />
       </KeyboardAvoidingView>
+      <DialogHost />
     </Modal>
   )
 }

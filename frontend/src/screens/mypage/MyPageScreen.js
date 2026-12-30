@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { hasServer } from '../../api/client.js'
 import {
@@ -32,6 +32,7 @@ import QnaBookshelfModal from './QnaBookshelfModal.js'
 import { MYPAGE_COLORS, MYPAGE_MOCK } from './mypageMock.js'
 import { createInitialPetAlbum, summarizePetAlbum } from './petAlbumData.js'
 import { createInitialQnaBooks, summarizeBookshelf } from './qnaBookshelfData.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 /**
  * 마이페이지 메인 화면 (DL-77, 하단 탭 5 '마이').
@@ -359,7 +360,7 @@ export default function MyPageScreen({
   }
 
   const fallbackAction = (title, message = '다음 단계에서 연결될 화면이에요') => () =>
-    Alert.alert(title, message)
+    showDialog(title, message)
 
   const handleTab = (tab) => {
     if (onPressTab) {
@@ -371,7 +372,7 @@ export default function MyPageScreen({
       return
     }
     if (tab.key !== 'my') {
-      Alert.alert(tab.label, '준비 중인 화면이에요')
+      showDialog(tab.label, '준비 중인 화면이에요')
     }
   }
 
@@ -658,6 +659,7 @@ export default function MyPageScreen({
   return (
     <Modal visible={visible} animationType="none" statusBarTranslucent onRequestClose={handleRequestClose}>
       {body}
+      <DialogHost />
     </Modal>
   )
 }
