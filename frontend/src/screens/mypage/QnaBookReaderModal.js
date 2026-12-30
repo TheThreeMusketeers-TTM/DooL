@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
@@ -12,14 +12,20 @@ import {
   QNA_CATEGORY_LABELS,
 } from './qnaBookshelfData.js'
 
-function formatPageDate(dateStr) {
+const VIEW_MODES = [
+  { key: 'compact', label: '간단히 보기' },
+  { key: 'detail', label: '자세히 보기' },
+]
+
+function formatEntryDate(dateStr) {
   if (!dateStr || typeof dateStr !== 'string') return ''
   return dateStr.replaceAll('-', '.')
 }
 
 /**
- * 1년 문답 책장 넘기기 열람 뷰어 (DL-79, 5-2-2).
- * - 연도별 문답 책을 펼쳐 월별 필터 또는 이전/다음 페이지 넘기기로 질문·내 답변·연인 답변·사진·답글을 열람한다.
+ * 1년 문답 스크롤 열람 뷰어 (DL-79, DL-106).
+ * - 오래된 순(오름차순: 1월 → 12월, Q.1 → Q.2 …)으로 세로 스크롤하며 열람한다.
+ * - 상단 토글로 '간단히 보기'(컴팩트 카드, 개별 탭 펼침/접기)와 '자세히 보기'(전체 펼침)를 전환한다.
  */
 export default function QnaBookReaderModal({
   visible,
@@ -31,13 +37,16 @@ export default function QnaBookReaderModal({
   onClose,
 }) {
   const insets = useSafeAreaInsets()
+  const scrollRef = useRef(null)
   const [selectedMonth, setSelectedMonth] = useState(null) // null = 전체
-  const [pageIndex, setPageIndex] = useState(0)
+  const [viewMode, setViewMode] = useState('compact') // 'compact' | 'detail'
+  const [expandedIds, setExpandedIds] = useState({})
 
   useEffect(() => {
     if (!visible) return
     setSelectedMonth(null)
-    setPageIndex(0)
+    setViewMode('compact')
+    setExpandedIds({})
   }, [visible, book?.id])
 
   const entries = book?.entries ?? []
@@ -48,23 +57,25 @@ export default function QnaBookReaderModal({
   )
 
   useEffect(() => {
-    setPageIndex(0)
-  }, [selectedMonth])
+    scrollRef.current?.scrollTo({ y: 0, animated: false })
+  }, [selectedMonth, viewMode])
 
   if (!book) return null
 
   const palette = getBookPalette(book.coverColor)
-  const totalPages = visibleEntries.length
-  const safeIndex = totalPages > 0 ? Math.min(pageIndex, totalPages - 1) : 0
-  const currentEntry = visibleEntries[safeIndex] ?? null
 
-  const canPrev = safeIndex > 0
-  const canNext = safeIndex < totalPages - 1
+  const handleToggleExpand = (coupleQuestionId) => {
+    setExpandedIds((prev) => ({
+      ...prev,
+      [coupleQuestionId]: !prev[coupleQuestionId],
+    }))
+  }
 
-  const handleStep = (delta) => {
-    const next = safeIndex + delta
-    if (next < 0 || next >= totalPages) return
-    setPageIndex(next)
+  const handleChangeViewMode = (nextMode) => {
+    setViewMode(nextMode)
+    if (nextMode === 'compact') {
+      setExpandedIds({})
+    }
   }
 
   return (
@@ -111,7 +122,37 @@ export default function QnaBookReaderModal({
           )}
         </View>
 
-        {/* 월별 빠른 이동 탭 */}
+        {/* 보기 모드 전환 바 (간단히 보기 / 자세히 보기) + 정렬 안내 */}
+        <View style={styles.toolbarWrap}>
+          <View style={styles.modeSegment}>
+            {VIEW_MODES.map((mode) => {
+              const active = viewMode === mode.key
+              return (
+                <Pressable
+                  key={mode.key}
+                  onPress={() => handleChangeViewMode(mode.key)}
+                  style={({ pressed }) => [
+                    styles.modeBtn,
+                    active && [styles.modeBtnActive, { backgroundColor: palette.cover }],
+                    pressed && styles.pressed,
+                  ]}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={[styles.modeBtnText, active && { color: palette.text }]}>
+                    {mode.label}
+                  </Text>
+                </Pressable>
+              )
+            })}
+          </View>
+
+          <Text style={styles.orderHint}>
+            {visibleEntries.length}개 · 오래된 순
+          </Text>
+        </View>
+
+        {/* 월별 빠른 이동 탭 (1월 → 12월 오름차순) */}
         <View style={styles.monthBarWrap}>
           <ScrollView
             horizontal
@@ -122,7 +163,10 @@ export default function QnaBookReaderModal({
               onPress={() => setSelectedMonth(null)}
               style={({ pressed }) => [
                 styles.monthChip,
-                selectedMonth === null && [styles.monthChipActive, { backgroundColor: palette.cover, borderColor: palette.spine }],
+                selectedMonth === null && [
+                  styles.monthChipActive,
+                  { backgroundColor: palette.cover, borderColor: palette.spine },
+                ],
                 pressed && styles.pressed,
               ]}
               accessibilityRole="tab"
@@ -146,7 +190,10 @@ export default function QnaBookReaderModal({
                   onPress={() => setSelectedMonth(month)}
                   style={({ pressed }) => [
                     styles.monthChip,
-                    active && [styles.monthChipActive, { backgroundColor: palette.cover, borderColor: palette.spine }],
+                    active && [
+                      styles.monthChipActive,
+                      { backgroundColor: palette.cover, borderColor: palette.spine },
+                    ],
                     pressed && styles.pressed,
                   ]}
                   accessibilityRole="tab"
@@ -161,10 +208,14 @@ export default function QnaBookReaderModal({
           </ScrollView>
         </View>
 
-        {/* 펼쳐진 종이 책 페이지 영역 */}
+        {/* 세로 스크롤 문답 목록 */}
         <ScrollView
-          style={styles.pageScroll}
-          contentContainerStyle={styles.pageScrollContent}
+          ref={scrollRef}
+          style={styles.listScroll}
+          contentContainerStyle={[
+            styles.listScrollContent,
+            { paddingBottom: Math.max(insets.bottom, 16) + 24 },
+          ]}
           showsVerticalScrollIndicator={false}
         >
           {loading ? (
@@ -186,160 +237,174 @@ export default function QnaBookReaderModal({
                 </Pressable>
               ) : null}
             </View>
-          ) : currentEntry ? (
-            <View style={styles.bookSpread}>
-              {/* 왼쪽 책 제본 컬러 띠 */}
-              <View style={[styles.bindingStrip, { backgroundColor: palette.cover }]} />
+          ) : visibleEntries.length > 0 ? (
+            visibleEntries.map((entry) => {
+              const isExpanded = viewMode === 'detail' || Boolean(expandedIds[entry.coupleQuestionId])
+              const hasPhoto = Boolean(entry.photoUrl || entry.partnerPhotoUrl)
+              const replyCount = entry.replies?.length ?? 0
 
-              <View style={styles.paperBody}>
-                {/* 페이지 상단: 질문 번호 · 날짜 · 카테고리 */}
-                <View style={styles.pageMetaRow}>
-                  <View style={styles.pageMetaLeft}>
-                    <View style={[styles.noPill, { backgroundColor: palette.accent }]}>
-                      <Text style={[styles.noPillText, { color: palette.spine }]}>
-                        Q.{currentEntry.no}
-                      </Text>
-                    </View>
-                    <View style={styles.catPill}>
-                      <Text style={styles.catPillText}>
-                        {QNA_CATEGORY_LABELS[currentEntry.category] ?? '문답'}
-                      </Text>
-                    </View>
-                  </View>
-                  <Text style={styles.dateText}>{formatPageDate(currentEntry.date)}</Text>
-                </View>
-
-                {/* 질문 본문 */}
-                <View style={styles.questionBox}>
-                  <Text style={styles.questionText}>{currentEntry.content}</Text>
-                </View>
-
-                {/* 사진 질문이면 사진 표시 */}
-                {currentEntry.photoUrl ? (
-                  <View style={styles.photoWrap}>
-                    <Image
-                      source={{ uri: currentEntry.photoUrl }}
-                      style={styles.entryPhoto}
-                      resizeMode="cover"
-                    />
-                  </View>
-                ) : null}
-                {currentEntry.partnerPhotoUrl ? (
-                  <View style={styles.photoWrap}>
-                    <Image
-                      source={{ uri: currentEntry.partnerPhotoUrl }}
-                      style={styles.entryPhoto}
-                      resizeMode="cover"
-                    />
-                  </View>
-                ) : null}
-
-                {/* 두 사람의 답변 */}
-                <View style={styles.answersWrap}>
-                  <View style={styles.meAnswerCard}>
-                    <View style={styles.answerHeader}>
-                      <View style={styles.meDot} />
-                      <Text style={styles.answerAuthor}>
-                        {currentEntry.me?.nickname || '나'}의 답
-                      </Text>
-                    </View>
-                    <Text style={styles.answerText}>{currentEntry.me?.answer}</Text>
-                  </View>
-
-                  <View style={styles.partnerAnswerCard}>
-                    <View style={styles.answerHeader}>
-                      <View style={styles.partnerDot} />
-                      <Text style={styles.answerAuthor}>
-                        {currentEntry.partner?.nickname || '연인'}의 답
-                      </Text>
-                    </View>
-                    <Text style={styles.answerText}>{currentEntry.partner?.answer}</Text>
-                  </View>
-                </View>
-
-                {/* 답글 메모 */}
-                {currentEntry.replies?.length ? (
-                  <View style={styles.repliesBox}>
-                    <Text style={styles.repliesTitle}>주고받은 답글</Text>
-                    {currentEntry.replies.map((reply) => (
-                      <View key={reply.id} style={styles.replyRow}>
-                        <Text style={styles.replyAuthor}>{reply.author}</Text>
-                        <Text style={styles.replyText}>{reply.text}</Text>
+              if (!isExpanded) {
+                return (
+                  <Pressable
+                    key={entry.coupleQuestionId}
+                    onPress={() => handleToggleExpand(entry.coupleQuestionId)}
+                    style={({ pressed }) => [styles.compactCard, pressed && styles.pressed]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`질문 ${entry.no} 자세히 펼치기`}
+                  >
+                    <View style={[styles.compactAccentBar, { backgroundColor: palette.cover }]} />
+                    <View style={styles.compactBody}>
+                      <View style={styles.compactMetaRow}>
+                        <View style={styles.pageMetaLeft}>
+                          <View style={[styles.noPill, { backgroundColor: palette.accent }]}>
+                            <Text style={[styles.noPillText, { color: palette.spine }]}>
+                              Q.{entry.no}
+                            </Text>
+                          </View>
+                          <View style={styles.catPill}>
+                            <Text style={styles.catPillText}>
+                              {QNA_CATEGORY_LABELS[entry.category] ?? '문답'}
+                            </Text>
+                          </View>
+                          {hasPhoto ? (
+                            <View style={styles.miniTagPill}>
+                              <Text style={styles.miniTagText}>사진</Text>
+                            </View>
+                          ) : null}
+                          {replyCount > 0 ? (
+                            <View style={styles.miniTagPill}>
+                              <Text style={styles.miniTagText}>댓글 {replyCount}</Text>
+                            </View>
+                          ) : null}
+                        </View>
+                        <Text style={styles.dateText}>{formatEntryDate(entry.date)}</Text>
                       </View>
-                    ))}
-                  </View>
-                ) : null}
 
-                {/* 종이 하단 페이지 번호 */}
-                <Text style={styles.pageFooterNo}>
-                  — {String(safeIndex + 1).padStart(2, '0')} / {String(totalPages).padStart(2, '0')} —
-                </Text>
-              </View>
-            </View>
+                      <Text style={styles.compactQuestion} numberOfLines={2}>
+                        {entry.content}
+                      </Text>
+
+                      <View style={styles.compactFooterRow}>
+                        <Text style={styles.compactSnippet} numberOfLines={1}>
+                          {entry.me?.nickname || '나'}: {entry.me?.answer || '답변 대기 중'}
+                        </Text>
+                        <Text style={styles.expandCue}>펼쳐보기 ⌄</Text>
+                      </View>
+                    </View>
+                  </Pressable>
+                )
+              }
+
+              return (
+                <View key={entry.coupleQuestionId} style={styles.bookSpread}>
+                  <View style={[styles.bindingStrip, { backgroundColor: palette.cover }]} />
+
+                  <View style={styles.paperBody}>
+                    {/* 카드 상단: 질문 번호 · 카테고리 · 날짜 (간단히 보기 모드일 때 접기 버튼 제공) */}
+                    <View style={styles.pageMetaRow}>
+                      <View style={styles.pageMetaLeft}>
+                        <View style={[styles.noPill, { backgroundColor: palette.accent }]}>
+                          <Text style={[styles.noPillText, { color: palette.spine }]}>
+                            Q.{entry.no}
+                          </Text>
+                        </View>
+                        <View style={styles.catPill}>
+                          <Text style={styles.catPillText}>
+                            {QNA_CATEGORY_LABELS[entry.category] ?? '문답'}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <View style={styles.detailMetaRight}>
+                        <Text style={styles.dateText}>{formatEntryDate(entry.date)}</Text>
+                        {viewMode === 'compact' ? (
+                          <Pressable
+                            onPress={() => handleToggleExpand(entry.coupleQuestionId)}
+                            hitSlop={8}
+                            style={({ pressed }) => [styles.collapseBtn, pressed && styles.pressed]}
+                            accessibilityRole="button"
+                            accessibilityLabel={`질문 ${entry.no} 접기`}
+                          >
+                            <Text style={styles.collapseBtnText}>접기 ⌃</Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    </View>
+
+                    {/* 질문 본문 */}
+                    <View style={styles.questionBox}>
+                      <Text style={styles.questionText}>{entry.content}</Text>
+                    </View>
+
+                    {/* 사진 질문이면 사진 표시 */}
+                    {entry.photoUrl ? (
+                      <View style={styles.photoWrap}>
+                        <Image
+                          source={{ uri: entry.photoUrl }}
+                          style={styles.entryPhoto}
+                          resizeMode="cover"
+                        />
+                      </View>
+                    ) : null}
+                    {entry.partnerPhotoUrl ? (
+                      <View style={styles.photoWrap}>
+                        <Image
+                          source={{ uri: entry.partnerPhotoUrl }}
+                          style={styles.entryPhoto}
+                          resizeMode="cover"
+                        />
+                      </View>
+                    ) : null}
+
+                    {/* 두 사람의 답변 */}
+                    <View style={styles.answersWrap}>
+                      <View style={styles.meAnswerCard}>
+                        <View style={styles.answerHeader}>
+                          <View style={styles.meDot} />
+                          <Text style={styles.answerAuthor}>
+                            {entry.me?.nickname || '나'}의 답
+                          </Text>
+                        </View>
+                        <Text style={styles.answerText}>{entry.me?.answer}</Text>
+                      </View>
+
+                      <View style={styles.partnerAnswerCard}>
+                        <View style={styles.answerHeader}>
+                          <View style={styles.partnerDot} />
+                          <Text style={styles.answerAuthor}>
+                            {entry.partner?.nickname || '연인'}의 답
+                          </Text>
+                        </View>
+                        <Text style={styles.answerText}>{entry.partner?.answer}</Text>
+                      </View>
+                    </View>
+
+                    {/* 1문제 기준 주고받은 댓글 */}
+                    {replyCount > 0 ? (
+                      <View style={styles.repliesBox}>
+                        <Text style={styles.repliesTitle}>이 문답의 댓글 {replyCount}</Text>
+                        {entry.replies.map((reply) => (
+                          <View key={reply.id} style={styles.replyRow}>
+                            <Text style={styles.replyAuthor}>{reply.author}</Text>
+                            <Text style={styles.replyText}>{reply.text}</Text>
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
+              )
+            })
           ) : (
             <View style={styles.emptyPage}>
-              <Text style={styles.emptyPageTitle}>아직 펼쳐볼 문답 페이지가 없어요</Text>
+              <Text style={styles.emptyPageTitle}>아직 펼쳐볼 문답 기록이 없어요</Text>
               <Text style={styles.emptyPageSub}>
                 기록 탭에서 1일 1문답에 둘이 함께 답하면{'\n'}
-                이곳에 하루씩 소중한 페이지가 채워져요!
+                이곳에 하루씩 소중한 기록이 오름차순으로 채워져요!
               </Text>
             </View>
           )}
         </ScrollView>
-
-        {/* 하단 페이지 넘기기 바 */}
-        <View style={[styles.pagerBar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-          <Pressable
-            onPress={() => handleStep(-1)}
-            disabled={!canPrev}
-            style={({ pressed }) => [
-              styles.pagerBtn,
-              !canPrev && styles.pagerBtnDisabled,
-              pressed && canPrev && styles.pressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="이전 페이지"
-          >
-            <Text style={[styles.pagerBtnText, !canPrev && styles.pagerBtnTextDisabled]}>
-              ‹ 이전
-            </Text>
-          </Pressable>
-
-          <View style={styles.pagerCenter}>
-            <Text style={styles.pagerCount}>
-              {totalPages > 0 ? `${safeIndex + 1} / ${totalPages} 페이지` : '0 페이지'}
-            </Text>
-            {totalPages > 1 ? (
-              <View style={styles.dotRow}>
-                {visibleEntries.slice(0, 7).map((entry, idx) => (
-                  <View
-                    key={entry.coupleQuestionId}
-                    style={[
-                      styles.pageDot,
-                      idx === safeIndex && { backgroundColor: palette.cover, width: 14 },
-                    ]}
-                  />
-                ))}
-              </View>
-            ) : null}
-          </View>
-
-          <Pressable
-            onPress={() => handleStep(1)}
-            disabled={!canNext}
-            style={({ pressed }) => [
-              styles.pagerBtn,
-              !canNext && styles.pagerBtnDisabled,
-              pressed && canNext && styles.pressed,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel="다음 페이지"
-          >
-            <Text style={[styles.pagerBtnText, !canNext && styles.pagerBtnTextDisabled]}>
-              다음 ›
-            </Text>
-          </Pressable>
-        </View>
       </View>
     </Modal>
   )
@@ -378,7 +443,7 @@ const styles = StyleSheet.create({
   headerCenter: {
     flex: 1,
     alignItems: 'center',
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     gap: 2,
   },
   headerTitle: {
@@ -392,7 +457,7 @@ const styles = StyleSheet.create({
   coverEditBtn: {
     paddingHorizontal: 11,
     paddingVertical: 6,
-    borderRadius: 9,
+    borderRadius: 10,
     backgroundColor: MYPAGE_COLORS.primarySoft,
     borderWidth: 1,
     borderColor: MYPAGE_COLORS.primaryBorder,
@@ -404,6 +469,44 @@ const styles = StyleSheet.create({
   headerSpacer: {
     width: 44,
   },
+  toolbarWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingBottom: 6,
+    backgroundColor: colors.white,
+    gap: 10,
+  },
+  modeSegment: {
+    flexDirection: 'row',
+    backgroundColor: MYPAGE_COLORS.bg,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: MYPAGE_COLORS.border,
+    padding: 2,
+    gap: 2,
+  },
+  modeBtn: {
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 8,
+  },
+  modeBtnActive: {
+    shadowColor: '#000',
+    shadowOpacity: 0.08,
+    shadowRadius: 3,
+    shadowOffset: { width: 0, height: 1 },
+  },
+  modeBtnText: {
+    fontSize: 11,
+    color: colors.text2,
+  },
+  orderHint: {
+    fontSize: 10.5,
+    color: MYPAGE_COLORS.textMuted,
+  },
   monthBarWrap: {
     backgroundColor: colors.white,
     borderBottomWidth: StyleSheet.hairlineWidth,
@@ -411,127 +514,198 @@ const styles = StyleSheet.create({
   },
   monthBar: {
     paddingHorizontal: 14,
-    paddingVertical: 9,
-    gap: 6,
+    paddingTop: 4,
+    paddingBottom: 9,
+    gap: 7,
   },
   monthChip: {
     paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingVertical: 5,
     borderRadius: 999,
     backgroundColor: MYPAGE_COLORS.bg,
     borderWidth: 1,
     borderColor: MYPAGE_COLORS.border,
   },
   monthChipActive: {
-    borderWidth: 1,
+    borderWidth: 1.5,
   },
   monthChipText: {
     fontSize: 11,
-    color: MYPAGE_COLORS.textMuted,
+    color: colors.text2,
   },
-  pageScroll: {
+  listScroll: {
     flex: 1,
   },
-  pageScrollContent: {
-    paddingHorizontal: 16,
-    paddingVertical: 16,
+  listScrollContent: {
+    padding: 14,
+    gap: 12,
+  },
+  compactCard: {
+    flexDirection: 'row',
+    backgroundColor: BOOKSHELF_COLORS.paperEdge,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: BOOKSHELF_COLORS.wallBorder,
+    overflow: 'hidden',
+  },
+  compactAccentBar: {
+    width: 6,
+  },
+  compactBody: {
+    flex: 1,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+    gap: 7,
+  },
+  compactMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  compactQuestion: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: colors.text,
+  },
+  compactFooterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingTop: 4,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: BOOKSHELF_COLORS.paperLine,
+  },
+  compactSnippet: {
+    flex: 1,
+    fontSize: 11,
+    color: MYPAGE_COLORS.textMuted,
+  },
+  expandCue: {
+    fontSize: 10.5,
+    color: MYPAGE_COLORS.primaryDark,
+  },
+  miniTagPill: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+    backgroundColor: MYPAGE_COLORS.primarySoft,
+  },
+  miniTagText: {
+    fontSize: 9.5,
+    color: MYPAGE_COLORS.primaryDark,
   },
   bookSpread: {
     flexDirection: 'row',
     backgroundColor: BOOKSHELF_COLORS.paperEdge,
     borderRadius: 16,
     borderWidth: 1.5,
-    borderColor: BOOKSHELF_COLORS.paperLine,
+    borderColor: BOOKSHELF_COLORS.wallBorder,
     overflow: 'hidden',
-    shadowColor: '#3E2D1A',
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 4,
+    shadowColor: '#5B4636',
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
   },
   bindingStrip: {
     width: 10,
   },
   paperBody: {
     flex: 1,
-    padding: 16,
-    gap: 14,
+    padding: 15,
+    gap: 12,
   },
   pageMetaRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 8,
   },
   pageMetaLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    flexWrap: 'wrap',
+    gap: 5,
   },
-  noPill: {
-    paddingHorizontal: 9,
-    paddingVertical: 3.5,
-    borderRadius: 8,
+  detailMetaRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  noPillText: {
-    fontSize: 11,
-  },
-  catPill: {
-    paddingHorizontal: 8,
-    paddingVertical: 3.5,
-    borderRadius: 8,
-    backgroundColor: MYPAGE_COLORS.bg,
+  collapseBtn: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 7,
+    backgroundColor: '#F3EFE6',
     borderWidth: 1,
-    borderColor: MYPAGE_COLORS.border,
+    borderColor: BOOKSHELF_COLORS.paperLine,
   },
-  catPillText: {
+  collapseBtnText: {
     fontSize: 10,
     color: MYPAGE_COLORS.textMuted,
   },
+  noPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 7,
+  },
+  noPillText: {
+    fontSize: 10.5,
+  },
+  catPill: {
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 7,
+    backgroundColor: '#F3EFE6',
+  },
+  catPillText: {
+    fontSize: 10,
+    color: '#6E5E4B',
+  },
   dateText: {
-    fontSize: 11,
+    fontSize: 10.5,
     color: MYPAGE_COLORS.textMuted,
   },
   questionBox: {
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 12,
-    backgroundColor: '#F7F3EA',
-    borderWidth: 1,
-    borderColor: '#EAE1CE',
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: BOOKSHELF_COLORS.paperLine,
   },
   questionText: {
-    fontSize: 15,
+    fontSize: 14.5,
+    lineHeight: 22,
     color: colors.text,
-    lineHeight: 23,
   },
   photoWrap: {
     borderRadius: 12,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: BOOKSHELF_COLORS.paperLine,
-    backgroundColor: '#EFECE6',
+    backgroundColor: '#ECE7DB',
   },
   entryPhoto: {
     width: '100%',
-    height: 190,
+    height: 176,
   },
   answersWrap: {
-    gap: 10,
+    gap: 9,
   },
   meAnswerCard: {
-    backgroundColor: MYPAGE_COLORS.primarySoft,
-    borderRadius: 13,
+    backgroundColor: colors.white,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: MYPAGE_COLORS.primaryBorder,
-    padding: 12,
+    padding: 11,
     gap: 5,
   },
   partnerAnswerCard: {
-    backgroundColor: MYPAGE_COLORS.heartSoft,
-    borderRadius: 13,
+    backgroundColor: colors.white,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: MYPAGE_COLORS.heartBorder,
-    padding: 12,
+    padding: 11,
     gap: 5,
   },
   answerHeader: {
@@ -553,29 +727,29 @@ const styles = StyleSheet.create({
   },
   answerAuthor: {
     fontSize: 11,
-    color: colors.text2,
+    color: MYPAGE_COLORS.textMuted,
   },
   answerText: {
-    fontSize: 13,
+    fontSize: 12.5,
+    lineHeight: 19,
     color: colors.text,
-    lineHeight: 20,
   },
   repliesBox: {
-    backgroundColor: '#FAF7F0',
-    borderRadius: 12,
+    backgroundColor: '#F6F2E8',
+    borderRadius: 11,
     borderWidth: 1,
-    borderColor: '#EBE3D3',
+    borderColor: BOOKSHELF_COLORS.paperLine,
     padding: 11,
     gap: 6,
   },
   repliesTitle: {
     fontSize: 10.5,
-    color: MYPAGE_COLORS.textMuted,
+    color: '#7A6855',
   },
   replyRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 7,
+    gap: 6,
   },
   replyAuthor: {
     fontSize: 11,
@@ -586,12 +760,6 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     color: colors.text2,
     lineHeight: 17,
-  },
-  pageFooterNo: {
-    textAlign: 'center',
-    fontSize: 10.5,
-    color: MYPAGE_COLORS.textMuted,
-    marginTop: 4,
   },
   emptyPage: {
     backgroundColor: BOOKSHELF_COLORS.paperEdge,
@@ -624,54 +792,6 @@ const styles = StyleSheet.create({
   retryBtnText: {
     fontSize: 12,
     color: colors.white,
-  },
-  pagerBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 10,
-    backgroundColor: colors.white,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: MYPAGE_COLORS.border,
-  },
-  pagerBtn: {
-    paddingHorizontal: 16,
-    paddingVertical: 9,
-    borderRadius: 11,
-    backgroundColor: MYPAGE_COLORS.primarySoft,
-    borderWidth: 1,
-    borderColor: MYPAGE_COLORS.primaryBorder,
-  },
-  pagerBtnDisabled: {
-    backgroundColor: MYPAGE_COLORS.bg,
-    borderColor: MYPAGE_COLORS.border,
-  },
-  pagerBtnText: {
-    fontSize: 12.5,
-    color: MYPAGE_COLORS.primaryDark,
-  },
-  pagerBtnTextDisabled: {
-    color: colors.faint,
-  },
-  pagerCenter: {
-    alignItems: 'center',
-    gap: 5,
-  },
-  pagerCount: {
-    fontSize: 11.5,
-    color: colors.text2,
-  },
-  dotRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  pageDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#DDD8CC',
   },
   pressed: {
     opacity: 0.78,
