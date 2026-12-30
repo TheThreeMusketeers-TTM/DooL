@@ -8,6 +8,7 @@ import { colors } from '../../theme/colors.js'
 import { HOME_MOCK } from './homeMock.js'
 import TopBar from './TopBar.js'
 import InfoRow from './InfoRow.js'
+import ReleaseSheet from './ReleaseSheet.js'
 import RoomStage from './RoomStage.js'
 import MissionCard from './MissionCard.js'
 import DdayScreen from '../dday/DdayScreen.js'
@@ -171,6 +172,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK, onLogout }) {
           onPetPat={petCare.pat}
           onPetSnack={petCare.snack}
           onPetRename={petCare.openNaming}
+          onPetAdopt={petCare.requestAdopt}
         >
           <View style={styles.top}>
             <InfoRow
@@ -266,6 +268,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK, onLogout }) {
         />
 
         <PetNameSheet visible={petCare.namingOpen} name={home.pet.name} onCancel={petCare.closeNaming} onSave={petCare.rename} />
+        <ReleaseSheet visible={petCare.releaseOpen} pet={home.pet} onCancel={petCare.closeRelease} onRelease={petCare.adopt} />
 
         <DdayScreen
           visible={ddayOpen}

@@ -265,10 +265,20 @@ export const ROOM_SPOTS = {
     x: 55,
     y: FLOOR_Y + 4 - 20,
     shadow: { x: 56, y: FLOOR_Y + 4, w: 16 },
-    label: { x: 64, y: FLOOR_Y + 11 },
+    label: { x: 64, y: FLOOR_Y + 5 },
+    // 눌렀을 때의 넓은 이름표는 캐릭터 이름표와 겹치지 않게 더 아래에 둔다
+    openLabel: { x: 64, y: FLOOR_Y + 11 },
     menu: { x: 64, y: FLOOR_Y - 28 },
   },
 }
+
+// 함께 사는 펫 두 마리의 자리 (두 캐릭터 바깥쪽)
+export const COMPANION_SPOTS = [9, 99].map((x) => ({
+  x,
+  y: FLOOR_Y + 4 - 20,
+  shadow: { x: x + 1, y: FLOOR_Y + 4, w: 16 },
+  label: { x: x + 9, y: FLOOR_Y + 5 },
+}))
 
 // 발밑 그림자: 가운데 2줄 + 아래 넓은 1줄 (방 그림 좌표의 사각형 목록)
 export function shadowRects({ x, y, w }) {

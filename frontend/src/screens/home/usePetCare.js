@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
-import { careBlocker, feedSnack, fetchPet, predictCare, renamePet, strokePet } from '../../api/pet.js'
+import { MAX_COMPANIONS, adoptEgg, careBlocker, feedSnack, fetchPet, predictCare, renamePet, strokePet } from '../../api/pet.js'
 import { hasServer } from '../../api/client.js'
 import { MAX_LEVEL } from '../../utils/petGrowth.js'
 import { showDialog } from '../../components/dialog.js'
@@ -25,6 +25,9 @@ const careFields = ({ level, exp, snacks, strokesLeft, snackFeedsLeft }) => ({ l
 export default function usePetCare(pet, setHome, { atHome, openSnackShop }) {
   const [petEvent, setPetEvent] = useState(null)
   const [namingOpen, setNamingOpen] = useState(false)
+  const [releaseOpen, setReleaseOpen] = useState(false)
+  const latest = useRef(pet) // 팝업 버튼은 나중에 눌리므로 그때의 펫을 본다
+  latest.current = pet
   const busy = useRef(false)
   const seq = useRef(0)
   const version = useRef(0) // 펫을 바꿀 때마다 올린다. 그 전에 보낸 조회 결과는 버린다
@@ -88,6 +91,7 @@ export default function usePetCare(pet, setHome, { atHome, openSnackShop }) {
       apply({ ...revealed, ...next })
       if (leveledUp) setTimeout(() => show('levelUp', levelUpText(next.level)), LEVEL_UP_DELAY_MS)
       if (hatched) setTimeout(() => setNamingOpen(true), LEVEL_UP_DELAY_MS + NAMING_DELAY_MS)
+      if (leveledUp && next.level >= MAX_LEVEL) setTimeout(askAdopt, LEVEL_UP_DELAY_MS + NAMING_DELAY_MS)
     } catch (e) {
       apply(before)
       setPetEvent(null)
@@ -99,6 +103,34 @@ export default function usePetCare(pet, setHome, { atHome, openSnackShop }) {
       busy.current = false
     }
   }
+
+  const roomFull = () => (latest.current.companions?.length ?? 0) >= MAX_COMPANIONS
+
+  const adopt = async (release) => {
+    setReleaseOpen(false)
+    if (busy.current) return
+    if (!loaded.current) return reload()
+    busy.current = true
+    version.current += 1
+    try {
+      apply(await adoptEgg(latest.current, release))
+      show('message', '새 알이 왔어요!')
+    } catch (e) {
+      // 상대가 먼저 데려왔을 수 있으니 다시 받는다
+      await load().catch(() => {})
+      if (e.code === 'ROOM_FULL') setReleaseOpen(true)
+      else if (e.code === 'NOT_GROWN') show('message', '이미 새 알이 왔어요')
+      else showDialog('새 알을 데려오지 못했어요', '잠시 후 다시 시도해 주세요.')
+    } finally {
+      busy.current = false
+    }
+  }
+
+  const askAdopt = () =>
+    showDialog('새 알을 데려올까요?', '다 큰 펫은 방에서 계속 함께 살아요.', [
+      { text: '나중에', style: 'cancel' },
+      { text: '데려오기', onPress: () => (roomFull() ? setReleaseOpen(true) : adopt()) },
+    ])
 
   const rename = async (name) => {
     setNamingOpen(false)
@@ -118,5 +150,10 @@ export default function usePetCare(pet, setHome, { atHome, openSnackShop }) {
     openNaming: () => setNamingOpen(true),
     closeNaming: () => setNamingOpen(false),
     rename,
+    // 방이 꽉 찼으면 확인창 대신 누구를 독립시킬지부터 고른다
+    requestAdopt: () => (roomFull() ? setReleaseOpen(true) : askAdopt()),
+    adopt,
+    releaseOpen,
+    closeRelease: () => setReleaseOpen(false),
   }
 }
