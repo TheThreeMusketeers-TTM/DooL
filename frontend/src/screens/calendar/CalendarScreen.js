@@ -1,6 +1,8 @@
-import { useMemo, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { calendarErrorMessage, fetchMonthlyEvents, resetCalendarUserCache } from '../../api/calendar.js'
+import { hasServer } from '../../api/client.js'
 import { Text } from '../../components/AppText.js'
 import TabBar from '../../components/TabBar.js'
 import { colors } from '../../theme/colors.js'
@@ -58,9 +60,40 @@ export default function CalendarScreen({
   const [viewYear, setViewYear] = useState(todayParts.year)
   const [viewMonth, setViewMonth] = useState(todayParts.month)
   const [selectedDate, setSelectedDate] = useState(today)
-  const [events, setEvents] = useState(() => initialEvents ?? createInitialCalendarEvents(today))
+  const [events, setEvents] = useState(() =>
+    initialEvents ?? (hasServer ? [] : createInitialCalendarEvents(today)),
+  )
+  const [loading, setLoading] = useState(false)
+  const [loadError, setLoadError] = useState(null)
   const [formOpen, setFormOpen] = useState(false)
   const [editingEvent, setEditingEvent] = useState(null)
+  // 월을 빠르게 넘길 때 이전 달의 늦은 응답이 현재 달 일정을 덮어쓰지 않도록 요청 순번을 관리한다
+  const latestReqRef = useRef(0)
+
+  const loadMonthEvents = useCallback(async (year, month) => {
+    if (!hasServer || initialEvents) return
+    const reqId = ++latestReqRef.current
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const list = await fetchMonthlyEvents(year, month)
+      if (reqId !== latestReqRef.current) return
+      if (list) setEvents(list)
+    } catch (e) {
+      if (reqId !== latestReqRef.current) return
+      setLoadError(calendarErrorMessage(e, '일정을 불러오지 못했어요.'))
+    } finally {
+      if (reqId === latestReqRef.current) setLoading(false)
+    }
+  }, [initialEvents])
+
+  useEffect(() => {
+    if (visible === false) {
+      resetCalendarUserCache()
+      return
+    }
+    loadMonthEvents(viewYear, viewMonth)
+  }, [visible, viewYear, viewMonth, loadMonthEvents])
 
   // 현재 달력 그리드에 표시되는 날짜 범위의 100일·주년 자동 기념일을 실시간 계산한다 (DB·상태에 별도 저장 X)
   const autoAnniversaries = useMemo(() => {
@@ -194,7 +227,10 @@ export default function CalendarScreen({
 
       <View style={styles.screen}>
         <View style={styles.subHeader}>
-          <Text style={styles.title}>공유 캘린더</Text>
+          <View style={styles.titleRow}>
+            <Text style={styles.title}>공유 캘린더</Text>
+            {loading ? <ActivityIndicator size="small" color={CALENDAR_COLORS.primary} /> : null}
+          </View>
           <Pressable
             onPress={handleAddEvent}
             hitSlop={6}
@@ -211,6 +247,18 @@ export default function CalendarScreen({
           contentContainerStyle={[styles.content, !showTabBar && { paddingBottom: 24 + insets.bottom }]}
           showsVerticalScrollIndicator={false}
         >
+          {loadError ? (
+            <View style={styles.errorBanner}>
+              <Text style={styles.errorBannerText}>{loadError}</Text>
+              <Pressable
+                onPress={() => loadMonthEvents(viewYear, viewMonth)}
+                style={({ pressed }) => [styles.retryBtn, pressed && styles.pressed]}
+                accessibilityRole="button"
+              >
+                <Text style={styles.retryBtnText}>다시 시도</Text>
+              </Pressable>
+            </View>
+          ) : null}
           <CalendarGrid
             year={viewYear}
             month={viewMonth}
@@ -280,6 +328,39 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     color: colors.text,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: '#FFF5F5',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#F3C7C7',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 10,
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: 11.5,
+    color: '#A62D2D',
+  },
+  retryBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: CALENDAR_COLORS.primary,
+  },
+  retryBtnText: {
+    fontSize: 11,
+    color: colors.white,
   },
   headerAddBtn: {
     paddingHorizontal: 11,
