@@ -52,8 +52,8 @@ export default function CoverPhotoPickerModal({
     setSaving(true)
     try {
       await onSelectSave?.(region.code, selectedPhoto.id)
-    } catch {
-      showDialog('대표 사진을 변경하지 못했어요', '잠시 후 다시 시도해 주세요.')
+    } catch (e) {
+      showDialog('대표 사진을 변경하지 못했어요', e?.userMessage || '잠시 후 다시 시도해 주세요.')
     } finally {
       savingRef.current = false
       setSaving(false)

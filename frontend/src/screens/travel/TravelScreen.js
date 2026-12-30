@@ -8,6 +8,7 @@ import {
   fetchTravelOverview,
   fetchTravelStamps,
   travelErrorMessage,
+  updateRegionCoverPhoto as updateRegionCoverPhotoApi,
   updateTravelLog as updateTravelLogApi,
 } from '../../api/travel.js'
 import { Text } from '../../components/AppText.js'
@@ -217,8 +218,18 @@ export default function TravelScreen({
   }
 
   const handleSaveCoverPhoto = async (regionCode, photoId) => {
-    const updated = await updateRegionCoverPhoto(regionCode, photoId)
+    let updated
+    try {
+      updated = hasServer && !initialLogs
+        ? await updateRegionCoverPhotoApi(regionCode, photoId)
+        : await updateRegionCoverPhoto(regionCode, photoId)
+    } catch (e) {
+      const err = new Error(travelErrorMessage(e, '대표 사진을 변경하지 못했어요.'))
+      err.userMessage = err.message
+      throw err
+    }
     setRegionCoverMap((cur) => ({ ...cur, [updated.region]: updated.photoId }))
+    setServerStampBook(null)
     closeCoverPicker()
   }
 

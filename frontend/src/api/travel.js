@@ -251,6 +251,25 @@ export async function deleteTravelLog(logId) {
   return true
 }
 
+/**
+ * 포토 뷰 지역 대표 사진 지정·변경 (PUT /api/travel/regions/{region}/cover).
+ * 서버 주소가 없으면 null을 반환해 목 데이터 동작으로 폴백한다.
+ */
+export async function updateRegionCoverPhoto(regionCode, photoId) {
+  if (!hasServer) return null
+  const dto = await request(
+    'PUT',
+    `/api/travel/regions/${encodeURIComponent(regionCode)}/cover`,
+    { photoId },
+  )
+  return {
+    region: dto.region,
+    photoId: dto.photoId,
+    photoUrl: fileUrl(dto.photoUrl),
+    updatedAt: dto.updatedAt ?? null,
+  }
+}
+
 /** 여행 지도 API 오류 코드를 쉬운 한국어 문구로 바꾼다 */
 export function travelErrorMessage(
   error,
