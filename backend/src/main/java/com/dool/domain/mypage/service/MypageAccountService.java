@@ -93,6 +93,7 @@ public class MypageAccountService {
                 "delete from PetLog l where l.pet.id in (select p.id from Pet p where p.couple.id = :coupleId)",
                 coupleId);
         deleteByCouple("delete from Pet p where p.couple.id = :coupleId", coupleId);
+        deleteByCouple("delete from PastPet p where p.couple.id = :coupleId", coupleId);
 
         // 4. 방 꾸미기 (가구 → 방)
         deleteByCouple(

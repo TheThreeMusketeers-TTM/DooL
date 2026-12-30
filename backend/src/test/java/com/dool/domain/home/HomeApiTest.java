@@ -153,8 +153,8 @@ class HomeApiTest {
 
         home(minji).andExpect(status().isOk());
 
-        // 커플, 캐릭터(두 사람 한 번에), 펫, 쓰다듬기 횟수, 간식 준 횟수, 방, 새 편지 수, 안 읽은 알림 수. 사람 수가 늘어도 늘지 않는다
-        assertThat(statistics.getPrepareStatementCount()).isBetween(1L, 8L);
+        // 커플, 캐릭터(두 사람 한 번에), 펫, 쓰다듬기 횟수, 간식 준 횟수, 함께 사는 펫, 방, 새 편지 수, 안 읽은 알림 수. 사람 수가 늘어도 늘지 않는다
+        assertThat(statistics.getPrepareStatementCount()).isBetween(1L, 9L);
     }
 
     // ---------- 도우미 ----------

@@ -3,18 +3,25 @@ package com.dool.domain.mypage.service;
 import com.dool.domain.couple.entity.Couple;
 import com.dool.domain.couple.repository.CoupleRepository;
 import com.dool.domain.mypage.dto.PetAlbumResponse;
+import com.dool.domain.mypage.dto.PetAlbumResponse.PastPetEntry;
 import com.dool.domain.mypage.dto.PetAlbumResponse.StageEntry;
 import com.dool.domain.mypage.entity.PetGrowthRecord;
 import com.dool.domain.mypage.repository.PetGrowthRecordRepository;
+import com.dool.domain.pet.entity.PastPet;
+import com.dool.domain.pet.entity.PastPetStage;
 import com.dool.domain.pet.entity.Pet;
 import com.dool.domain.pet.entity.PetLog;
+import com.dool.domain.pet.event.PetRetiringEvent;
+import com.dool.domain.pet.repository.PastPetRepository;
 import com.dool.domain.pet.repository.PetRepository;
 import com.dool.domain.pet.service.PetGrowth;
 import com.dool.domain.pet.service.PetService;
 import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
 import jakarta.persistence.EntityManager;
+import java.time.Clock;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -22,6 +29,7 @@ import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -56,7 +64,9 @@ public class MypagePetAlbumService {
     private final PetRepository petRepository;
     private final PetService petService;
     private final PetGrowthRecordRepository petGrowthRecordRepository;
+    private final PastPetRepository pastPetRepository;
     private final EntityManager entityManager;
+    private final Clock clock;
 
     @Transactional
     public PetAlbumResponse getPetAlbum(Long userId) {
@@ -68,6 +78,40 @@ public class MypagePetAlbumService {
             return petRepository.findByCoupleId(couple.getId()).orElseThrow();
         });
 
+        List<PastPetEntry> pastPets = pastPetRepository.findByCoupleIdOrderByIdDesc(couple.getId()).stream()
+                .map(this::entryOf)
+                .toList();
+
+        return new PetAlbumResponse(
+                pet.getSpecies(),
+                pet.getName(),
+                pet.getLevel(),
+                pet.getCreatedAt().toLocalDate(),
+                stagesOf(pet),
+                pastPets);
+    }
+
+    /** 새 알로 바뀌기 전에 지금 펫의 성장 기록을 옮겨 둔다. 성장 기록은 펫 행을 다시 쓰므로 비운다 */
+    @EventListener
+    public void onPetRetiring(PetRetiringEvent event) {
+        Pet pet = petRepository.findById(event.petId()).orElseThrow();
+        List<PastPetStage> stages = stagesOf(pet).stream()
+                .map(s -> new PastPetStage(s.level(), s.reachedDate(), s.accessory()))
+                .toList();
+        pastPetRepository.save(PastPet.of(pet, event.inRoom(), stages, LocalDateTime.now(clock)));
+        petGrowthRecordRepository.deleteByPetId(pet.getId());
+    }
+
+    private PastPetEntry entryOf(PastPet past) {
+        List<StageEntry> stages = past.getStages().stream()
+                .map(s -> new StageEntry(
+                        s.level(), STAGE_LABELS[s.level()], s.reachedDate(), s.accessory(), STAGE_NOTES_REACHED[s.level()]))
+                .toList();
+        return new PastPetEntry(
+                past.getSpecies(), past.getName(), past.isInRoom(), stages.get(0).reachedDate(), stages);
+    }
+
+    private List<StageEntry> stagesOf(Pet pet) {
         LocalDate firstMetDate = pet.getCreatedAt().toLocalDate();
         Map<Integer, PetGrowthRecord> savedRecords = petGrowthRecordRepository
                 .findByPetIdOrderByLevelAsc(pet.getId()).stream()
@@ -109,12 +153,7 @@ public class MypagePetAlbumService {
                     reached ? STAGE_NOTES_REACHED[lv] : STAGE_NOTES_PENDING[lv]));
         }
 
-        return new PetAlbumResponse(
-                pet.getSpecies(),
-                pet.getName(),
-                pet.getLevel(),
-                firstMetDate,
-                stages);
+        return stages;
     }
 
     private Map<Integer, LocalDate> inferReachedDatesFromLogs(Pet pet) {
@@ -122,9 +161,10 @@ public class MypagePetAlbumService {
             return Map.of();
         }
         List<PetLog> logs = entityManager.createQuery(
-                        "select l from PetLog l where l.pet.id = :petId order by l.createdAt asc, l.id asc",
+                        "select l from PetLog l where l.pet.id = :petId and l.createdAt >= :since order by l.createdAt asc, l.id asc",
                         PetLog.class)
                 .setParameter("petId", pet.getId())
+                .setParameter("since", pet.getCreatedAt())
                 .getResultList();
 
         Map<Integer, LocalDate> result = new HashMap<>();

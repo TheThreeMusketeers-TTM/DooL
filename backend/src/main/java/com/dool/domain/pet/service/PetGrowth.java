@@ -6,6 +6,8 @@ public final class PetGrowth {
     public static final int MAX_LEVEL = 5;
     public static final int STROKES_PER_DAY = 3;
     public static final int SNACK_FEEDS_PER_DAY = 5;
+    /** 돌보는 펫 말고 방에 함께 살 수 있는 수 */
+    public static final int MAX_COMPANIONS = 2;
     public static final int STROKE_EXP = 5;
     public static final int SNACK_EXP = 20;
     public static final int NAME_MAX_LENGTH = 8;

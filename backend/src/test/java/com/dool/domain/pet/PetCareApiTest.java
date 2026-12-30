@@ -1,6 +1,7 @@
 package com.dool.domain.pet;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -13,6 +14,7 @@ import com.dool.domain.pet.entity.Pet;
 import com.dool.domain.pet.entity.PetAction;
 import com.dool.domain.pet.entity.PetLog;
 import com.dool.domain.pet.event.PetLeveledUpEvent;
+import com.dool.domain.pet.repository.PastPetRepository;
 import com.dool.domain.pet.repository.PetLogRepository;
 import com.dool.domain.pet.repository.PetRepository;
 import com.dool.domain.user.entity.Provider;
@@ -59,6 +61,9 @@ class PetCareApiTest {
 
     @Autowired
     private PetLogRepository petLogRepository;
+
+    @Autowired
+    private PastPetRepository pastPetRepository;
 
     @Autowired
     private JwtProvider jwtProvider;
@@ -263,6 +268,95 @@ class PetCareApiTest {
         snack(minji).andExpect(status().isOk()).andExpect(jsonPath("$.snackFeedsLeft").value(4));
     }
 
+    // ---------- 새 알 입양 ----------
+
+    @Test
+    void 다_큰_펫은_앨범에_남기고_새_알을_받는다() throws Exception {
+        growTo(5, 0, 3);
+        pet.rename("햄찌");
+        pet.equipAccessory("RIBBON");
+
+        adopt(minji)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.level").value(1))
+                .andExpect(jsonPath("$.exp").value(0))
+                .andExpect(jsonPath("$.name").doesNotExist())
+                .andExpect(jsonPath("$.accessory").doesNotExist())
+                .andExpect(jsonPath("$.snacks").value(3))
+                .andExpect(jsonPath("$.companions.length()").value(1))
+                .andExpect(jsonPath("$.companions[0].name").value("햄찌"))
+                .andExpect(jsonPath("$.companions[0].accessory").value("RIBBON"));
+        mockMvc.perform(get("/api/mypage/pet-album").header("Authorization", bearer(junho)))
+                .andExpect(jsonPath("$.currentLevel").value(1))
+                .andExpect(jsonPath("$.stages[1].reachedDate").doesNotExist())
+                .andExpect(jsonPath("$.pastPets.length()").value(1))
+                .andExpect(jsonPath("$.pastPets[0].petName").value("햄찌"))
+                .andExpect(jsonPath("$.pastPets[0].inRoom").value(true))
+                .andExpect(jsonPath("$.pastPets[0].stages.length()").value(5))
+                .andExpect(jsonPath("$.pastPets[0].stages[4].label").value("성체"));
+    }
+
+    @Test
+    void 덜_자란_펫은_새_알을_받을_수_없고_두_번_눌러도_한_번만_된다() throws Exception {
+        growTo(4, 0, 0);
+        adopt(minji).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PET_NOT_GROWN"));
+
+        growTo(5, 0, 0);
+        adopt(minji).andExpect(status().isOk());
+        adopt(junho).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PET_NOT_GROWN"));
+    }
+
+    @Test
+    void 방이_꽉_차면_골라서_독립시켜야_새_알을_받는다() throws Exception {
+        fillRoom();
+        growTo(5, 0, 0);
+        pet.rename("셋째");
+
+        adopt(minji).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PET_ROOM_FULL"));
+        adopt(minji, "{\"releaseId\":999999}").andExpect(status().isBadRequest());
+        assertThat(pet.getLevel()).isEqualTo(5);
+
+        Long first = pastPetRepository.findByCoupleIdAndInRoomTrueOrderByIdAsc(pet.getCouple().getId())
+                .get(0).getId();
+        adopt(minji, "{\"releaseId\":" + first + "}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.companions.length()").value(2))
+                .andExpect(jsonPath("$.companions[0].name").value("둘째"))
+                .andExpect(jsonPath("$.companions[1].name").value("셋째"));
+        assertThat(pastPetRepository.findByCoupleIdOrderByIdDesc(pet.getCouple().getId())).hasSize(3);
+    }
+
+    @Test
+    void 방금_다_큰_펫을_독립시킬_수도_있다() throws Exception {
+        fillRoom();
+        growTo(5, 0, 0);
+        pet.rename("셋째");
+
+        adopt(minji, "{\"releaseCurrent\":true}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.companions[0].name").value("첫째"))
+                .andExpect(jsonPath("$.companions[1].name").value("둘째"));
+    }
+
+    @Test
+    void 방에_자리가_있으면_독립시키지_않는다() throws Exception {
+        growTo(5, 0, 0);
+
+        adopt(minji, "{\"releaseCurrent\":true}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void 보낸_펫이_있어도_탈퇴할_수_있다() throws Exception {
+        growTo(5, 0, 0);
+        adopt(minji).andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/mypage/account")
+                        .header("Authorization", bearer(minji))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"confirmText\":\"탈퇴합니다\"}"))
+                .andExpect(status().isOk());
+    }
+
     // ---------- 이름 ----------
 
     @Test
@@ -364,6 +458,25 @@ class PetCareApiTest {
 
     private ResultActions snack(User user) throws Exception {
         return mockMvc.perform(post("/api/pets/me/snack").header("Authorization", bearer(user)));
+    }
+
+    private ResultActions adopt(User user) throws Exception {
+        return mockMvc.perform(post("/api/pets/me/adopt").header("Authorization", bearer(user)));
+    }
+
+    private ResultActions adopt(User user, String json) throws Exception {
+        return mockMvc.perform(post("/api/pets/me/adopt")
+                .header("Authorization", bearer(user))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
+    }
+
+    private void fillRoom() throws Exception {
+        for (String name : List.of("첫째", "둘째")) {
+            growTo(5, 0, 0);
+            pet.rename(name);
+            adopt(minji).andExpect(status().isOk());
+        }
     }
 
     private ResultActions rename(User user, String json) throws Exception {

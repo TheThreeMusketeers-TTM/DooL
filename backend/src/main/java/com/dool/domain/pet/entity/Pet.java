@@ -55,7 +55,7 @@ public class Pet {
     @Column(nullable = false)
     private int snacks;
 
-    @Column(nullable = false, updatable = false)
+    @Column(nullable = false)
     private LocalDateTime createdAt;
 
     private Pet(Couple couple, PetSpecies species, LocalDateTime now) {
@@ -69,6 +69,20 @@ public class Pet {
 
     public static Pet egg(Couple couple, PetSpecies species, LocalDateTime now) {
         return new Pet(couple, species, now);
+    }
+
+    public boolean isGrown() {
+        return level >= PetGrowth.MAX_LEVEL;
+    }
+
+    /** 같은 행을 새 알로 되돌린다. 간식은 커플 것이라 남긴다 */
+    public void restartAsEgg(PetSpecies species, LocalDateTime now) {
+        this.species = species;
+        this.name = null;
+        this.level = 1;
+        this.exp = 0;
+        this.accessory = null;
+        this.createdAt = now;
     }
 
     public boolean isEgg() {

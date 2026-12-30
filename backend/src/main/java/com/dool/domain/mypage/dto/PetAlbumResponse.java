@@ -13,7 +13,13 @@ public record PetAlbumResponse(
         String petName,
         int currentLevel,
         LocalDate firstMetDate,
-        List<StageEntry> stages) {
+        List<StageEntry> stages,
+        List<PastPetEntry> pastPets) {
+
+    /** 전에 키운 펫. 최근 순서. inRoom이면 아직 방에 함께 산다 */
+    public record PastPetEntry(
+            PetSpecies petKind, String petName, boolean inRoom, LocalDate firstMetDate, List<StageEntry> stages) {
+    }
 
     public record StageEntry(
             int level,
