@@ -9,10 +9,10 @@ import { paintFurniture } from '../../pixel/furnitureColors.js'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
 import LineIcon from '../../components/icons/LineIcon.js'
 import { colors } from '../../theme/colors.js'
-import { expRatio, isGrown } from '../../utils/petGrowth.js'
+import { MAX_LEVEL, expRatio, isGrown } from '../../utils/petGrowth.js'
 import CircleMenu from './CircleMenu.js'
 import { CookieBite, FloatingHearts, PetBubble, usePetMotion } from './PetEffects.js'
-import { ROOM_SPOTS, sceneLayout, shadowRects, splitFurniture } from './roomLayout.js'
+import { COMPANION_SPOTS, ROOM_SPOTS, sceneLayout, shadowRects, splitFurniture } from './roomLayout.js'
 import { useRoomImage } from './useRoomImage.js'
 
 const NEAREST = { filter: FilterMode.Nearest, mipmap: MipmapMode.None }
@@ -42,7 +42,7 @@ const furnitureHeight = (item) => FURNITURE_SIZE[item]?.[1] ?? 0
 const splitRoomFurniture = (room) => splitFurniture(room.furniture ?? [], furnitureHeight, FLAT_FURNITURE)
 
 // 방 배경 · 캐릭터 뒤 가구 · 그림자 (한 캔버스에 그린다)
-function RoomCanvas({ room, layout }) {
+function RoomCanvas({ room, layout, extraSpots }) {
   const { scale, cols, rows, artX, artY } = layout
   const background = useRoomImage(room, layout)
 
@@ -56,7 +56,7 @@ function RoomCanvas({ room, layout }) {
         {splitRoomFurniture(room).back.map((f, i) => (
           <Furniture key={`${f.item}-${i}`} {...f} scale={scale} />
         ))}
-        {Object.values(ROOM_SPOTS).flatMap((spot, i) =>
+        {[...Object.values(ROOM_SPOTS), ...extraSpots].flatMap((spot, i) =>
           shadowRects(spot.shadow).map((r, j) => (
             <Rect key={`${i}-${j}`} x={r.x * scale} y={r.y * scale} width={r.w * scale} height={r.h * scale} color={SHADOW_COLOR} />
           )),
@@ -91,6 +91,7 @@ function NameTag({ text, variant }) {
 }
 
 const PET_SIZE = 20
+const EGG_SCALE = 1.6
 
 const EXP_MS = 420
 
@@ -137,7 +138,7 @@ function PetLevelTag({ pet, onRename }) {
 // 내 캐릭터나 펫을 누르면 동그라미 버튼이 뜨고(한 번에 한쪽만), 다른 곳을 누르면 닫힌다.
 // children(상단 정보, 하단 미션 등)은 장면 위에 겹쳐 그린다.
 // petEvent: 마지막으로 일어난 펫 돌보기 일 { type: 'pat'|'snack'|'levelUp'|'message', id, text? }. id가 바뀔 때마다 연출을 한 번 보여준다.
-export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnack, onPetRename, children }) {
+export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnack, onPetRename, onPetAdopt, children }) {
   const [area, setArea] = useState({ width: 0, height: 0 })
   const [selected, setSelected] = useState(null) // null | 'me' | 'pet'
   const layout = sceneLayout(area.width, area.height, PixelRatio.get())
@@ -174,6 +175,8 @@ export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnac
 
   const petOpen = selected === 'pet'
   const pet = home.pet
+  const companions = pet.companions ?? []
+  const spots = COMPANION_SPOTS.slice(0, companions.length)
   // 연출 기준점: 펫 머리 위 가운데
   const petHead = layout && at(ROOM_SPOTS.pet.x + PET_SIZE / 2 - 1, ROOM_SPOTS.pet.y + 4)
   // 말풍선은 동그라미 버튼이 떠 있으면 그 위로 올린다
@@ -184,7 +187,7 @@ export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnac
       {layout && (
         <>
           <View style={[styles.abs, { left: layout.left, top: layout.top }]}>
-            <RoomCanvas room={home.room} layout={layout} />
+            <RoomCanvas room={home.room} layout={layout} extraSpots={spots} />
           </View>
 
           <Pressable
@@ -214,7 +217,18 @@ export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnac
               <PixelPet pet={pet.kind} level={pet.level} accessory={pet.accessory} scale={layout.scale} />
             </Animated.View>
           </Pressable>
+          {spots.map((spot, i) => (
+            <View key={companions[i].id} style={[styles.abs, at(spot.x, spot.y)]} pointerEvents="none">
+              <PixelPet pet={companions[i].kind} level={MAX_LEVEL} accessory={companions[i].accessory} scale={layout.scale} />
+            </View>
+          ))}
           <FrontFurniture room={home.room} layout={layout} />
+
+          {spots.map((spot, i) => (
+            <View key={companions[i].id} style={[styles.abs, styles.labelBox, labelAt(spot)]} pointerEvents="none">
+              <NameTag text={companions[i].name ?? '펫'} variant="pet" />
+            </View>
+          ))}
 
           <View style={[styles.abs, styles.labelBox, labelAt(ROOM_SPOTS.me)]} pointerEvents="none">
             <NameTag text={`${home.me.name} · 나`} variant="me" />
@@ -222,7 +236,7 @@ export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnac
           <View style={[styles.abs, styles.labelBox, labelAt(ROOM_SPOTS.partner)]} pointerEvents="none">
             <NameTag text={home.partner.name} variant="partner" />
           </View>
-          <View style={[styles.abs, styles.labelBox, labelAt(ROOM_SPOTS.pet)]} pointerEvents={petOpen ? 'box-none' : 'none'}>
+          <View style={[styles.abs, styles.labelBox, labelAt(petOpen ? { label: ROOM_SPOTS.pet.openLabel } : ROOM_SPOTS.pet)]} pointerEvents={petOpen ? 'box-none' : 'none'}>
             {petOpen ? <PetLevelTag pet={pet} onRename={onPetRename} /> : <NameTag text={petLabel(pet)} variant="pet" />}
           </View>
 
@@ -247,6 +261,17 @@ export default function RoomStage({ home, petEvent, onStudy, onPetPat, onPetSnac
                   },
                   // 알은 간식을 먹지 못한다. 깨어난 뒤부터 간식 버튼이 생긴다
                   pet.level > 1 && { key: 'snack', label: '간식', icon: 'cookie', count: pet.snacks ?? 0, onPress: onPetSnack },
+                  isGrown(pet.level) && {
+                    key: 'adopt',
+                    label: '새 알',
+                    art: (
+                      // 알 그림은 20칸 중 아래쪽에 치우쳐 있어 동그라미 가운데로 옮긴다
+                      <View style={styles.eggIcon}>
+                        <PixelPet pet={pet.kind} level={1} scale={EGG_SCALE} />
+                      </View>
+                    ),
+                    onPress: run(onPetAdopt),
+                  },
                 ].filter(Boolean)}
               />
             </View>
@@ -295,5 +320,6 @@ const styles = StyleSheet.create({
   expFill: { height: '100%', backgroundColor: colors.primary },
   grown: { fontSize: 10, color: colors.heart },
   petMotion: { transformOrigin: 'bottom' },
+  eggIcon: { transform: [{ translateX: EGG_SCALE }, { translateY: -3 * EGG_SCALE }] },
   petSprite: { alignItems: 'center', justifyContent: 'flex-end' },
 })
