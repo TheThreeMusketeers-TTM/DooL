@@ -1,6 +1,8 @@
-import { useMemo, useRef, useState } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { hasServer } from '../../api/client.js'
+import { fetchTravelOverview, travelErrorMessage } from '../../api/travel.js'
 import { Text } from '../../components/AppText.js'
 import TabBar from '../../components/TabBar.js'
 import { colors } from '../../theme/colors.js'
@@ -52,8 +54,12 @@ export default function TravelScreen({
   onPressAddRegionLog,
 }) {
   const insets = useSafeAreaInsets()
-  const [logs, setLogs] = useState(() => initialLogs ?? createInitialTravelLogs())
+  const [logs, setLogs] = useState(() =>
+    initialLogs ?? (hasServer ? [] : createInitialTravelLogs()),
+  )
   const [regionCoverMap, setRegionCoverMap] = useState({})
+  const [loading, setLoading] = useState(false)
+  const [loadError, setLoadError] = useState(null)
   const [viewMode, setViewMode] = useState('photo')
   const [selectedRegionCode, setSelectedRegionCode] = useState('SEOUL')
   const [stampBookOpen, setStampBookOpen] = useState(false)
@@ -63,6 +69,30 @@ export default function TravelScreen({
   const [editingLog, setEditingLog] = useState(null)
   const returnToLogsRef = useRef(false)
   const coverReturnToLogsRef = useRef(false)
+  const latestReqRef = useRef(0)
+
+  const loadTravelOverview = useCallback(async () => {
+    if (!hasServer || initialLogs) return
+    const reqId = ++latestReqRef.current
+    setLoading(true)
+    setLoadError(null)
+    try {
+      const overview = await fetchTravelOverview()
+      if (reqId !== latestReqRef.current || !overview) return
+      setLogs(overview.logs)
+      setRegionCoverMap(overview.regionCoverMap)
+    } catch (e) {
+      if (reqId !== latestReqRef.current) return
+      setLoadError(travelErrorMessage(e, '여행 지도를 불러오지 못했어요.'))
+    } finally {
+      if (reqId === latestReqRef.current) setLoading(false)
+    }
+  }, [initialLogs])
+
+  useEffect(() => {
+    if (visible === false) return
+    loadTravelOverview()
+  }, [visible, loadTravelOverview])
 
   const summary = useMemo(() => summarizeTravelLogs(logs, regionCoverMap), [logs, regionCoverMap])
   const stampEntries = useMemo(() => buildStampBookEntries(summary), [summary])
@@ -222,7 +252,10 @@ export default function TravelScreen({
 
       <View style={styles.screen}>
         <View style={styles.subHeader}>
-          <Text style={styles.title}>데이트 지도</Text>
+          <View style={styles.titleRow}>
+            <Text style={styles.title}>데이트 지도</Text>
+            {loading ? <ActivityIndicator size="small" color={TRAVEL_COLORS.primary} /> : null}
+          </View>
           <Pressable
             onPress={() => setStampBookOpen(true)}
             hitSlop={6}
@@ -241,6 +274,18 @@ export default function TravelScreen({
           contentContainerStyle={[styles.content, !showTabBar && { paddingBottom: 24 + insets.bottom }]}
           showsVerticalScrollIndicator={false}
         >
+          {loadError ? (
+            <View style={styles.errorBanner}>
+              <Text style={styles.errorBannerText}>{loadError}</Text>
+              <Pressable
+                onPress={loadTravelOverview}
+                style={({ pressed }) => [styles.retryBtn, pressed && styles.pressed]}
+                accessibilityRole="button"
+              >
+                <Text style={styles.retryBtnText}>다시 시도</Text>
+              </Pressable>
+            </View>
+          ) : null}
           <TravelProgressCard
             visitedCount={summary.visitedCount}
             totalCount={summary.totalCount}
@@ -351,6 +396,39 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     color: colors.text,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: '#FFF5F5',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#F3C7C7',
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 10,
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: 11.5,
+    color: '#A62D2D',
+  },
+  retryBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: TRAVEL_COLORS.primary,
+  },
+  retryBtnText: {
+    fontSize: 11,
+    color: colors.white,
   },
   countPill: {
     paddingHorizontal: 10,
