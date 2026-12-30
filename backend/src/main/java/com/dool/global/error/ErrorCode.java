@@ -66,6 +66,8 @@ public enum ErrorCode {
     // 펫
     STROKE_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "오늘 쓰다듬기를 모두 했어요"),
     NO_SNACK(HttpStatus.CONFLICT, "간식이 없어요"),
+    PET_ROOM_FULL(HttpStatus.CONFLICT, "독립시킬 펫을 골라 주세요"),
+    PET_NOT_GROWN(HttpStatus.CONFLICT, "펫이 다 자란 뒤에 새 알을 데려올 수 있어요"),
     SNACK_LIMIT_EXCEEDED(HttpStatus.TOO_MANY_REQUESTS, "오늘 간식을 모두 줬어요"),
     PET_IS_EGG(HttpStatus.CONFLICT, "아직 알이에요. 알이 깬 뒤에 해 주세요"),
 

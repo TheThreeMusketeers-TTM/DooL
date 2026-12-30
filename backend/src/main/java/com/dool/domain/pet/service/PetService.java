@@ -3,13 +3,18 @@ package com.dool.domain.pet.service;
 import com.dool.domain.couple.entity.Couple;
 import com.dool.domain.couple.event.CoupleConnectedEvent;
 import com.dool.domain.couple.repository.CoupleRepository;
+import com.dool.domain.pet.dto.AdoptRequest;
+import com.dool.domain.pet.dto.CompanionResponse;
 import com.dool.domain.pet.dto.PetCareResponse;
 import com.dool.domain.pet.dto.PetResponse;
+import com.dool.domain.pet.entity.PastPet;
 import com.dool.domain.pet.entity.Pet;
 import com.dool.domain.pet.entity.PetAction;
 import com.dool.domain.pet.entity.PetLog;
 import com.dool.domain.pet.entity.PetSpecies;
 import com.dool.domain.pet.event.PetLeveledUpEvent;
+import com.dool.domain.pet.event.PetRetiringEvent;
+import com.dool.domain.pet.repository.PastPetRepository;
 import com.dool.domain.pet.repository.PetLogRepository;
 import com.dool.domain.pet.repository.PetRepository;
 import com.dool.domain.shop.service.OwnershipService;
@@ -19,6 +24,7 @@ import com.dool.global.error.ErrorCode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
@@ -36,6 +42,7 @@ public class PetService {
 
     private final PetRepository petRepository;
     private final PetLogRepository petLogRepository;
+    private final PastPetRepository pastPetRepository;
     private final CoupleRepository coupleRepository;
     private final UserRepository userRepository;
     private final OwnershipService ownershipService;
@@ -101,6 +108,45 @@ public class PetService {
         return responseOf(pet, userId);
     }
 
+    /** 새 알을 받는다. 다 큰 펫은 방에 함께 살고, 방이 꽉 찼으면 한 마리를 골라 독립시킨다 */
+    @Transactional
+    public PetResponse adopt(Long userId, AdoptRequest request) {
+        Pet pet = lockMyPet(userId);
+        if (!pet.isGrown()) {
+            throw new BusinessException(ErrorCode.PET_NOT_GROWN);
+        }
+        releaseForRoom(pet.getCouple().getId(), request);
+        eventPublisher.publishEvent(new PetRetiringEvent(pet.getId(), !request.releasesCurrent()));
+        pet.restartAsEgg(randomSpecies(), LocalDateTime.now(clock));
+        return responseOf(pet, userId);
+    }
+
+    private void releaseForRoom(Long coupleId, AdoptRequest request) {
+        List<PastPet> companions = pastPetRepository.findByCoupleIdAndInRoomTrueOrderByIdAsc(coupleId);
+        boolean chosen = request.releaseId() != null || request.releasesCurrent();
+        if (companions.size() < PetGrowth.MAX_COMPANIONS) {
+            // 자리가 있는데 독립을 보냈으면 화면이 옛 상태이므로 거절한다
+            if (chosen) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT);
+            }
+            return;
+        }
+        if (!chosen) {
+            throw new BusinessException(ErrorCode.PET_ROOM_FULL);
+        }
+        if (request.releaseId() == null) {
+            return;
+        }
+        if (request.releasesCurrent()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT);
+        }
+        companions.stream()
+                .filter(c -> c.getId().equals(request.releaseId()))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_INPUT))
+                .leaveRoom();
+    }
+
     /** 간식을 산 커플의 간식 수를 늘린다. 펫 행을 잠가서 쓰다듬기·간식 주기와 겹치지 않게 한다 */
     @Transactional
     public int addSnacks(Couple couple, int amount) {
@@ -157,7 +203,11 @@ public class PetService {
     }
 
     private PetResponse responseOf(Pet pet, Long userId) {
-        return PetResponse.of(pet, strokesLeft(userId), snackFeedsLeft(pet));
+        List<CompanionResponse> companions = pastPetRepository
+                .findByCoupleIdAndInRoomTrueOrderByIdAsc(pet.getCouple().getId()).stream()
+                .map(CompanionResponse::of)
+                .toList();
+        return PetResponse.of(pet, strokesLeft(userId), snackFeedsLeft(pet), companions);
     }
 
     /** 커플이 오늘 더 줄 수 있는 간식 수. 두 사람이 합쳐서 센다 */
@@ -176,8 +226,11 @@ public class PetService {
     }
 
     private Pet createEgg(Couple couple) {
+        return petRepository.save(Pet.egg(couple, randomSpecies(), LocalDateTime.now(clock)));
+    }
+
+    private PetSpecies randomSpecies() {
         PetSpecies[] all = PetSpecies.values();
-        PetSpecies species = all[ThreadLocalRandom.current().nextInt(all.length)];
-        return petRepository.save(Pet.egg(couple, species, LocalDateTime.now(clock)));
+        return all[ThreadLocalRandom.current().nextInt(all.length)];
     }
 }

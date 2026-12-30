@@ -1,6 +1,7 @@
 package com.dool.domain.pet.controller;
 
 import com.dool.domain.pet.dto.AccessoryRequest;
+import com.dool.domain.pet.dto.AdoptRequest;
 import com.dool.domain.pet.dto.PetCareResponse;
 import com.dool.domain.pet.dto.PetResponse;
 import com.dool.domain.pet.dto.RenamePetRequest;
@@ -25,6 +26,11 @@ public class PetController {
     @GetMapping("/me")
     public PetResponse getMyPet(@LoginUserId Long userId) {
         return petService.getMyPet(userId);
+    }
+
+    @PostMapping("/me/adopt")
+    public PetResponse adopt(@LoginUserId Long userId, @RequestBody(required = false) AdoptRequest request) {
+        return petService.adopt(userId, request == null ? new AdoptRequest(null, null) : request);
     }
 
     @PostMapping("/me/stroke")
