@@ -160,6 +160,8 @@ export default function TravelLogFormModal({
         .map((asset, idx) => ({
           id: `draft-photo-${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
           photoUrl: asset.uri,
+          fileName: asset.fileName ?? null,
+          mimeType: asset.mimeType ?? null,
         }))
 
       if (!picked.length) return
@@ -195,8 +197,8 @@ export default function TravelLogFormModal({
         content: content.trim(),
         photos,
       })
-    } catch {
-      showDialog('저장하지 못했어요', '잠시 후 다시 시도해 주세요.')
+    } catch (e) {
+      showDialog('저장하지 못했어요', e?.userMessage || '잠시 후 다시 시도해 주세요.')
     } finally {
       submittingRef.current = false
       setSubmitting(false)

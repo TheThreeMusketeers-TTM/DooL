@@ -2,7 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { hasServer } from '../../api/client.js'
-import { fetchTravelOverview, fetchTravelStamps, travelErrorMessage } from '../../api/travel.js'
+import {
+  createTravelLog as createTravelLogApi,
+  fetchTravelOverview,
+  fetchTravelStamps,
+  travelErrorMessage,
+} from '../../api/travel.js'
 import { Text } from '../../components/AppText.js'
 import TabBar from '../../components/TabBar.js'
 import { colors } from '../../theme/colors.js'
@@ -227,9 +232,19 @@ export default function TravelScreen({
       return
     }
 
-    const created = await createTravelLog(draft)
+    let created
+    try {
+      created = hasServer && !initialLogs
+        ? await createTravelLogApi(draft)
+        : await createTravelLog(draft)
+    } catch (e) {
+      const err = new Error(travelErrorMessage(e, '여행 기록을 등록하지 못했어요.'))
+      err.userMessage = err.message
+      throw err
+    }
     const nextLogs = [created, ...logs]
     setLogs(nextLogs)
+    setServerStampBook(null)
     setSelectedRegionCode(created.region)
     closeForm()
   }

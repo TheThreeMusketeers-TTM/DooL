@@ -1,5 +1,5 @@
 import { GRASS_LEVELS, KOREA_REGIONS, getGrassLevel } from '../utils/koreaMap.js'
-import { fileUrl, hasServer, request } from './client.js'
+import { ApiError, fileUrl, hasServer, request, upload } from './client.js'
 
 // 여행 지도 · 여행 기록 API 클라이언트 (DL-68).
 // 서버 주소(EXPO_PUBLIC_API_URL)가 없으면 기존 목 데이터(travelMock.js)로 안전하게 폴백한다.
@@ -132,6 +132,98 @@ export async function fetchTravelOverview() {
     logs: logs ?? [],
     regionCoverMap: extractRegionCoverMap(map),
   }
+}
+
+const MIME_TO_EXT = {
+  'image/jpeg': 'jpg',
+  'image/jpg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+  'image/heic': 'heic',
+  'image/heif': 'heif',
+}
+
+const EXT_TO_MIME = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  heic: 'image/heic',
+  heif: 'image/heif',
+}
+
+function extractImageExtension(path) {
+  if (typeof path !== 'string' || !path) return ''
+  const clean = path.split('?')[0].split('#')[0]
+  const dot = clean.lastIndexOf('.')
+  if (dot < 0) return ''
+  const ext = clean.slice(dot + 1).toLowerCase()
+  return EXT_TO_MIME[ext] ? ext : ''
+}
+
+function buildUploadFile(photo, index = 0) {
+  const uri = photo.photoUrl
+  const mimeLower = typeof photo.mimeType === 'string' ? photo.mimeType.toLowerCase().trim() : ''
+  // ImagePicker가 실제 생성한 파일(uri) 확장자를 우선 보고, 없으면 mimeType → fileName → jpg 순으로 판별한다
+  const ext =
+    extractImageExtension(uri) ||
+    MIME_TO_EXT[mimeLower] ||
+    extractImageExtension(photo.fileName) ||
+    'jpg'
+  const savedExt = ext === 'jpeg' ? 'jpg' : ext
+  return {
+    uri,
+    name: `travel-${index + 1}.${savedExt}`,
+    type: EXT_TO_MIME[ext] ?? 'image/jpeg',
+  }
+}
+
+/**
+ * 여행 기록 사진 목록을 서버 업로드 URL 배열로 변환한다.
+ * - 이미 서버에 올라간 사진(rawPhotoUrl 보유)은 재업로드 없이 그대로 유지한다.
+ * - 새로 고른 로컬 사진은 POST /api/files/images로 올려 받은 경로를 사용한다.
+ */
+async function resolvePhotoUrls(photos = []) {
+  const list = Array.isArray(photos) ? photos : []
+  const urls = []
+  for (let i = 0; i < list.length; i++) {
+    const photo = list[i]
+    if (!photo?.photoUrl) continue
+    if (photo.rawPhotoUrl) {
+      urls.push(photo.rawPhotoUrl)
+      continue
+    }
+    const uploaded = await upload('/api/files/images', buildUploadFile(photo, i))
+    if (!uploaded?.url) {
+      throw new ApiError('FILE_UPLOAD_FAILED')
+    }
+    urls.push(uploaded.url)
+  }
+  return urls
+}
+
+function toTravelLogPayload(draft, photoUrls) {
+  const visitDate = draft.visitDate
+  const visitEndDate = draft.visitEndDate && draft.visitEndDate > visitDate ? draft.visitEndDate : null
+  const content = draft.content?.trim() || null
+  return {
+    region: draft.region,
+    visitDate,
+    visitEndDate,
+    content,
+    photoUrls,
+  }
+}
+
+/**
+ * 여행 기록 등록 (POST /api/files/images + POST /api/travel/logs).
+ * 서버 주소가 없으면 null을 반환해 목 데이터 동작으로 폴백한다.
+ */
+export async function createTravelLog(draft) {
+  if (!hasServer) return null
+  const photoUrls = await resolvePhotoUrls(draft.photos)
+  const dto = await request('POST', '/api/travel/logs', toTravelLogPayload(draft, photoUrls))
+  return adaptTravelLog(dto)
 }
 
 /** 여행 지도 API 오류 코드를 쉬운 한국어 문구로 바꾼다 */
