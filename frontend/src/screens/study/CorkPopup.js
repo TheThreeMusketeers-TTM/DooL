@@ -1,17 +1,18 @@
 import { useEffect, useState } from 'react'
-import { Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text, TextInput } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
 import { WEEK_DAYS, addDays, hoursMinutes } from '../../utils/studyTime.js'
 import { addTodo, checkTodo, deleteTodo, fetchTodos, saveBet } from '../../api/study.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 const HER = '#F2A3B8'
 const HIM = '#9CC3EA'
 const TEXT_MAX = 50
 const BAR_HEIGHT = 72
 
-const failAlert = () => Alert.alert('저장하지 못했어요', '잠시 뒤에 다시 해 주세요')
+const failAlert = () => showDialog('저장하지 못했어요', '잠시 뒤에 다시 해 주세요')
 
 // 핀으로 꽂은 종이
 function Sheet({ pin, children }) {
@@ -145,7 +146,7 @@ function TodoSheet({ partnerName }) {
     })
   }
   const remove = (todo) =>
-    Alert.alert('할 일을 지울까요?', todo.content, [
+    showDialog('할 일을 지울까요?', todo.content, [
       { text: '취소', style: 'cancel' },
       {
         text: '지우기',
@@ -285,6 +286,7 @@ export default function CorkPopup({ visible, board, names, onChanged, onClose })
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+      <DialogHost />
     </Modal>
   )
 }

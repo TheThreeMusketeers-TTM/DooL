@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import AppRoot from './src/AppRoot.js';
+import { DialogHost } from './src/components/dialog.js';
 import { fontFiles } from './src/theme/fonts.js';
 
 export default function App() {
@@ -10,6 +11,8 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
+      {/* 화면보다 먼저 둔다. 창 안의 자리가 나중에 생겨야 그쪽에 뜬다 */}
+      <DialogHost />
       <AppRoot fontsReady={fontsLoaded || Boolean(fontError)} />
       <StatusBar style="dark" />
     </SafeAreaProvider>

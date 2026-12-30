@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { Keyboard, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text, TextInput } from '../../components/AppText.js'
 import PixelIcon from '../../components/icons/PixelIcon.js'
@@ -14,6 +14,7 @@ import { ddayCount, todayKST } from '../../utils/dday.js'
 import { monthDay } from './letterDate.js'
 import { paperKey } from './paperKey.js'
 import useLetterPaper from './useLetterPaper.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 const TITLE_MAX = 30
 const CONTENT_MAX = 1000
@@ -148,7 +149,7 @@ function WriteForm({ partner, onClose }) {
 
   const close = () => {
     if (!title.trim() && !content.trim()) return onClose()
-    Alert.alert('쓰던 편지를 버릴까요?', undefined, [
+    showDialog('쓰던 편지를 버릴까요?', undefined, [
       { text: '계속 쓰기', style: 'cancel' },
       { text: '버리기', style: 'destructive', onPress: onClose },
     ])
@@ -158,16 +159,16 @@ function WriteForm({ partner, onClose }) {
     setSending(true)
     try {
       await sendLetter({ title: title.trim(), content: content.trim(), paper, deliverOn: scheduled ? deliverOn : null })
-      Alert.alert('편지를 보냈어요', scheduled ? `${monthDay(deliverOn)}에 도착해요` : `${partner.name}의 우체통에 넣었어요`)
+      showDialog('편지를 보냈어요', scheduled ? `${monthDay(deliverOn)}에 도착해요` : `${partner.name}의 우체통에 넣었어요`)
       onClose()
     } catch {
       setSending(false)
-      Alert.alert('보내지 못했어요', '잠시 뒤에 다시 해 주세요')
+      showDialog('보내지 못했어요', '잠시 뒤에 다시 해 주세요')
     }
   }
 
   const confirm = () =>
-    Alert.alert('편지를 보낼까요?', '보낸 편지는 고치거나 취소할 수 없어요', [
+    showDialog('편지를 보낼까요?', '보낸 편지는 고치거나 취소할 수 없어요', [
       { text: '더 쓰기', style: 'cancel' },
       { text: '보내기', onPress: send },
     ])
@@ -219,6 +220,7 @@ function WriteForm({ partner, onClose }) {
           </Pressable>
         </View>
       </KeyboardAvoidingView>
+      <DialogHost />
     </Modal>
   )
 }

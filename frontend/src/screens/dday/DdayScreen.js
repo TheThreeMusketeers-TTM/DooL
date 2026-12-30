@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { Text, TextInput } from '../../components/AppText.js'
 import DateTimePicker, { DateTimePickerAndroid } from '@react-native-community/datetimepicker'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -7,9 +7,10 @@ import { DDAY_TITLE_MAX, updateDday } from '../../api/couple.js'
 import LineIcon from '../../components/icons/LineIcon.js'
 import { colors } from '../../theme/colors.js'
 import { anniversaries, ddayCount, formatDate, fromLocalDate, toLocalDate, todayKST } from '../../utils/dday.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 function failAlert() {
-  Alert.alert('저장하지 못했어요', '잠시 후 다시 시도해 주세요.')
+  showDialog('저장하지 못했어요', '잠시 후 다시 시도해 주세요.')
 }
 
 function AnniversaryRow({ item, next }) {
@@ -66,7 +67,7 @@ function EditSheet({ visible, startedOn, title, defaultTitle, today, onCancel, o
     if (nextTitle !== (title || null)) changes.ddayTitle = nextTitle
     if (draftDate !== startedOn) changes.startedOn = draftDate
     if (!changes.startedOn) return onSave(changes)
-    Alert.alert('사귄 날을 바꿀까요?', `${formatDate(draftDate)}로 바꾸면 D+${ddayCount(draftDate, today)}이 돼요.`, [
+    showDialog('사귄 날을 바꿀까요?', `${formatDate(draftDate)}로 바꾸면 D+${ddayCount(draftDate, today)}이 돼요.`, [
       { text: '취소', style: 'cancel' },
       { text: '바꾸기', onPress: () => onSave(changes) },
     ])
@@ -125,6 +126,7 @@ function EditSheet({ visible, startedOn, title, defaultTitle, today, onCancel, o
           </View>
         </View>
       </KeyboardAvoidingView>
+      <DialogHost />
     </Modal>
   )
 }
@@ -248,6 +250,7 @@ export default function DdayScreen({ visible, onClose, startedOn, title, default
         onCancel={() => setEditing(false)}
         onSave={save}
       />
+      <DialogHost />
     </Modal>
   )
 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, Modal, PixelRatio, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { ActivityIndicator, Modal, PixelRatio, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
@@ -34,6 +34,7 @@ import ColorPickerSheet from './ColorPickerSheet.js'
 import { FURNITURE_COLORS, FURNITURE_PAINT, furnitureColor } from '../../pixel/furnitureColors.js'
 import { flipFurniture, moveFurniture, ordered, paintFurnitureItem, placeFurniture, removeFurniture, shiftFurniture } from './furniture.js'
 import RoomEditor from './RoomEditor.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 const TABS = [
   { key: 'character', label: '캐릭터' },
@@ -67,10 +68,10 @@ const roomSignature = ({ wall, floor, wallColor, floorColor, furniture }) =>
 
 const confirmOverwrite = () =>
   new Promise((resolve) =>
-    Alert.alert('상대가 방을 바꿨어요', '저장하면 내가 고른 내용으로 덮어써요.', [
+    showDialog('상대가 방을 바꿨어요', '저장하면 내가 고른 내용으로 덮어써요.', [
       { text: '취소', style: 'cancel', onPress: () => resolve(false) },
       { text: '덮어쓰기', onPress: () => resolve(true) },
-    ], { cancelable: true, onDismiss: () => resolve(false) }),
+    ]),
   )
 
 // 저장된 값을 화면 값의 모양으로
@@ -237,7 +238,7 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
 
   const close = () => {
     if (!dirty) return onClose()
-    Alert.alert('저장하지 않고 나갈까요?', '바꾼 꾸미기가 사라져요.', [
+    showDialog('저장하지 않고 나갈까요?', '바꾼 꾸미기가 사라져요.', [
       { text: '계속 꾸미기', style: 'cancel' },
       { text: '나가기', style: 'destructive', onPress: onClose },
     ])
@@ -272,7 +273,7 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
       onClose()
     } catch (e) {
       const reason = e.code === 'NETWORK' ? '서버에 연결하지 못했어요.' : e.code === 'ITEM_NOT_AVAILABLE' ? '가지고 있지 않은 아이템이 있어요.' : '잠시 후 다시 시도해 주세요.'
-      Alert.alert(partly ? '일부만 저장했어요' : '저장하지 못했어요', reason)
+      showDialog(partly ? '일부만 저장했어요' : '저장하지 못했어요', reason)
     } finally {
       saveBusy.current = false
       setSaving(false)
@@ -656,6 +657,7 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
           }}
         />
       </RepaintContext.Provider>
+      <DialogHost />
     </Modal>
   )
 }

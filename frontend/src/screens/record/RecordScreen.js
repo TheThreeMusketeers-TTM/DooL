@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Alert, AppState, Image, Modal, Pressable, StyleSheet, View } from 'react-native'
+import { AppState, Image, Modal, Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { hasServer } from '../../api/client.js'
 import { fetchHome } from '../../api/home.js'
@@ -16,6 +16,7 @@ import HistoryScreen from './HistoryScreen.js'
 import QnaHome from './QnaHome.js'
 import QuestionScreen from './QuestionScreen.js'
 import TimelapseHome from './TimelapseHome.js'
+import { DialogHost, showDialog } from '../../components/dialog.js'
 
 // 기록 탭. 위에서 문답 · 타임랩스를 바꾼다.
 
@@ -128,7 +129,7 @@ export default function RecordScreen({ visible, onClose, onPressTab, ...given })
   const pressTab = (tab) => {
     if (onPressTab) onPressTab(tab)
     else if (tab.key === 'home') onClose?.()
-    else if (tab.key !== 'record') Alert.alert(tab.label, NOT_READY)
+    else if (tab.key !== 'record') showDialog(tab.label, NOT_READY)
   }
 
   // 질문 화면 · 지난 문답의 탭. 아직 없는 탭은 안내만 하고 그 화면에 그대로 둔다
@@ -199,6 +200,7 @@ export default function RecordScreen({ visible, onClose, onPressTab, ...given })
   return (
     <Modal visible={visible} animationType="none" statusBarTranslucent onRequestClose={onClose}>
       {body}
+      <DialogHost />
     </Modal>
   )
 }
