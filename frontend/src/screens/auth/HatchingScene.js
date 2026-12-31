@@ -6,23 +6,34 @@ import { colors } from '../../theme/colors.js'
 import { useReduceMotion } from '../../utils/useReduceMotion.js'
 import DesignPeng, { DESIGN_PENG_HEIGHT, DESIGN_PENG_WIDTH } from './DesignPeng.js'
 
-// 로그인 화면 가운데 장면: 두 캐릭터 사이에서 알이 흔들리다 금이 가고, 작은 펭펭 → 큰 펭펭으로 자란다.
+// 로그인 화면 가운데 장면: 두 캐릭터 사이에서 알이 흔들리다 금이 가고, 별과 함께 작은 펭펭이 나와 큰 펭펭으로 자란다.
+// 펭펭이 나올 때의 움직임은 홈에서 펫의 레벨이 오를 때(home/PetEffects.js의 usePetMotion)와 같다.
 // 알은 팀 알 그림(PixelPet 레벨1), 펭펭은 디자인 펭펭 그림 하나(DesignPeng.js)를 도트 크기만 달리해서 그린다.
 // 카드 안 원·바닥·반짝이·터지는 별 위치는 디자인 "완전 최종 · 로그인"(화면 너비 390) 값이다.
-// 7초 한 바퀴를 하나의 값(0→1)으로 돌리고, 각 그림은 아래 키프레임(%)대로 그 값을 나눠 쓴다.
-//   알 0~48% (22~38% 흔들림, 32~46% 금, 46~56% 별 터짐) · 작은 펭펭 48~73% (콩콩) · 큰 펭펭 73~100% (나올 때 별 터짐)
-//   단계가 바뀔 때마다 새 그림이 살짝 통통 튀며 커진다. 경험치 바는 한 바퀴 동안 계속 차오른다
+// 한 바퀴를 하나의 값(0→1)으로 돌리고, 각 그림은 아래 시각(ms)대로 그 값을 나눠 쓴다.
 // '동작 줄이기'를 켠 폰에서는 멈춘 알만 보여 준다.
 
 const CYCLE_MS = 7000
+const WOBBLE_AT = 1200
+const CRACK_AT = 1900
+const HATCH_AT = 3100 // 작은 펭펭
+const GROW_AT = 5000 // 큰 펭펭
+const FADE_AT = 6700 // 큰 펭펭이 사라지고, 다음 바퀴의 알이 나타난다
+const FADE_MS = CYCLE_MS - FADE_AT
+const at = (ms) => (ms / CYCLE_MS) * 100 // 키프레임의 %
+
+// 홈과 같은 값: 0.52초 동안 1.18배로 커졌다 돌아온다
+const POP_MS = 520
+const POP_SCALE = 1.18
+
 const HOP_MS = 700
 const TWINKLE_MS = 1600
-
 
 // CSS 타이밍 함수. CSS처럼 키프레임 구간마다 따로 적용한다
 const LINEAR = (p) => p
 const EASE_IN_OUT = Easing.bezier(0.42, 0, 0.58, 1)
 const EASE_OUT = Easing.bezier(0, 0, 0.58, 1)
+const QUAD_OUT = Easing.out(Easing.quad)
 const STEPS = 8 // 곡선을 구간마다 이만큼 잘라서 따라간다
 
 const EXP_WIDTH = 120
@@ -42,7 +53,6 @@ const EGG_FRAME = 20 * EGG_SCALE
 // 팀 그림은 발을 맨 아래 줄, 몸 가운데를 x 8.5 줄에 맞춰 그렸다 (petStages.js). 그래서 틀 바닥 = 캐릭터 발 바닥선
 const EGG_CENTER_X = 9 * EGG_SCALE // 몸 가운데 줄(8.5번 도트의 가운데)까지 거리
 const EGG_LEFT = EGG_SLOT.width / 2 - EGG_CENTER_X // 알 가운데를 알 자리(= 화면) 가운데에
-const EGG_FEET_ORIGIN = `${(EGG_CENTER_X / EGG_FRAME) * 100}% 100%` // 커질 때 기준점: 아래 가운데
 const EGG_WOBBLE_ORIGIN = `${(EGG_CENTER_X / EGG_FRAME) * 100}% 93%` // 알(6~19줄) 높이의 90% 지점
 
 /** 디자인 펭펭 상자: 그림 전체가 칠해져 있고 발이 맨 아래 줄이라, 상자 바닥 = 바닥선, 상자 가운데 = 화면 가운데 */
@@ -106,8 +116,15 @@ function frames(value, keyframes, easing = LINEAR, unit = '') {
   return value.interpolate({ inputRange: input, outputRange: unit ? output.map((v) => `${v}${unit}`) : output })
 }
 
-/** 단계가 바뀔 때 새 그림이 start%에 살짝 통통 튀며 커지는 크기 키프레임 */
-const bounceIn = (start) => ({ 0: 0.6, [start]: 0.6, [start + 3]: 1.15, [start + 5]: 0.95, [start + 7]: 1, 100: 1 })
+/** 펭펭이 나올 때 커졌다 돌아오는 크기 키프레임. 홈에서 레벨이 오를 때와 같은 곡선이다 */
+function popAt(ms) {
+  const keyframes = { 0: 1, [at(ms)]: 1, 100: 1 }
+  for (let k = 1; k <= STEPS; k++) {
+    const p = QUAD_OUT(k / STEPS)
+    keyframes[at(ms + (POP_MS * k) / STEPS)] = 1 + (POP_SCALE - 1) * (p < 0.4 ? p / 0.4 : (1 - p) / 0.6)
+  }
+  return keyframes
+}
 
 function useLoop(duration, run) {
   const value = useRef(new Animated.Value(0)).current
@@ -183,27 +200,27 @@ export default function HatchingScene({ style }) {
   const hop = useLoop(HOP_MS, !reduce)
   const twinkle = useLoop(TWINKLE_MS, !reduce)
 
-  // 레벨1 알: 처음(0%)에 통통 나타나서 22~38% 흔들리고(기준점 알 아래쪽), 46~48%에 사라진다
-  const egg = {
-    opacity: frames(t, { 0: 1, 46: 1, 48: 0, 100: 0 }),
-    transform: [{ scale: frames(t, bounceIn(0), EASE_OUT) }],
+  // 알: 바퀴가 시작할 때 스르르 나타나서 흔들리며(기준점 알 아래쪽) 금이 가고, 펭펭이 나오는 순간 사라진다
+  const egg = { opacity: frames(t, { 0: 0, [at(FADE_MS)]: 1, [at(HATCH_AT)]: 1, [at(HATCH_AT + 70)]: 0, 100: 0 }) }
+  const wobble = (step) => at(WOBBLE_AT + 300 * step)
+  const eggWobble = {
+    transform: [{ rotate: frames(t, { 0: 0, [wobble(0)]: 0, [wobble(1)]: -8, [wobble(2)]: 8, [wobble(3)]: -6, [wobble(4)]: 6, [wobble(5)]: 0, 100: 0 }, EASE_IN_OUT, 'deg') }],
   }
-  const eggWobble = { transform: [{ rotate: frames(t, { 0: 0, 18: 0, 22: -8, 26: 8, 30: -6, 34: 6, 38: 0, 100: 0 }, EASE_IN_OUT, 'deg') }] }
-  const crack = { opacity: frames(t, { 0: 0, 28: 0, 32: 1, 46: 1, 48: 0, 100: 0 }) }
+  const crack = { opacity: frames(t, { 0: 0, [at(CRACK_AT)]: 0, [at(CRACK_AT + 300)]: 1, 100: 1 }) }
 
-  // 별 터지기: start%에 나타나 +2%에 1.4배, +10%에 1.9배로 커지며 사라진다
-  const burst = (start) => ({
-    opacity: frames(t, { 0: 0, [start]: 0, [start + 2]: 1, [start + 10]: 0, 100: 0 }, EASE_OUT),
-    transform: [{ scale: frames(t, { 0: 0.4, [start]: 0.4, [start + 2]: 1.4, [start + 10]: 1.9, 100: 1 }, EASE_OUT) }],
+  // 별 터지기: 1.4배로 나타나 1.9배로 커지며 사라진다
+  const burst = (ms) => ({
+    opacity: frames(t, { 0: 0, [at(ms)]: 0, [at(ms + 140)]: 1, [at(ms + 800)]: 0, 100: 0 }, EASE_OUT),
+    transform: [{ scale: frames(t, { 0: 0.4, [at(ms)]: 0.4, [at(ms + 140)]: 1.4, [at(ms + 800)]: 1.9, 100: 1.9 }, EASE_OUT) }],
   })
 
-  // 펭펭: 앞 단계가 사라지는 순간(1% ≈ 0.07초) 다음 단계가 통통 튀며 나온다. 큰 펭펭은 98~100%에 사라지고 다음 바퀴는 알부터
-  const stage = (start, end) => ({
-    opacity: frames(t, end >= 100 ? { 0: 0, [start]: 0, [start + 1]: 1, 98: 1, 100: 0 } : { 0: 0, [start]: 0, [start + 1]: 1, [end]: 1, [end + 1]: 0, 100: 0 }),
-    transform: [{ scale: frames(t, bounceIn(start), EASE_OUT) }],
+  // 펭펭: 앞 그림이 사라지는 순간 나와서 커졌다 돌아온다
+  const stage = (start, end, fade) => ({
+    opacity: frames(t, { 0: 0, [at(start)]: 0, [at(start + 70)]: 1, [at(end)]: 1, [at(end + fade)]: 0, 100: 0 }),
+    transform: [{ scale: frames(t, popAt(start)) }],
   })
-  const small = stage(48, 73)
-  const big = stage(73, 100)
+  const small = stage(HATCH_AT, GROW_AT, 70)
+  const big = stage(GROW_AT, FADE_AT, FADE_MS)
   const smallHop = { transform: [{ translateY: frames(hop, { 0: 0, 50: -5, 100: 0 }, EASE_IN_OUT) }] }
 
   // 경험치 바: 줄지 않고 한 바퀴 동안 천천히 차오른다 (5% → 알 끝 15% → … → 92%)
@@ -214,7 +231,7 @@ export default function HatchingScene({ style }) {
       {
         translateX: reduce
           ? expShift(15)
-          : frames(t, { 0: expShift(5), 48: expShift(15), 60: expShift(30), 70: expShift(50), 80: expShift(70), 98: expShift(92), 100: expShift(92) }),
+          : frames(t, { 0: expShift(5), [at(HATCH_AT)]: expShift(15), [at(3700)]: expShift(30), [at(GROW_AT)]: expShift(50), [at(5900)]: expShift(70), [at(FADE_AT)]: expShift(92), 100: expShift(92) }),
       },
     ],
   }
@@ -239,7 +256,7 @@ export default function HatchingScene({ style }) {
             <EggFrame>{egg1}</EggFrame>
           ) : (
             <>
-              <EggFrame style={[styles.eggFeetOrigin, egg]}>
+              <EggFrame style={egg}>
                 <Animated.View style={[styles.wobbleOrigin, eggWobble]}>
                   {egg1}
                   <Animated.View style={[StyleSheet.absoluteFill, crack]}>
@@ -249,11 +266,10 @@ export default function HatchingScene({ style }) {
                   </Animated.View>
                 </Animated.View>
               </EggFrame>
-              <StarBurst style={burst(46)} />
-
               <PengStage pixel={SMALL_PIXEL} style={small} innerStyle={smallHop} />
               <PengStage pixel={BIG_PIXEL} style={big} />
-              <StarBurst style={burst(72)} />
+              <StarBurst style={burst(HATCH_AT - 70)} />
+              <StarBurst style={burst(GROW_AT - 70)} />
             </>
           )}
         </View>
@@ -279,7 +295,6 @@ const styles = StyleSheet.create({
   eggSlot: { ...EGG_SLOT },
   slotFill: { position: 'absolute', left: 0, bottom: 0, ...EGG_SLOT },
   eggFrame: { position: 'absolute', left: EGG_LEFT, bottom: 0, width: EGG_FRAME, height: EGG_FRAME },
-  eggFeetOrigin: { transformOrigin: EGG_FEET_ORIGIN },
   peng: { position: 'absolute', bottom: 0, transformOrigin: '50% 100%' },
   wobbleOrigin: { transformOrigin: EGG_WOBBLE_ORIGIN },
   crackDot: { position: 'absolute', width: EGG_SCALE, height: EGG_SCALE, backgroundColor: colors.text },
