@@ -172,22 +172,36 @@ export async function saveQnaBookCover(book, draft) {
   return book?.detailLoaded ? { ...adapted, entries: book.entries, detailLoaded: true } : adapted
 }
 
+function adaptPetStage(s) {
+  return {
+    level: s.level,
+    label: s.label,
+    reachedDate: s.reachedDate ?? null,
+    accessory: s.accessory ?? null,
+    note: s.note ?? '',
+  }
+}
+
 /** 서버가 돌려준 펫 성장 앨범 응답을 UI 모델로 변환한다 */
 export function adaptPetAlbum(dto) {
+  const pastPets = Array.isArray(dto?.pastPets)
+    ? dto.pastPets.map((past, idx) => ({
+        id: `past-${idx}-${past.petKind ?? 'PET'}-${past.firstMetDate ?? idx}`,
+        petKind: past?.petKind ?? 'HAM',
+        petName: past?.petName || '우리 펫',
+        inRoom: Boolean(past?.inRoom),
+        firstMetDate: past?.firstMetDate ?? null,
+        stages: Array.isArray(past?.stages) ? past.stages.map(adaptPetStage) : [],
+      }))
+    : []
+
   return {
     petKind: dto?.petKind ?? 'HAM',
     petName: dto?.petName || '우리 펫',
     currentLevel: dto?.currentLevel ?? 1,
     firstMetDate: dto?.firstMetDate ?? null,
-    stages: Array.isArray(dto?.stages)
-      ? dto.stages.map((s) => ({
-          level: s.level,
-          label: s.label,
-          reachedDate: s.reachedDate ?? null,
-          accessory: s.accessory ?? null,
-          note: s.note ?? '',
-        }))
-      : [],
+    stages: Array.isArray(dto?.stages) ? dto.stages.map(adaptPetStage) : [],
+    pastPets,
   }
 }
 

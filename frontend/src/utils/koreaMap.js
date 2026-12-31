@@ -557,6 +557,7 @@ export function validateTravelLogInput({ region, visitDate, visitEndDate = null,
 /** 본인이 작성한 여행 기록인지 판별한다 (상대방이 쓴 일기는 수정·삭제 불가, DL-64) */
 export function canEditTravelLog(log, currentUserId = 'me') {
   if (!log) return false
+  if (typeof log.editable === 'boolean') return log.editable
   return log.creatorId === currentUserId
 }
 
