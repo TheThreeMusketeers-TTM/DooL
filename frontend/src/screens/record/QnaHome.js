@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react'
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { colors } from '../../theme/colors.js'
+import { formatDate } from '../../utils/dday.js'
 import { authErrorMessage } from '../auth/authMessages.js'
-import Heart from './Heart.js'
+import PastMark from './PastMark.js'
 import StreakCard from './StreakCard.js'
 import TodayCard from './TodayCard.js'
 
@@ -13,8 +14,7 @@ const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일']
 // 요일 동그라미에서 고른 지난 날의 카드. 둘 다 답한 날은 하루에 질문 하나라 날짜로 그 질문을 찾는다
 function pastCard({ today, streak, history }, date) {
   const index = streak.week.findIndex((d) => d.date === date)
-  const [, month, day] = date.split('-').map(Number)
-  const label = `${month}.${day} ${WEEKDAYS[index]}요일`
+  const label = `${formatDate(date, { weekday: false })} ${WEEKDAYS[index]}요일`
   if (!streak.week[index].bothAnswered) return { label, question: null, emptyText: '이날은 같이 답하지 못했어요' }
   const item = history.items.find((it) => it.bothAnsweredOn === date)
   if (!item) return { label, question: null, emptyText: '질문을 찾지 못했어요. 아래로 당겨서 새로 받아 주세요' }
@@ -36,7 +36,7 @@ function PastRow({ item, onPress }) {
       <Text style={styles.rowText} numberOfLines={1}>
         {item.content}
       </Text>
-      {photo ? <Text style={styles.photo}>사진</Text> : <Heart size={13} color={colors.heart} />}
+      <PastMark photo={photo} />
     </Pressable>
   )
 }
@@ -137,7 +137,6 @@ const styles = StyleSheet.create({
   row: { minHeight: 50, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: 1, borderTopColor: colors.line },
   rowNo: { fontSize: 12, color: colors.muted },
   rowText: { flex: 1, fontSize: 14, color: colors.text },
-  photo: { fontSize: 10, color: colors.heart },
   pastEmpty: { minHeight: 80, alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderTopColor: colors.line },
   pastEmptyText: { fontSize: 13, color: colors.muted, textAlign: 'center' },
   pressed: { opacity: 0.7 },
