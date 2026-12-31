@@ -27,12 +27,12 @@ const SECTIONS = [
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const NOT_READY = '준비 중인 화면이에요'
 
-// 'D+412 · 12.14 Mon'. 사귄 날을 정하지 않았거나 아직 못 받았으면 날짜만
+// 'D+412  12.14 Mon'. 사귄 날을 정하지 않았거나 아직 못 받았으면 날짜만
 function dateLine(startedOn) {
   const today = todayKST()
   const [, month, day] = today.split('-')
   const date = `${Number(month)}.${Number(day)} ${WEEKDAYS[new Date(`${today}T00:00:00Z`).getUTCDay()]}`
-  return startedOn ? `D+${ddayCount(startedOn)} · ${date}` : date
+  return startedOn ? `D+${ddayCount(startedOn)}  ${date}` : date
 }
 
 /**

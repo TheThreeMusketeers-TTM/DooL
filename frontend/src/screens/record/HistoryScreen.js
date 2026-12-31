@@ -7,6 +7,7 @@ import TabBar from '../../components/TabBar.js'
 import { colors } from '../../theme/colors.js'
 import CouplePet from './CouplePet.js'
 import Heart from './Heart.js'
+import PastMark from './PastMark.js'
 import { QuestionHeader } from './QuestionHeader.js'
 import QuestionScreen from './QuestionScreen.js'
 import { CATEGORY_LABELS } from './questionText.js'
@@ -16,7 +17,8 @@ const PET_BOX = 80
 const PET_SIZE = 72
 
 function Row({ item, partnerName, onPress }) {
-  const { no, content, category, status } = item
+  const { no, content, category, type, status } = item
+  const photo = type === 'PHOTO'
   const state = { BOTH: '둘 다 답함', ME_ONLY: '나만', PARTNER_ONLY: `${partnerName}만` }[status]
   return (
     <Pressable
@@ -32,7 +34,8 @@ function Row({ item, partnerName, onPress }) {
         </Text>
         <Text style={styles.rowCategory}>{CATEGORY_LABELS[category]}</Text>
       </View>
-      {status === 'BOTH' ? <Heart size={13} color={colors.heart} /> : <Text style={styles.rowState}>{state}</Text>}
+      {status !== 'BOTH' && <Text style={styles.rowState}>{state}</Text>}
+      {(status === 'BOTH' || photo) && <PastMark photo={photo} />}
     </Pressable>
   )
 }

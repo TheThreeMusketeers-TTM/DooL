@@ -13,11 +13,11 @@ export const ANSWER_MAX = 500
 export const REPLY_MAX = 120
 
 // 가짜 모드의 화면 상태. 개발 중에는 기록 탭 오른쪽 위 날짜를 누를 때마다 다음 상태로 바뀐다
-// 짝꿍만 답함 → 나만 → 둘 다 → 아무도 → 첫날 → 남은 질문 없음 → 네트워크 오류
+// 짝꿍만 답함 → 나만 → 둘 다 → 둘 다 (긴 대화) → 둘 다 (대화 없음) → 아무도 → 첫날 → 남은 질문 없음 → 네트워크 오류
 // .env.local에 EXPO_PUBLIC_FAKE_QNA=PHOTO를 넣으면 오늘 질문이 사진 질문이 된다
-// 짝꿍만 올림 → 나만 → 둘 다 → 둘 다 (댓글 없음) → 아무도 → 아무도 (첫 업로드가 중간에 실패)
+// 짝꿍만 올림 → 나만 → 둘 다 → 둘 다 (긴 대화) → 둘 다 (대화 없음) → 아무도 → 아무도 (첫 업로드가 중간에 실패)
 const FAKE_PHOTO = process.env.EXPO_PUBLIC_FAKE_QNA === 'PHOTO'
-const FAKE_STATES = FAKE_PHOTO ? ['PARTNER', 'ME', 'BOTH', 'BOTH_NO_TALK', 'NONE', 'UPLOAD_FAIL'] : ['PARTNER', 'ME', 'BOTH', 'NONE', 'FIRST', 'EMPTY', 'ERROR']
+const FAKE_STATES = FAKE_PHOTO ? ['PARTNER', 'ME', 'BOTH', 'BOTH_LONG', 'BOTH_NO_TALK', 'NONE', 'UPLOAD_FAIL'] : ['PARTNER', 'ME', 'BOTH', 'BOTH_LONG', 'BOTH_NO_TALK', 'NONE', 'FIRST', 'EMPTY', 'ERROR']
 let fakeIndex = 0
 
 export const canChangeFakeQna = __DEV__ && !hasServer
@@ -67,6 +67,10 @@ const FAKE_PAST_ANSWERS = {
   209: ['먼저 안아 주면 바로 풀려', '잠깐 혼자 있을 시간을 주고, 그다음에 얘기해 주면 좋겠어'],
   208: ['네가 저번에 보내 준 노래만 계속 들어', '요즘은 조용한 피아노 곡'],
 }
+// 긴 대화를 채우는 말과, 가짜 짝꿍이 돌아가며 하는 답장
+const FAKE_LONG_LINES = ['이 질문 좋다', '그치? 나 한참 고민했어', '나는 바로 생각났는데 ㅋㅋ', '우리 이건 진짜 지키자', '응, 까먹으면 서로 말해 주기', '다음에 만나면 더 자세히 얘기해 줘. 글로 쓰니까 하고 싶은 말이 다 안 담기는 것 같아']
+const FAKE_ANSWERS_BACK = ['헤헤 좋아', '나도 그렇게 생각했어!', '이따 전화할까?', '역시 우리 잘 맞는다']
+const FAKE_ANSWER_BACK_MS = 2000
 const FAKE_DEFAULT_ANSWERS = ['나는 너랑 같이 있는 시간이 제일 좋아', '나도 그래. 다음에 만나면 더 얘기해 줄게']
 
 // 서버와 같은 모양의 한국 시각 '2026-12-26T21:03:00'
@@ -79,11 +83,13 @@ function fakeAnswer(type, value, minutesAgo) {
 }
 const fakeBody = (type, value) => (type === 'PHOTO' ? { content: null, photoUrl: value } : { content: value, photoUrl: null })
 
+const fakeReply = (answer, user, content, minutesAgo) => ({ id: ++fakeId, answerId: answer.id, userId: user.userId, content, createdAt: fakeTime(minutesAgo) })
+
 // 지금 상태에서 시작하는 가짜 서버 내용. 답을 쓰거나 콕 찌르면 여기에 남는다
 function startFake() {
   const state = FAKE_STATES[fakeIndex]
   const no = state === 'FIRST' ? 1 : 213
-  const both = state === 'BOTH' || state === 'BOTH_NO_TALK'
+  const both = state.startsWith('BOTH')
   const answers = {}
   const replies = {}
   for (const { no: id, type } of FAKE_ITEMS) {
@@ -98,16 +104,21 @@ function startFake() {
     me: state === 'ME' || both ? fakeAnswer(FAKE_TODAY.type, mine, 3) : null,
     partner: state === 'PARTNER' || both ? fakeAnswer(FAKE_TODAY.type, theirs, 25 * 60) : null,
   }
+  const { me, partner } = answers[no]
   if (state === 'BOTH') {
-    const { me, partner } = answers[no]
-    const reply = (answer, user, content, minutesAgo) => ({ id: ++fakeId, answerId: answer.id, userId: user.userId, content, createdAt: fakeTime(minutesAgo) })
     replies[partner.id] = [
-      reply(partner, FAKE_ME, '오늘부터 전화 더 자주 할게 ㅎㅎ', 24 * 60),
-      reply(partner, FAKE_PARTNER, '좋아! 자기 전에 하면 딱 좋겠다', 24 * 60 - 3),
-      reply(partner, FAKE_ME, '바쁜 날에는 짧게라도 꼭 할게', 2),
-      reply(partner, FAKE_PARTNER, '약속한 거다?', 1),
+      fakeReply(partner, FAKE_ME, '오늘부터 전화 더 자주 할게 ㅎㅎ', 24 * 60),
+      fakeReply(partner, FAKE_PARTNER, '좋아! 자기 전에 하면 딱 좋겠다', 24 * 60 - 3),
+      fakeReply(partner, FAKE_ME, '바쁜 날에는 짧게라도 꼭 할게', 2),
+      fakeReply(partner, FAKE_PARTNER, '약속한 거다?', 1),
     ]
-    replies[me.id] = [reply(me, FAKE_PARTNER, '알겠어, 나도 바로 말할게', 1)]
+    replies[me.id] = [fakeReply(me, FAKE_PARTNER, '알겠어, 나도 바로 말할게', 1)]
+  }
+  if (state === 'BOTH_LONG') {
+    const count = 45
+    replies[partner.id] = Array.from({ length: count }, (_, i) =>
+      fakeReply(partner, i % 2 ? FAKE_ME : FAKE_PARTNER, FAKE_LONG_LINES[i % FAKE_LONG_LINES.length], (count - i) * 30),
+    )
   }
   return { state, no, answers, replies, pokesLeft: DAILY_POKES, uploadFails: state === 'UPLOAD_FAIL' }
 }
@@ -161,6 +172,7 @@ function fakeDetail(id) {
   return {
     coupleQuestionId: id,
     no: item.no,
+    date: item.no === fake.no ? todayKST() : addDays(todayKST(), -fakeDaysAgo(item.no)),
     category: item.category,
     type: item.type,
     content: item.content,
@@ -217,22 +229,22 @@ export async function fetchHistory() {
 async function withExtras(question) {
   const detail = withPartnerName(question)
   if (detail.bothAnswered) {
-    const ids = [detail.me.answer.id, detail.partner.answer.id]
-    const lists = await Promise.all(ids.map((id) => fetchTalk(id).catch(() => null)))
-    return { ...detail, remainingPokes: null, talks: Object.fromEntries(ids.map((id, i) => [id, lists[i]])) }
+    const answerIds = [detail.me.answer.id, detail.partner.answer.id]
+    return { ...detail, remainingPokes: null, answerIds, talk: await fetchTalk(answerIds).catch(() => null) }
   }
   const today = detail.me.answered ? await fetchToday().catch(() => null) : null
-  return { ...detail, remainingPokes: today?.remainingPokesToday ?? null, talks: {} }
+  return { ...detail, remainingPokes: today?.remainingPokesToday ?? null, answerIds: null, talk: null }
 }
 
 /**
  * 질문 하나와 두 사람의 답. 짝꿍 답 내용은 둘 다 답했을 때만 들어 있다. 실패: COUPLE_QUESTION_NOT_FOUND, NETWORK
  * @returns {Promise<{
- *   coupleQuestionId, no, category, type: 'TEXT'|'PHOTO', content, bothAnswered: boolean,
+ *   coupleQuestionId, no, date: string, category, type: 'TEXT'|'PHOTO', content, bothAnswered: boolean,
  *   me: { userId, nickname, answered, answer: { id, content, photoUrl, createdAt, edited } | null }, partner: 같은 모양,
  *   remainingPokes: number | null,
- *   talks: Record<number, { id, answerId, userId, content, createdAt }[] | null>,
- * }>} remainingPokes는 나만 답했을 때 오늘 더 찌를 수 있는 수, talks는 답 id별 대화(답글). 못 받았으면 null
+ *   answerIds: [number, number] | null,
+ *   talk: { id, answerId, userId, content, createdAt }[] | null,
+ * }>} remainingPokes는 나만 답했을 때 오늘 더 찌를 수 있는 수, talk은 둘 다 답한 질문의 대화 하나(오래된 것부터). 못 받았으면 null
  */
 export async function fetchQuestion(coupleQuestionId) {
   if (hasServer) return withExtras(await request('GET', `/api/qna/questions/${coupleQuestionId}`))
@@ -304,18 +316,30 @@ export async function sendPoke(coupleQuestionId) {
   return fake.pokesLeft
 }
 
-/** 답 하나에 달린 대화(답글). 오래된 것부터 */
-export async function fetchTalk(answerId) {
-  if (hasServer) return request('GET', `/api/qna/answers/${answerId}/replies`)
-  return fake.replies[answerId] ?? []
+// 서버의 답글은 답마다 따로 달린다. 화면에서는 두 답의 답글을 합쳐 대화 하나로 보여 준다
+
+/**
+ * 질문 하나의 대화. 두 답에 달린 답글을 합쳐 오래된 것부터. 한쪽이라도 못 받으면 실패한다
+ * @param {[number, number]} answerIds 두 답의 id (fetchQuestion의 answerIds)
+ */
+export async function fetchTalk(answerIds) {
+  const lists = hasServer ? await Promise.all(answerIds.map((id) => request('GET', `/api/qna/answers/${id}/replies`))) : answerIds.map((id) => fake.replies[id] ?? [])
+  return lists.flat().sort((a, b) => a.id - b.id)
 }
 
-/** 답 하나에 한마디 달기. 둘 다 답한 뒤에, 두 답 모두에 달 수 있다 */
-export async function writeTalk(answerId, content) {
+/** 대화에 한마디 보내기. 둘 다 답한 뒤에만 된다. 누가 보내든 두 답 중 먼저 쓴 답(id가 작은 쪽)에 저장한다 */
+export async function writeTalk(answerIds, content) {
+  const answerId = Math.min(...answerIds)
   if (hasServer) return request('POST', `/api/qna/answers/${answerId}/replies`, { content })
   await fakeWait()
   fakeSave(content)
-  const reply = { id: ++fakeId, answerId, userId: FAKE_ME.userId, content, createdAt: fakeTime() }
-  fake.replies[answerId] = [...(fake.replies[answerId] ?? []), reply]
-  return reply
+  const { replies } = fake
+  const add = (user, text) => {
+    const reply = fakeReply({ id: answerId }, user, text)
+    replies[answerId] = [...(replies[answerId] ?? []), reply]
+    return reply
+  }
+  // 주고받는 느낌을 볼 수 있게 가짜 짝꿍이 조금 뒤 답장한다 (화면에는 다음 새로 받기 때 나온다)
+  setTimeout(() => add(FAKE_PARTNER, FAKE_ANSWERS_BACK[replies[answerId].length % FAKE_ANSWERS_BACK.length]), FAKE_ANSWER_BACK_MS)
+  return add(FAKE_ME, content)
 }

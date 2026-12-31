@@ -2,13 +2,16 @@ import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { SHOP_SORTS, SHOP_SUBTABS, SHOP_TABS, ShopError, fetchShopItems, fetchWallet, purchaseItem, shopItemsFor } from '../../api/shop.js'
+import { MAX_QUANTITY, SHOP_SORTS, SHOP_SUBTABS, SHOP_TABS, ShopError, fetchShopItems, fetchWallet, purchaseItems, shopItemsFor } from '../../api/shop.js'
 import CoinIcon from '../../components/CoinIcon.js'
+import PixelIcon from '../../components/icons/PixelIcon.js'
 import { colors } from '../../theme/colors.js'
 import { MODAL_CLOSE_MS } from '../notification/noticeContext.js'
 import { todayKST } from '../../utils/dday.js'
+import CartPage from './CartPage.js'
 import CoinScreen from './CoinScreen.js'
 import ItemPreview from './ItemPreview.js'
+import { Price, Stepper, coinText } from './shopParts.js'
 import { DialogHost, showDialog } from '../../components/dialog.js'
 
 const COLUMNS = 3
@@ -17,23 +20,11 @@ const SIDE = 16
 // 꾸미기 화면에서 입히거나 놓을 수 있는 종류
 const DECOR_TABS = ['character', 'pet', 'room']
 
-const coinText = (n) => n.toLocaleString('ko-KR')
-
 // 이름 끝 글자에 받침이 있으면 '을', 없으면 '를'
 function withObject(name) {
   const code = name.charCodeAt(name.length - 1) - 0xac00
   const batchim = code >= 0 && code <= 11171 && code % 28 !== 0
   return `${name}${batchim ? '을' : '를'}`
-}
-
-function Price({ price, size = 13 }) {
-  if (price === 0) return <Text style={[styles.price, { fontSize: size }]}>무료</Text>
-  return (
-    <View style={styles.priceRow}>
-      <CoinIcon size={size - 1} />
-      <Text style={[styles.price, { fontSize: size }]}>{coinText(price)}</Text>
-    </View>
-  )
 }
 
 function ItemCard({ item, width, onPress }) {
@@ -63,10 +54,11 @@ function ItemCard({ item, width, onPress }) {
 /**
  * 구매 확인 창. 코인이 모자라면 구매 대신 코인 충전으로 안내한다.
  */
-function BuySheet({ item, bought, coins, snacks, buying, onCancel, onBuy, onCharge, onDecorate }) {
+function BuySheet({ item, quantity, onQuantity, bought, coins, snacks, buying, onCancel, onAdd, onBuy, onCharge, onDecorate }) {
   const insets = useSafeAreaInsets()
   if (!item) return null
-  const left = coins - item.price
+  const price = item.price * quantity
+  const left = coins - price
   const lack = left < 0
 
   return (
@@ -89,34 +81,48 @@ function BuySheet({ item, bought, coins, snacks, buying, onCancel, onBuy, onChar
             </View>
           ) : (
             <>
-              {item.snacks ? <Text style={styles.sheetSub}>지금 간식 {snacks}개 → {snacks + item.snacks}개</Text> : null}
+              {item.snacks ? (
+                <>
+                  <Text style={styles.sheetSub}>지금 간식 {snacks}개 → {snacks + item.snacks * quantity}개</Text>
+                  <View style={styles.sheetQuantity}>
+                    <Text style={styles.sheetLabel}>수량</Text>
+                    <Stepper value={quantity} onChange={onQuantity} disabled={buying} />
+                  </View>
+                </>
+              ) : null}
 
               <View style={styles.sheetRows}>
                 <View style={styles.sheetRow}>
-                  <Text style={styles.sheetLabel}>가격</Text>
-                  <Price price={item.price} size={15} />
+                  <Text style={styles.sheetLabel}>{item.snacks ? '총 상품 금액' : '가격'}</Text>
+                  <Price price={price} size={15} />
                 </View>
                 <View style={styles.sheetRow}>
-                  <Text style={styles.sheetLabel}>가진 코인</Text>
+                  <Text style={styles.sheetLabel}>보유 코인</Text>
                   <Text style={styles.sheetValue}>{coinText(coins)}</Text>
                 </View>
                 <View style={[styles.sheetRow, styles.sheetRowLast]}>
-                  <Text style={styles.sheetLabel}>{lack ? '모자란 코인' : '사고 나면'}</Text>
+                  <Text style={styles.sheetLabel}>{lack ? '부족한 코인' : '구매 후 코인'}</Text>
                   <Text style={[styles.sheetValue, lack && styles.lack]}>{coinText(Math.abs(left))}</Text>
                 </View>
               </View>
 
               <View style={styles.sheetButtons}>
-                <Pressable onPress={onCancel} disabled={buying} style={[styles.sheetButton, styles.cancel]} accessibilityRole="button">
-                  <Text style={styles.cancelText}>취소</Text>
-                </Pressable>
+                {item.price === 0 ? (
+                  <Pressable onPress={onCancel} disabled={buying} style={[styles.sheetButton, styles.cancel]} accessibilityRole="button">
+                    <Text style={styles.cancelText}>취소</Text>
+                  </Pressable>
+                ) : (
+                  <Pressable onPress={onAdd} disabled={buying} style={[styles.sheetButton, styles.add]} accessibilityRole="button">
+                    <Text style={styles.addText}>장바구니</Text>
+                  </Pressable>
+                )}
                 {lack ? (
                   <Pressable onPress={onCharge} style={[styles.sheetButton, styles.primary]} accessibilityRole="button">
                     <Text style={styles.primaryText}>코인 충전하기</Text>
                   </Pressable>
                 ) : (
                   <Pressable onPress={onBuy} disabled={buying} style={[styles.sheetButton, styles.primary]} accessibilityRole="button">
-                    {buying ? <ActivityIndicator color={colors.white} /> : <Text style={styles.primaryText}>{item.price === 0 ? '받기' : '사기'}</Text>}
+                    {buying ? <ActivityIndicator color={colors.white} /> : <Text style={styles.primaryText}>{item.price === 0 ? '받기' : '바로 구매'}</Text>}
                   </Pressable>
                 )}
               </View>
@@ -169,17 +175,25 @@ function useToast() {
   const [text, setText] = useState(null)
   const opacity = useRef(new Animated.Value(0)).current
   const timer = useRef(null)
-  const show = (next) => {
+  const [action, setAction] = useState(null) // { label, onPress }
+  const show = (next, nextAction = null) => {
     clearTimeout(timer.current)
     setText(next)
+    setAction(nextAction)
     opacity.setValue(0)
     Animated.timing(opacity, { toValue: 1, duration: 160, useNativeDriver: true }).start()
-    timer.current = setTimeout(() => Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver: true }).start(), 1600)
+    const hide = () => Animated.timing(opacity, { toValue: 0, duration: 220, useNativeDriver: true }).start(() => setText(null))
+    timer.current = setTimeout(hide, nextAction ? 2600 : 1600)
   }
   useEffect(() => () => clearTimeout(timer.current), [])
   const view = text ? (
-    <Animated.View pointerEvents="none" style={[styles.toast, { opacity }]}>
+    <Animated.View pointerEvents={action ? 'box-none' : 'none'} style={[styles.toast, { opacity }]}>
       <Text style={styles.toastText}>{text}</Text>
+      {action && (
+        <Pressable onPress={action.onPress} hitSlop={10} accessibilityRole="button">
+          <Text style={styles.toastAction}>{action.label} ›</Text>
+        </Pressable>
+      )}
     </Animated.View>
   ) : null
   return { show, view }
@@ -202,6 +216,10 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
   const [items, setItems] = useState(null) // null: 불러오는 중
   const [failed, setFailed] = useState(false)
   const [picked, setPicked] = useState(null)
+  const [quantity, setQuantity] = useState(1)
+  const [cart, setCart] = useState([]) // [{ id, quantity }] 상점을 닫아도 남는다
+  const [cartOpen, setCartOpen] = useState(false)
+  const [cartBought, setCartBought] = useState(null) // 장바구니로 산 상품들
   const [buying, setBuying] = useState(false)
   const [bought, setBought] = useState(false) // 산 뒤에는 같은 창에서 꾸미러 갈지 묻는다
   const [coinOpen, setCoinOpen] = useState(false)
@@ -229,23 +247,47 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
     setSub('all')
     setSortOpen(false)
     closeSheet()
+    closeCart()
     load()
     refreshWallet()
   }
 
-  const buy = async () => {
-    if (busy.current) return
+  // 그사이 사서 가진 것이 된 상품은 장바구니에서 빠진다
+  const cartLines = cart.flatMap(({ id, quantity: count }) => {
+    const item = items?.find((it) => it.id === id)
+    return item && !item.owned ? [{ item, quantity: count }] : []
+  })
+
+  const pick = (item) => {
+    setQuantity(1)
+    setPicked(item)
+  }
+
+  const addToCart = () => {
+    const inCart = cart.find((line) => line.id === picked.id)
+    const goCart = { label: '보러 가기', onPress: () => setCartOpen(true) }
+    if (inCart && !picked.snacks) toast.show('이미 담은 상품이에요', goCart)
+    else {
+      const count = Math.min(MAX_QUANTITY, (inCart?.quantity ?? 0) + quantity)
+      setCart((cur) => (inCart ? cur.map((line) => (line.id === picked.id ? { ...line, quantity: count } : line)) : [...cur, { id: picked.id, quantity: count }]))
+      toast.show('장바구니에 담았어요', goCart)
+    }
+    setPicked(null)
+  }
+
+  const removeFromCart = (ids) => setCart((cur) => cur.filter((line) => !ids.includes(line.id)))
+  const setCartQuantity = (id, count) => setCart((cur) => cur.map((line) => (line.id === id ? { ...line, quantity: count } : line)))
+
+  // 사고 나면 코인 · 간식 · 보유 표시 · 장바구니를 맞춘다. 실패하면 알려주고 null
+  const pay = async (lines) => {
+    if (busy.current) return null
     busy.current = true
     setBuying(true)
     try {
-      const result = await purchaseItem(picked, { coins, snacks })
+      const result = await purchaseItems(lines, { coins, snacks })
       onChange({ coins: result.coins, snacks: result.snacks })
-      setItems((cur) => cur.map((it) => (it.id === result.itemId && !it.snacks ? { ...it, owned: true } : it)))
-      if (DECOR_TABS.includes(picked.tab)) setBought(true)
-      else {
-        toast.show(picked.snacks ? `간식 ${picked.snacks}개를 샀어요` : `${withObject(picked.name)} 샀어요`)
-        setPicked(null)
-      }
+      setItems((cur) => cur.map((it) => (result.itemIds.includes(it.id) && !it.snacks ? { ...it, owned: true } : it)))
+      return result
     } catch (e) {
       const code = e instanceof ShopError ? e.code : null
       // 화면의 코인이 옛 값이면 모자란 수를 알 수 없다
@@ -259,10 +301,26 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
         load()
         refreshWallet()
       }
+      return null
     } finally {
       busy.current = false
       setBuying(false)
     }
+  }
+
+  const buy = async () => {
+    if (!(await pay([{ item: picked, quantity }]))) return
+    if (DECOR_TABS.includes(picked.tab)) setBought(true)
+    else {
+      toast.show('구매가 완료됐어요')
+      setPicked(null)
+    }
+  }
+
+  const buyCart = async (lines) => {
+    if (!(await pay(lines))) return
+    setCartBought(lines)
+    removeFromCart(lines.map((line) => line.item.id))
   }
 
   const closeSheet = () => {
@@ -270,10 +328,15 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
     setBought(false)
   }
 
+  const closeCart = () => {
+    setCartOpen(false)
+    setCartBought(null)
+  }
+
   // 구매 창이 닫힌 뒤에 화면을 옮긴다. Modal 두 개를 한 번에 바꾸면 화면이 멈출 수 있다
-  const decorate = () => {
-    const target = picked.tab
+  const decorate = (target) => {
     closeSheet()
+    closeCart()
     setTimeout(() => onDecorate(target), MODAL_CLOSE_MS)
   }
 
@@ -282,12 +345,14 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
     setCoinOpen(true)
   }
 
+  const cartDecorTab = cartBought?.find(({ item }) => DECOR_TABS.includes(item.tab))?.item.tab
+
   const cardWidth = Math.floor((screenWidth - SIDE * 2 - GAP * (COLUMNS - 1)) / COLUMNS)
   const shown = items ? shopItemsFor(items, { tab, sub, sort, hideOwned, affordableOnly, coins }) : []
   const filtered = hideOwned || affordableOnly
 
   return (
-    <Modal visible={visible} animationType="slide" onShow={onShow} onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" onShow={onShow} onRequestClose={cartOpen ? (buying ? () => {} : closeCart) : onClose}>
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         <View style={styles.header}>
           {/* 폭 전체를 차지하는 제목은 먼저 그려야 뒤로 버튼의 터치를 가리지 않는다 */}
@@ -295,6 +360,7 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
           <Pressable onPress={onClose} hitSlop={10} style={styles.headerButton} accessibilityRole="button" accessibilityLabel="뒤로">
             <Text style={styles.backText}>‹</Text>
           </Pressable>
+          <View style={styles.headerRight}>
           <Pressable onPress={() => setCoinOpen(true)} hitSlop={6} style={styles.wallet} accessibilityRole="button" accessibilityLabel={`코인 ${coins}개, 충전하기`}>
             <CoinIcon size={14} />
             <Text style={styles.walletText}>{coinText(coins)}</Text>
@@ -302,6 +368,15 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
               <Text style={styles.plusText}>+</Text>
             </View>
           </Pressable>
+          <Pressable onPress={() => setCartOpen(true)} hitSlop={8} style={styles.headerButton} accessibilityRole="button" accessibilityLabel={`장바구니 ${cartLines.length}개`}>
+            <PixelIcon name="cart" width={24} />
+            {cartLines.length > 0 && (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{cartLines.length}</Text>
+              </View>
+            )}
+          </Pressable>
+          </View>
         </View>
 
         <View style={styles.tabs} accessibilityRole="tablist">
@@ -382,16 +457,31 @@ export default function ShopScreen({ visible, initialTab = 'all', coins, snacks,
         ) : (
           <ScrollView contentContainerStyle={[styles.grid, { paddingBottom: 24 + insets.bottom }]}>
             {shown.map((item) => (
-              <ItemCard key={item.id} item={item} width={cardWidth} onPress={() => (item.owned ? toast.show('이미 가지고 있어요') : setPicked(item))} />
+              <ItemCard key={item.id} item={item} width={cardWidth} onPress={() => (item.owned ? toast.show('이미 가지고 있어요') : pick(item))} />
             ))}
           </ScrollView>
         )}
 
         {sortOpen && <Pressable style={[StyleSheet.absoluteFill, styles.menuCatcher]} onPress={() => setSortOpen(false)} accessibilityLabel="정렬 닫기" />}
+        {cartOpen && (
+          <CartPage
+            lines={cartLines}
+            boughtItems={cartBought}
+            coins={coins}
+            snacks={snacks}
+            buying={buying}
+            onQuantity={setCartQuantity}
+            onRemove={removeFromCart}
+            onClose={closeCart}
+            onBuy={buyCart}
+            onCharge={openCharge}
+            onDecorate={cartDecorTab ? () => decorate(cartDecorTab) : undefined}
+          />
+        )}
         {toast.view}
       </View>
 
-      <BuySheet item={picked} bought={bought} coins={coins} snacks={snacks} buying={buying} onCancel={closeSheet} onBuy={buy} onCharge={openCharge} onDecorate={decorate} />
+      <BuySheet item={picked} quantity={quantity} onQuantity={setQuantity} bought={bought} coins={coins} snacks={snacks} buying={buying} onCancel={closeSheet} onAdd={addToCart} onBuy={buy} onCharge={openCharge} onDecorate={() => decorate(picked.tab)} />
       <CoinScreen visible={coinOpen} coins={coins} onChange={(next) => onChange({ coins: next.coins, snacks })} onClose={() => setCoinOpen(false)} />
       <DialogHost />
     </Modal>
@@ -473,8 +563,6 @@ const styles = StyleSheet.create({
   newText: { fontSize: 9, color: colors.white },
   cardName: { marginTop: 6, fontSize: 13, color: colors.text },
   ownedText: { marginTop: 2, fontSize: 12, color: colors.faint },
-  priceRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 2 },
-  price: { fontSize: 13, color: colors.text2 },
 
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
   emptyText: { fontSize: 14, color: colors.muted },
@@ -483,8 +571,12 @@ const styles = StyleSheet.create({
 
   toast: {
     position: 'absolute',
+    zIndex: 4,
     alignSelf: 'center',
     bottom: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
     paddingVertical: 10,
     paddingHorizontal: 16,
     borderRadius: 999,
@@ -514,6 +606,13 @@ const styles = StyleSheet.create({
   sheetButton: { flex: 1, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   cancel: { backgroundColor: colors.lineSoft },
   cancelText: { fontSize: 15, color: colors.text2 },
+  sheetQuantity: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingHorizontal: 14 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  badge: { position: 'absolute', top: 1, right: -1, minWidth: 16, height: 16, borderRadius: 8, paddingHorizontal: 4, backgroundColor: colors.heart, alignItems: 'center', justifyContent: 'center' },
+  badgeText: { fontSize: 10, lineHeight: 12, color: colors.white },
+  toastAction: { fontSize: 13, color: '#CFC8FF' },
+  add: { backgroundColor: colors.primarySoft },
+  addText: { fontSize: 15, color: colors.primaryText },
   primary: { backgroundColor: colors.primary },
   primaryText: { fontSize: 15, color: colors.white },
 })

@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, AppState, Modal, Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { fetchQuestion, sendPoke } from '../../api/qna.js'
+import { fetchQuestion, fetchTalk, sendPoke } from '../../api/qna.js'
 import { Text } from '../../components/AppText.js'
 import TabBar from '../../components/TabBar.js'
 import { colors } from '../../theme/colors.js'
 import { authErrorMessage } from '../auth/authMessages.js'
 import Answers from './Answers.js'
-import { QuestionHeader, QuestionTitle } from './QuestionHeader.js'
+import ChatScreen from './ChatScreen.js'
+import { QUESTION_TOP, QuestionHeader, QuestionTitle } from './QuestionHeader.js'
 import { CATEGORY_LABELS } from './questionText.js'
-import TalkScreen from './TalkScreen.js'
 import WriteAnswer from './WriteAnswer.js'
 import WritePhoto from './WritePhoto.js'
+
+const POLL_MS = 5000
 
 // 대화는 지워지지 않으므로 늘 더하기만 한다. 늦게 온 예전 응답이 방금 보낸 말을 지우지 않는다
 function mergeTalk(prev, next) {
@@ -24,8 +26,7 @@ function mergeTalk(prev, next) {
 // 대화나 남은 콕 수만 못 받았으면(null) 전에 받은 것을 그대로 쓴다
 function merge(prev, next) {
   if (!prev) return next
-  const talks = Object.fromEntries(Object.entries(next.talks).map(([id, talk]) => [id, mergeTalk(prev.talks[id], talk)]))
-  return { ...next, talks, remainingPokes: next.remainingPokes ?? prev.remainingPokes }
+  return { ...next, talk: mergeTalk(prev.talk, next.talk), remainingPokes: next.remainingPokes ?? prev.remainingPokes }
 }
 
 function OpenQuestion({ question, pet, isToday, onClose, onPressTab }) {
@@ -35,7 +36,7 @@ function OpenQuestion({ question, pet, isToday, onClose, onPressTab }) {
   const [error, setError] = useState(null)
   const [refreshing, setRefreshing] = useState(false)
   const [editing, setEditing] = useState(false)
-  const [talkingId, setTalkingId] = useState(null) // 대화창을 열어 둔 답
+  const [chatOpen, setChatOpen] = useState(false)
   const latest = useRef(0) // 늦게 온 예전 응답은 버린다
   const back = useRef(null) // 쓰는 중이면 쓰기 화면의 뒤로 가기
 
@@ -80,29 +81,44 @@ function OpenQuestion({ question, pet, isToday, onClose, onPressTab }) {
     try {
       const remainingPokes = await sendPoke(id)
       apply((prev) => ({ ...prev, remainingPokes }))
+      return { sent: true }
     } catch (e) {
       if (e.code === 'POKE_LIMIT_EXCEEDED') apply((prev) => ({ ...prev, remainingPokes: 0 }))
       else if (e.code === 'PARTNER_ALREADY_ANSWERED') await load()
-      else return authErrorMessage(e)
+      else return { sent: false, error: authErrorMessage(e) }
+      return { sent: false }
     }
-    return null
   }
 
   // 새로 받은 대화. 달라진 게 없으면 다시 그리지 않는다
-  const receiveTalk = useCallback((answerId, next) => {
+  const receiveTalk = useCallback((next) => {
     setDetail((prev) => {
-      const talk = mergeTalk(prev.talks[answerId], next)
-      return talk === prev.talks[answerId] ? prev : { ...prev, talks: { ...prev.talks, [answerId]: talk } }
+      const talk = mergeTalk(prev.talk, next)
+      return talk === prev.talk ? prev : { ...prev, talk }
     })
   }, [])
 
   // 대화를 못 받은 채로 보냈으면 내 말 하나만 전부인 것처럼 보이지 않게 통째로 다시 받는다
-  const sentTalk = (answerId, message) => {
-    if (detail.talks[answerId]) receiveTalk(answerId, [message])
+  const sentTalk = (message) => {
+    if (detail.talk) receiveTalk([message])
     else load()
   }
 
   const writing = detail && (editing || !detail.me.answered)
+
+  // 채팅 화면이나 채팅 줄이 보이는 동안만 새로 받는다. 짝꿍 말을 알려 주는 푸시가 아직 없다
+  const chatting = Boolean(detail?.bothAnswered && !writing)
+  const [firstId, secondId] = detail?.answerIds ?? []
+  useEffect(() => {
+    if (!chatting) return undefined
+    const timer = setInterval(() => {
+      if (AppState.currentState === 'background' || AppState.currentState === 'inactive') return
+      fetchTalk([firstId, secondId])
+        .then(receiveTalk)
+        .catch(() => {})
+    }, POLL_MS)
+    return () => clearInterval(timer)
+  }, [chatting, firstId, secondId, receiveTalk])
 
   const Write = detail?.type === 'PHOTO' ? WritePhoto : WriteAnswer
 
@@ -112,7 +128,7 @@ function OpenQuestion({ question, pet, isToday, onClose, onPressTab }) {
       <View style={styles.flex}>
         <QuestionHeader no={question.no} onBack={onClose} />
         <View style={styles.loading}>
-          <QuestionTitle caption={CATEGORY_LABELS[question.category]} content={question.content} />
+          <QuestionTitle caption={CATEGORY_LABELS[question.category]} content={question.content} date={question.date} />
           <View style={styles.center}>
             {error ? (
               <>
@@ -162,7 +178,7 @@ function OpenQuestion({ question, pet, isToday, onClose, onPressTab }) {
         onBack={onClose}
         onEdit={() => setEditing(true)}
         onPoke={poke}
-        onTalk={setTalkingId}
+        onChat={() => setChatOpen(true)}
       />
     )
   }
@@ -172,7 +188,7 @@ function OpenQuestion({ question, pet, isToday, onClose, onPressTab }) {
       <View style={[styles.screen, { paddingTop: insets.top }]}>
         {body}
         {detail && !writing && <TabBar current="record" onPressTab={onPressTab} />}
-        <TalkScreen answerId={talkingId} detail={detail} pet={pet} onReceive={receiveTalk} onSent={sentTalk} onClose={() => setTalkingId(null)} />
+        <ChatScreen visible={chatOpen && chatting} detail={detail} pet={pet} onReceive={receiveTalk} onSent={sentTalk} onRetry={load} onClose={() => setChatOpen(false)} />
       </View>
     </Modal>
   )
@@ -196,7 +212,7 @@ export default function QuestionScreen({ visible, question, ...props }) {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   screen: { flex: 1, backgroundColor: colors.white },
-  loading: { flex: 1, paddingTop: 8, paddingHorizontal: 24 },
+  loading: { flex: 1, paddingTop: QUESTION_TOP, paddingHorizontal: 24 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 16 },
   centerText: { fontSize: 14, lineHeight: 22, color: colors.text2, textAlign: 'center' },
   retry: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 24, borderRadius: 22, backgroundColor: colors.text },
