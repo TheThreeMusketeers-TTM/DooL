@@ -1,5 +1,3 @@
-import { todayKST } from '../../utils/dday.js'
-
 export const CATEGORY_LABELS = { VALUES: '가치관', MEMORY: '추억', DAILY: '일상', PHOTO: '사진' }
 
 // 문답 쓰기의 "첫 문장 추천받기". 카테고리마다 정해 둔 문장이고, 고르면 이어서 쓴다
@@ -15,24 +13,8 @@ function endsWithBatchim(name) {
   return code >= 0 && code <= 11171 && code % 28 !== 0
 }
 
-/** 이름 뒤의 '을/를'. 한글이 아니면 '를' */
-export const withObject = (name) => `${name}${endsWithBatchim(name) ? '을' : '를'}`
-
 /** 이름 뒤의 '은/는'. 한글이 아니면 '는' */
 export const withTopic = (name) => `${name}${endsWithBatchim(name) ? '은' : '는'}`
 
-/**
- * 답을 쓴 시각. '방금' / '5분 전' / '14:20' / '어제 22:03' / '12.3 09:10' / '2025.12.3'
- * @param {string} time 서버의 한국 시각 '2026-12-26T21:03:00' (시간대 표시 없음)
- */
-export function answerTime(time, now = Date.now()) {
-  const minutes = Math.floor((now - Date.parse(`${time.slice(0, 16)}:00+09:00`)) / 60_000)
-  if (minutes < 1) return '방금'
-  if (minutes < 60) return `${minutes}분 전`
-  const date = time.slice(0, 10)
-  const clock = time.slice(11, 16)
-  if (date === todayKST(now)) return clock
-  if (date === todayKST(now - 24 * 60 * 60_000)) return `어제 ${clock}`
-  const [year, month, day] = date.split('-').map(Number)
-  return date.slice(0, 4) === todayKST(now).slice(0, 4) ? `${month}.${day} ${clock}` : `${year}.${month}.${day}`
-}
+/** '준호와' / '지민과' */
+export const withAnd = (name) => `${name}${endsWithBatchim(name) ? '과' : '와'}`

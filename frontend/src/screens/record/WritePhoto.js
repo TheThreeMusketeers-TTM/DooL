@@ -13,7 +13,7 @@ import Photo from './Photo.js'
 import PhotoPair, { TILE_RATIO } from './PhotoPair.js'
 import PhotoSourceSheet from './PhotoSourceSheet.js'
 import { pickPhoto } from './pickPhoto.js'
-import { QuestionHeader, QuestionTitle } from './QuestionHeader.js'
+import { QUESTION_TOP, QuestionHeader, QuestionTitle } from './QuestionHeader.js'
 import { CATEGORY_LABELS } from './questionText.js'
 
 const PICK_FAILED = {
@@ -168,7 +168,7 @@ export default function WritePhoto({ detail, onSaved, onBack, backRef }) {
               <Path d="M4 7.5h3.2L8.8 5h6.4l1.6 2.5H20a1.5 1.5 0 0 1 1.5 1.5v9A1.5 1.5 0 0 1 20 19.5H4A1.5 1.5 0 0 1 2.5 18V9A1.5 1.5 0 0 1 4 7.5z" />
               <Circle cx={12} cy={13} r={3.6} />
             </Svg>
-            <Text style={styles.emptyText}>찍기 · 앨범</Text>
+            <Text style={styles.emptyText}>찍기  앨범</Text>
           </>
         )}
       </Pressable>
@@ -179,7 +179,7 @@ export default function WritePhoto({ detail, onSaved, onBack, backRef }) {
     <View style={styles.flex}>
       <QuestionHeader no={detail.no} onBack={back} />
       <ScrollView contentContainerStyle={styles.content}>
-        <QuestionTitle caption={CATEGORY_LABELS[detail.category]} content={detail.content} />
+        <QuestionTitle caption={CATEGORY_LABELS[detail.category]} content={detail.content} date={detail.date} />
         <PhotoPair detail={detail} mine={mine} />
         {error && (
           <Text style={styles.error} accessibilityRole="alert">
@@ -223,7 +223,7 @@ export default function WritePhoto({ detail, onSaved, onBack, backRef }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { paddingTop: 8, paddingHorizontal: 24, paddingBottom: 16 },
+  content: { paddingTop: QUESTION_TOP, paddingHorizontal: 24, paddingBottom: 16 },
   tile: { aspectRatio: TILE_RATIO },
   empty: { borderRadius: 20, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.primaryLine, alignItems: 'center', justifyContent: 'center', gap: 10, backgroundColor: colors.white },
   emptyText: { fontSize: 13, color: colors.text },
