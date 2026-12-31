@@ -6,8 +6,10 @@ import { PixelPet } from '../../components/pixel'
 import { colors } from '../../theme/colors.js'
 import { MYPAGE_COLORS } from './mypageMock.js'
 import {
+  PET_STATUS_FILTERS,
   buildPetAlbumEntries,
   daysBetweenDates,
+  filterPetAlbumEntries,
   formatAlbumDateFull,
   formatAlbumDateShort,
   getPetStageMeta,
@@ -31,11 +33,13 @@ export default function PetGrowthAlbumModal({
   onClose,
 }) {
   const insets = useSafeAreaInsets()
+  const [statusFilter, setStatusFilter] = useState('ALL')
   const [selectedPetId, setSelectedPetId] = useState(null)
   const [selectedLevel, setSelectedLevel] = useState(null)
 
   useEffect(() => {
     if (!visible) {
+      setStatusFilter('ALL')
       setSelectedPetId(null)
       setSelectedLevel(null)
     }
@@ -43,6 +47,16 @@ export default function PetGrowthAlbumModal({
 
   const petEntries = useMemo(() => buildPetAlbumEntries(album), [album])
   const collection = useMemo(() => summarizePetCollection(petEntries), [petEntries])
+  const filteredPetEntries = useMemo(
+    () => filterPetAlbumEntries(petEntries, statusFilter),
+    [petEntries, statusFilter],
+  )
+  const filterCounts = {
+    ALL: collection.totalCount,
+    GROWING: collection.growingCount,
+    IN_ROOM: collection.inRoomCount,
+    INDEPENDENT: collection.independentCount,
+  }
 
   const activePet = useMemo(
     () => (selectedPetId ? petEntries.find((entry) => entry.id === selectedPetId) ?? null : null),
@@ -199,61 +213,45 @@ export default function PetGrowthAlbumModal({
                     <Text style={styles.summaryCountText}>{collection.totalCount}마리</Text>
                   </View>
 
-                  <View style={styles.statusSummaryRow}>
-                    <View
-                      style={[
-                        styles.statusSummaryChip,
-                        {
-                          backgroundColor: getPetStatusMeta('GROWING').bg,
-                          borderColor: getPetStatusMeta('GROWING').border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.statusSummaryChipText,
-                          { color: getPetStatusMeta('GROWING').textColor },
-                        ]}
-                      >
-                        키우는 중 {collection.growingCount}
-                      </Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.statusSummaryChip,
-                        {
-                          backgroundColor: getPetStatusMeta('IN_ROOM').bg,
-                          borderColor: getPetStatusMeta('IN_ROOM').border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.statusSummaryChipText,
-                          { color: getPetStatusMeta('IN_ROOM').textColor },
-                        ]}
-                      >
-                        함께 사는 중 {collection.inRoomCount}
-                      </Text>
-                    </View>
-                    <View
-                      style={[
-                        styles.statusSummaryChip,
-                        {
-                          backgroundColor: getPetStatusMeta('INDEPENDENT').bg,
-                          borderColor: getPetStatusMeta('INDEPENDENT').border,
-                        },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.statusSummaryChipText,
-                          { color: getPetStatusMeta('INDEPENDENT').textColor },
-                        ]}
-                      >
-                        독립 {collection.independentCount}
-                      </Text>
-                    </View>
+                  <View style={styles.statusSummaryRow} accessibilityRole="tablist">
+                    {PET_STATUS_FILTERS.map((item) => {
+                      const active = statusFilter === item.key
+                      const statusMeta = item.key === 'ALL' ? null : getPetStatusMeta(item.key)
+                      return (
+                        <Pressable
+                          key={item.key}
+                          onPress={() => setStatusFilter(item.key)}
+                          style={({ pressed }) => [
+                            styles.filterChip,
+                            active
+                              ? statusMeta
+                                ? {
+                                    backgroundColor: statusMeta.bg,
+                                    borderColor: statusMeta.textColor,
+                                  }
+                                : styles.filterChipActiveAll
+                              : styles.filterChipInactive,
+                            pressed && styles.pressed,
+                          ]}
+                          accessibilityRole="tab"
+                          accessibilityState={{ selected: active }}
+                          accessibilityLabel={`${item.label} ${filterCounts[item.key]}마리`}
+                        >
+                          <Text
+                            style={[
+                              styles.filterChipText,
+                              active
+                                ? statusMeta
+                                  ? { color: statusMeta.textColor }
+                                  : styles.filterChipTextActiveAll
+                                : styles.filterChipTextInactive,
+                            ]}
+                          >
+                            {item.label} {filterCounts[item.key]}
+                          </Text>
+                        </Pressable>
+                      )
+                    })}
                   </View>
                 </View>
               ) : null}
@@ -275,9 +273,33 @@ export default function PetGrowthAlbumModal({
                       펫별 성장 앨범이 순서대로 쌓여요!
                     </Text>
                   </View>
+                ) : filteredPetEntries.length === 0 && !loading ? (
+                  <View style={styles.emptyCard}>
+                    <Text style={styles.emptyTitle}>
+                      {statusFilter === 'IN_ROOM'
+                        ? '아직 방에 함께 사는 펫이 없어요'
+                        : statusFilter === 'INDEPENDENT'
+                          ? '아직 독립한 펫이 없어요'
+                          : '해당 상태의 펫이 없어요'}
+                    </Text>
+                    <Text style={styles.emptySub}>
+                      {statusFilter === 'IN_ROOM'
+                        ? '펫이 성체까지 자라고 새 알을 받으면\n방에 함께 사는 펫으로 여기에 기록돼요'
+                        : statusFilter === 'INDEPENDENT'
+                          ? '방이 가득 차서 펫을 독립시키면\n성장 기록이 이곳에 오래오래 남아요'
+                          : '다른 상태 탭을 눌러 펫 기록을 확인해 보세요'}
+                    </Text>
+                    <Pressable
+                      onPress={() => setStatusFilter('ALL')}
+                      style={({ pressed }) => [styles.emptyFilterBtn, pressed && styles.pressed]}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.emptyFilterBtnText}>전체 펫 보기</Text>
+                    </Pressable>
+                  </View>
                 ) : (
                   <View style={styles.albumGrid}>
-                    {petEntries.map((entry) => {
+                    {filteredPetEntries.map((entry) => {
                       const statusMeta = getPetStatusMeta(entry.status)
                       const stageMeta = getPetStageMeta(entry.currentLevel)
                       return (
@@ -312,7 +334,7 @@ export default function PetGrowthAlbumModal({
                             </View>
                           </View>
 
-                          {/* 픽셀 펫 대표 모습 */}
+                          {/* 픽셀 펫 대표 모습 (소품 없이 순수 성장 모습만 표시) */}
                           <View
                             style={[
                               styles.polaroidPhotoBox,
@@ -325,7 +347,6 @@ export default function PetGrowthAlbumModal({
                             <PixelPet
                               pet={entry.petKind}
                               level={entry.currentLevel}
-                              accessory={entry.currentLevel > 1 ? entry.latestAccessory : null}
                               scale={3}
                             />
                           </View>
@@ -496,7 +517,6 @@ export default function PetGrowthAlbumModal({
                               <PixelPet
                                 pet={petKind}
                                 level={item.level}
-                                accessory={item.level > 1 ? item.accessory : null}
                                 scale={3}
                               />
                             ) : (
@@ -596,7 +616,6 @@ export default function PetGrowthAlbumModal({
                   <PixelPet
                     pet={petKind}
                     level={selectedItem.level}
-                    accessory={selectedItem.level > 1 ? selectedItem.accessory : null}
                     scale={5}
                   />
                 ) : (
@@ -794,14 +813,41 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 6,
   },
-  statusSummaryChip: {
-    paddingHorizontal: 9,
-    paddingVertical: 4,
+  filterChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 999,
     borderWidth: 1,
   },
-  statusSummaryChipText: {
-    fontSize: 10,
+  filterChipActiveAll: {
+    backgroundColor: MYPAGE_COLORS.primary,
+    borderColor: MYPAGE_COLORS.primary,
+  },
+  filterChipInactive: {
+    backgroundColor: MYPAGE_COLORS.bg,
+    borderColor: MYPAGE_COLORS.border,
+  },
+  filterChipText: {
+    fontSize: 10.5,
+  },
+  filterChipTextActiveAll: {
+    color: colors.white,
+  },
+  filterChipTextInactive: {
+    color: MYPAGE_COLORS.textMuted,
+  },
+  emptyFilterBtn: {
+    marginTop: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 10,
+    backgroundColor: MYPAGE_COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: MYPAGE_COLORS.primaryBorder,
+  },
+  emptyFilterBtnText: {
+    fontSize: 11,
+    color: MYPAGE_COLORS.primaryDark,
   },
   progressTrack: {
     height: 7,

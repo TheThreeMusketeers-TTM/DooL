@@ -37,6 +37,13 @@ export const PET_STATUS_META = {
   },
 }
 
+export const PET_STATUS_FILTERS = [
+  { key: 'ALL', label: '전체' },
+  { key: 'GROWING', label: '키우는 중' },
+  { key: 'IN_ROOM', label: '함께 사는 중' },
+  { key: 'INDEPENDENT', label: '독립' },
+]
+
 export function getPetStageMeta(level = 1) {
   const safe = Math.min(5, Math.max(1, Math.floor(Number(level) || 1)))
   return PET_STAGE_META[safe - 1]
@@ -147,6 +154,11 @@ export function buildPetAlbumEntries(album) {
   return [...pastEntries, currentEntry]
 }
 
+export function filterPetAlbumEntries(entries = [], statusFilter = 'ALL') {
+  if (!statusFilter || statusFilter === 'ALL') return entries
+  return entries.filter((entry) => entry.status === statusFilter)
+}
+
 export function summarizePetCollection(entries = []) {
   const growingCount = entries.filter((e) => e.status === 'GROWING').length
   const inRoomCount = entries.filter((e) => e.status === 'IN_ROOM').length
@@ -168,7 +180,6 @@ export function summarizePetCollection(entries = []) {
 export function createInitialPetAlbum(pet) {
   const kind = pet?.kind ?? 'HAM'
   const name = pet?.name ?? '햄찌'
-  const accessory = pet?.accessory ?? null
 
   return {
     petKind: kind,
@@ -191,13 +202,13 @@ export function createInitialPetAlbum(pet) {
       {
         level: 3,
         reachedDate: '2026-07-24',
-        accessory: 'RIBBON',
+        accessory: null,
         note: '쑥쑥 자라 활발한 어린이가 되었어요',
       },
       {
         level: 4,
         reachedDate: '2026-09-08',
-        accessory: accessory ?? 'SCARF',
+        accessory: null,
         note: '듬직한 청소년으로 멋지게 성장했어요',
       },
       {
@@ -218,9 +229,9 @@ export function createInitialPetAlbum(pet) {
         stages: [
           { level: 1, reachedDate: '2026-03-10', accessory: null, note: '우리 방에 첫 알이 도착한 날' },
           { level: 2, reachedDate: '2026-03-14', accessory: null, note: '따끈한 알에서 깨어나 아기가 되었어요' },
-          { level: 3, reachedDate: '2026-04-02', accessory: 'SCARF', note: '쑥쑥 자라 활발한 어린이가 되었어요' },
-          { level: 4, reachedDate: '2026-05-01', accessory: 'SCARF', note: '듬직한 청소년으로 멋지게 성장했어요' },
-          { level: 5, reachedDate: '2026-06-18', accessory: 'BEANIE', note: '사랑으로 가득 자라 성체가 되었어요' },
+          { level: 3, reachedDate: '2026-04-02', accessory: null, note: '쑥쑥 자라 활발한 어린이가 되었어요' },
+          { level: 4, reachedDate: '2026-05-01', accessory: null, note: '듬직한 청소년으로 멋지게 성장했어요' },
+          { level: 5, reachedDate: '2026-06-18', accessory: null, note: '사랑으로 가득 자라 성체가 되었어요' },
         ],
       },
       {
@@ -232,9 +243,9 @@ export function createInitialPetAlbum(pet) {
         stages: [
           { level: 1, reachedDate: '2025-11-05', accessory: null, note: '우리 방에 첫 알이 도착한 날' },
           { level: 2, reachedDate: '2025-11-09', accessory: null, note: '따끈한 알에서 깨어나 아기가 되었어요' },
-          { level: 3, reachedDate: '2025-11-28', accessory: 'RIBBON', note: '쑥쑥 자라 활발한 어린이가 되었어요' },
-          { level: 4, reachedDate: '2026-01-03', accessory: 'RIBBON', note: '듬직한 청소년으로 멋지게 성장했어요' },
-          { level: 5, reachedDate: '2026-02-20', accessory: 'RIBBON', note: '사랑으로 가득 자라 성체가 되었어요' },
+          { level: 3, reachedDate: '2025-11-28', accessory: null, note: '쑥쑥 자라 활발한 어린이가 되었어요' },
+          { level: 4, reachedDate: '2026-01-03', accessory: null, note: '듬직한 청소년으로 멋지게 성장했어요' },
+          { level: 5, reachedDate: '2026-02-20', accessory: null, note: '사랑으로 가득 자라 성체가 되었어요' },
         ],
       },
     ],
