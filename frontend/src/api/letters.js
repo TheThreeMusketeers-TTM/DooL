@@ -1,4 +1,5 @@
 import { hasServer, request } from './client.js'
+import { useMockPaper } from './shop.js'
 
 // 편지. 서버 주소가 없으면 앱 안의 가짜 데이터로 동작한다
 
@@ -45,6 +46,7 @@ export async function readLetter(id) {
 /** 상대에게 편지를 보낸다. deliverOn('YYYY-MM-DD')이 없으면 바로 도착한다. @returns {Promise<{ id, deliverAt }>} */
 export async function sendLetter({ title, content, paper, deliverOn }) {
   if (hasServer) return request('POST', '/api/letters', { title, content, paper, deliverOn })
+  useMockPaper(paper)
   // 상대에게 가는 편지라 내 우체통에는 나타나지 않는다
   return { id: Date.now(), deliverAt: deliverOn ? `${deliverOn}T00:00:00` : fromNow(0) }
 }

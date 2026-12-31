@@ -6,6 +6,7 @@ import com.dool.domain.shop.dto.CoinProductResponse;
 import com.dool.domain.shop.dto.ShopItemResponse;
 import com.dool.domain.shop.entity.Item;
 import com.dool.domain.shop.entity.ItemCategory;
+import com.dool.domain.shop.repository.CoupleConsumableRepository;
 import com.dool.domain.shop.repository.CoupleItemRepository;
 import com.dool.domain.shop.repository.ItemRepository;
 import com.dool.global.error.BusinessException;
@@ -40,6 +41,7 @@ public class ShopService {
     private final ItemRepository itemRepository;
     private final CoupleItemRepository coupleItemRepository;
     private final CoupleRepository coupleRepository;
+    private final CoupleConsumableRepository consumableRepository;
     private final Clock clock;
 
     /** 판매 중인 아이템 목록. category가 없으면 전부, sort가 없으면 최신순 */
@@ -55,6 +57,11 @@ public class ShopService {
             soldCounts.put((Long) row[0], (Long) row[1]);
         }
 
+        Map<Long, Integer> quantities = new HashMap<>();
+        for (Object[] row : consumableRepository.findQuantities(couple.getId())) {
+            quantities.put((Long) row[0], (Integer) row[1]);
+        }
+
         return itemRepository.findByOnSaleTrue().stream()
                 .filter(item -> category == null || item.getCategory() == category)
                 .filter(item -> !item.getSaleStartDate().isAfter(today))
@@ -63,7 +70,8 @@ public class ShopService {
                         item,
                         isOwned(item, ownedIds),
                         ChronoUnit.DAYS.between(item.getSaleStartDate(), today) <= NEW_DAYS,
-                        soldCounts.getOrDefault(item.getId(), 0L)))
+                        soldCounts.getOrDefault(item.getId(), 0L),
+                        quantities.getOrDefault(item.getId(), 0)))
                 .toList();
     }
 
@@ -71,9 +79,9 @@ public class ShopService {
         return COIN_PRODUCTS;
     }
 
-    /** 간식은 여러 번 살 수 있어서 보유로 치지 않는다 */
+    /** 간식과 일회용은 여러 번 살 수 있어서 보유로 치지 않는다 */
     private boolean isOwned(Item item, Set<Long> ownedIds) {
-        return item.getCategory() != ItemCategory.SNACK && (item.isBasic() || ownedIds.contains(item.getId()));
+        return !item.isStackable() && (item.isBasic() || ownedIds.contains(item.getId()));
     }
 
     private Comparator<Item> comparator(ShopSort sort, Map<Long, Long> soldCounts) {

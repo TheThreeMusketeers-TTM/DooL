@@ -275,6 +275,44 @@ class PurchaseApiTest {
         assertNothingBought(1000);
     }
 
+    // ---------- 일회용 편지지 ----------
+
+    @Test
+    void 일회용_편지지는_살_때마다_남은_수가_늘고_보유로는_남지_않는다() throws Exception {
+        couple.addCoins(500);
+
+        cart(minji, line("letter-heart-once", 3)).andExpect(status().isOk()).andExpect(jsonPath("$.coins").value(440));
+        cart(junho, line("letter-heart-once", 2)).andExpect(status().isOk());
+
+        assertOneTimeLeft("letter-heart-once", 5);
+        assertThat(coupleItemRepository.findItemIdsByCoupleId(couple.getId())).isEmpty();
+    }
+
+    @Test
+    void 일회용_편지지는_보낼_때_한_장씩_줄고_없으면_못_보낸다() throws Exception {
+        couple.addCoins(100);
+        cart(minji, line("letter-heart-once", 1)).andExpect(status().isOk());
+
+        sendLetter(junho, "letter-heart").andExpect(status().isCreated());
+        assertOneTimeLeft("letter-heart-once", 0);
+        sendLetter(minji, "letter-heart")
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("ITEM_NOT_AVAILABLE"));
+    }
+
+    @Test
+    void 영구_소장한_편지지는_일회용이_줄지_않고_일회용을_더_살_수_없다() throws Exception {
+        couple.addCoins(500);
+        cart(minji, line("letter-heart-once", 2)).andExpect(status().isOk());
+        purchase(minji, "letter-heart").andExpect(status().isOk());
+
+        sendLetter(minji, "letter-heart").andExpect(status().isCreated());
+        assertOneTimeLeft("letter-heart-once", 2);
+        cart(minji, line("letter-heart-once", 1))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ITEM_ALREADY_OWNED"));
+    }
+
     // ---------- 코인 내역 ----------
 
     @Test
@@ -341,6 +379,18 @@ class PurchaseApiTest {
 
     private ResultActions purchase(User user, String code) throws Exception {
         return mockMvc.perform(post("/api/shop/items/" + code + "/purchase").header("Authorization", bearer(user)));
+    }
+
+    private void assertOneTimeLeft(String code, int count) throws Exception {
+        mockMvc.perform(get("/api/shop/items").header("Authorization", bearer(junho)))
+                .andExpect(jsonPath("$[?(@.code=='" + code + "')].count").value(count));
+    }
+
+    private ResultActions sendLetter(User user, String paper) throws Exception {
+        return mockMvc.perform(post("/api/letters")
+                .header("Authorization", bearer(user))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\":\"안녕\",\"content\":\"잘 자\",\"paper\":\"" + paper + "\"}"));
     }
 
     private static String line(String code, int quantity) {

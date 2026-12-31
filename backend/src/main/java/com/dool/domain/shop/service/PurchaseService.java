@@ -8,10 +8,12 @@ import com.dool.domain.shop.dto.CartPurchaseResponse;
 import com.dool.domain.shop.dto.PurchaseResponse;
 import com.dool.domain.shop.entity.CoinLog;
 import com.dool.domain.shop.entity.CoinLogReason;
+import com.dool.domain.shop.entity.CoupleConsumable;
 import com.dool.domain.shop.entity.CoupleItem;
 import com.dool.domain.shop.entity.Item;
 import com.dool.domain.shop.entity.ItemCategory;
 import com.dool.domain.shop.repository.CoinLogRepository;
+import com.dool.domain.shop.repository.CoupleConsumableRepository;
 import com.dool.domain.shop.repository.CoupleItemRepository;
 import com.dool.domain.shop.repository.ItemRepository;
 import com.dool.domain.user.entity.User;
@@ -36,6 +38,7 @@ public class PurchaseService {
     private final ItemRepository itemRepository;
     private final CoupleItemRepository coupleItemRepository;
     private final CoinLogRepository coinLogRepository;
+    private final CoupleConsumableRepository consumableRepository;
     private final UserRepository userRepository;
     private final PetService petService;
     private final Clock clock;
@@ -58,7 +61,7 @@ public class PurchaseService {
     /**
      * 상품을 산다. 코인 차감·보유 추가·내역 기록이 한 트랜잭션이라 하나라도 안 되면 전부 취소된다.
      * 커플 행을 잠그고 시작해서 두 사람이 동시에 눌러도 코인이 두 번 빠지지 않는다.
-     * 간식은 보유로 남기지 않고 커플 간식 수를 늘린다 (여러 번 살 수 있다)
+     * 간식과 일회용 편지지는 보유로 남기지 않고 수를 늘린다 (여러 번 살 수 있다)
      */
     private CartPurchaseResponse buy(Long userId, List<CartPurchaseRequest.Line> lines) {
         // 커플을 먼저 읽어 두면 락을 기다린 뒤에도 옛 코인 값을 쓰게 되니, id만 구해서 잠금 조회로 처음 읽는다
@@ -86,6 +89,10 @@ public class PurchaseService {
             couple.spendCoins(price);
             if (item.getCategory() == ItemCategory.SNACK) {
                 addedSnacks += item.getSnacks() * count;
+            } else if (item.isOneTime()) {
+                if (consumableRepository.add(couple.getId(), item.getId(), count) == 0) {
+                    consumableRepository.save(CoupleConsumable.of(couple, item, count));
+                }
             } else {
                 coupleItemRepository.save(CoupleItem.of(couple, item, now));
             }
@@ -117,6 +124,15 @@ public class PurchaseService {
             throw new BusinessException(ErrorCode.ITEM_NOT_ON_SALE);
         }
         if (item.getCategory() == ItemCategory.SNACK) {
+            return item;
+        }
+        if (item.isOneTime()) {
+            // 영구 소장한 편지지는 일회용을 살 필요가 없다
+            itemRepository.findByCode(item.getCode().replace(Item.ONE_TIME_SUFFIX, ""))
+                    .filter(paper -> coupleItemRepository.existsByCoupleIdAndItemId(couple.getId(), paper.getId()))
+                    .ifPresent(paper -> {
+                        throw new BusinessException(ErrorCode.ITEM_ALREADY_OWNED);
+                    });
             return item;
         }
         if (line.count() > 1) {

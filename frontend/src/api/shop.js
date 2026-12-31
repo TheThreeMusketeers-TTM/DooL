@@ -54,6 +54,7 @@ const NEW_DAYS = 14 // 판매 시작 후 며칠까지 '새로 나왔어요'인�
  *  { type: 'letter', item }                  편지지 그림 (sprites.js의 LETTER_SPRITES, 줄칸을 줄여서 보여준다)
  *  { type: 'placeholder' }                   그림이 아직 없는 아이템 (Epic 4에서 그린다)
  * snacks: 사면 늘어나는 간식 수. 간식은 여러 번 살 수 있고 보유 표시가 없다
+ * once: 일회용으로도 파는 편지지. 편지 한 통에 1장 쓰고, count는 남은 장수
  * wear: 꾸미기에서 입히는 값 (DL-26). 캐릭터 { layer, item, body? } (body가 있으면 그 몸에만 맞는다),
  *       펫 소품 { petAccessory }, 방 { furniture } / { wall } / { floor }
  */
@@ -106,8 +107,8 @@ const CATALOG = [
   { id: 'snack-12', tab: 'snack', name: '간식 12개', price: 290, snacks: 12, preview: { type: 'icon', name: 'cookie' }, addedOn: '2026-12-10', sold: 60 },
 
   { id: 'letter-basic', tab: 'letter', name: '기본 편지지', price: 0, preview: { type: 'letter', item: 'BASIC' }, addedOn: '2026-11-01', sold: 150 },
-  { id: 'letter-heart', tab: 'letter', name: '하트 편지지', price: 100, preview: { type: 'letter', item: 'HEART' }, addedOn: '2026-12-14', sold: 15 },
-  { id: 'letter-snow', tab: 'letter', name: '눈 오는 날 편지지', price: 120, preview: { type: 'letter', item: 'SNOW' }, addedOn: '2026-12-16', sold: 8 },
+  { id: 'letter-heart', tab: 'letter', name: '하트 편지지', price: 100, once: { price: 20 }, preview: { type: 'letter', item: 'HEART' }, addedOn: '2026-12-14', sold: 15 },
+  { id: 'letter-snow', tab: 'letter', name: '눈 오는 날 편지지', price: 120, once: { price: 25 }, preview: { type: 'letter', item: 'SNOW' }, addedOn: '2026-12-16', sold: 8 },
 ]
 
 // 처음부터 가진 아이템 (기본 캐릭터 옷 · 기본 편지지). 서버에서는 보유 표에서 가져온다
@@ -122,6 +123,23 @@ const owned = new Set([
   'room-plant', 'room-bed', 'room-sofa', 'room-desk', 'room-plant-tall', 'room-clock', 'room-cushion',
 ])
 
+// 서버의 일회용 상품 code는 영구 소장 code 뒤에 -once가 붙는다 (Item.ONE_TIME_SUFFIX)
+const ONCE = '-once'
+const stock = new Map() // 서버 없이 쓰는 일회용 남은 장수. 편지지 id → 장수
+
+/** 장바구니 · 구매에서 쓰는 일회용 상품. 일회용이 없는 상품이면 undefined */
+export const oneTimeOf = (item) =>
+  item?.once && { ...item, id: `${item.id}${ONCE}`, name: `${item.name} (일회용)`, price: item.once.price, once: undefined, consumable: true }
+
+/** 상품 목록에서 id로 찾는다. 일회용 id도 된다 */
+export const findShopItem = (items, id) =>
+  id.endsWith(ONCE) ? oneTimeOf(items.find((it) => it.id === id.slice(0, -ONCE.length))) : items.find((it) => it.id === id)
+
+/** 서버 없이 편지를 보낼 때 일회용 편지지를 1장 쓴다 */
+export function useMockPaper(id) {
+  if (!owned.has(id) && stock.get(id) > 0) stock.set(id, stock.get(id) - 1)
+}
+
 function daysSince(date, today) {
   return Math.floor((Date.parse(today) - Date.parse(date)) / 86400000)
 }
@@ -130,6 +148,7 @@ function toShopItem(item, today) {
   return {
     ...item,
     owned: !item.snacks && owned.has(item.id),
+    count: stock.get(item.id) ?? 0,
     isNew: daysSince(item.addedOn, today) <= NEW_DAYS,
   }
 }
@@ -182,7 +201,14 @@ export class ShopError extends Error {
  * @returns {Promise<Array<{ id, tab, name, price, preview, snacks?, owned, isNew, sold }>>}
  */
 export async function fetchShopItems(today) {
-  if (hasServer) return (await request('GET', '/api/shop/items')).flatMap(fromServer)
+  if (hasServer) {
+    const rows = await request('GET', '/api/shop/items')
+    // 일회용 상품은 따로 보여주지 않고 같은 편지지에 붙인다
+    return rows.flatMap(fromServer).map((item) => {
+      const once = rows.find((row) => row.code === `${item.id}${ONCE}`)
+      return { ...item, once: once && { price: once.price }, count: once?.count ?? 0 }
+    })
+  }
   await wait()
   return CATALOG.map((item) => toShopItem(item, today))
 }
@@ -206,7 +232,7 @@ export function shopItemsFor(items, { tab, sub = 'all', sort, hideOwned = false,
       (tab === 'all' || item.tab === tab) &&
       (tab === 'all' || sub === 'all' || item.sub === sub) &&
       !(hideOwned && item.owned) &&
-      !(affordableOnly && (item.owned || item.price > coins)),
+      !(affordableOnly && (item.owned || (item.once?.price ?? item.price) > coins)),
   )
   // 같은 값이면 많이 팔린 순으로
   return list.sort((a, b) => (SORTERS[sort] ?? SORTERS.new)(a, b) || b.sold - a.sold)
@@ -227,11 +253,16 @@ export async function purchaseItems(lines, wallet) {
   const total = cartTotal(lines)
   if (hasServer) return purchaseOnServer(lines, total, wallet)
   await wait()
-  const found = lines.map(({ item, quantity }) => ({ item: CATALOG.find((it) => it.id === item.id), quantity }))
+  const found = lines.map(({ item, quantity }) => ({ item: findShopItem(CATALOG, item.id), quantity }))
   if (found.some(({ item }) => !item)) throw new ShopError('NOT_FOUND')
   if (found.some(({ item }) => !item.snacks && owned.has(item.id))) throw new ShopError('OWNED')
   if (wallet.coins < total) throw new ShopError('NOT_ENOUGH_COINS', { lack: total - wallet.coins })
-  found.filter(({ item }) => !item.snacks).forEach(({ item }) => owned.add(item.id))
+  found.forEach(({ item, quantity }) => {
+    if (item.consumable) {
+      const paper = item.id.slice(0, -ONCE.length)
+      stock.set(paper, (stock.get(paper) ?? 0) + quantity)
+    } else if (!item.snacks) owned.add(item.id)
+  })
   return {
     itemIds: found.map(({ item }) => item.id),
     coins: wallet.coins - total,

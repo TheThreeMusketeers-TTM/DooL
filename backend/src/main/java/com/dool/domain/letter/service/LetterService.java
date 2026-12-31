@@ -12,6 +12,7 @@ import com.dool.domain.notification.entity.NotificationType;
 import com.dool.domain.notification.service.NotificationService;
 import com.dool.domain.shop.entity.Item;
 import com.dool.domain.shop.entity.ItemCategory;
+import com.dool.domain.shop.repository.CoupleConsumableRepository;
 import com.dool.domain.shop.repository.CoupleItemRepository;
 import com.dool.domain.shop.repository.ItemRepository;
 import com.dool.domain.user.entity.User;
@@ -36,6 +37,7 @@ public class LetterService {
     private final CoupleRepository coupleRepository;
     private final ItemRepository itemRepository;
     private final CoupleItemRepository coupleItemRepository;
+    private final CoupleConsumableRepository consumableRepository;
     private final NotificationService notificationService;
     private final Clock clock;
 
@@ -103,8 +105,18 @@ public class LetterService {
                 .filter(item -> item.getCategory() == ItemCategory.LETTER)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ITEM_NOT_FOUND));
         if (!paper.isBasic() && !coupleItemRepository.findItemIdsByCoupleId(couple.getId()).contains(paper.getId())) {
-            throw new BusinessException(ErrorCode.ITEM_NOT_AVAILABLE);
+            useOneTime(couple, code);
         }
         return paper;
+    }
+
+    /** 영구 소장이 아니면 일회용 한 장을 쓴다. 편지를 못 보내면 함께 되돌아간다 */
+    private void useOneTime(Couple couple, String code) {
+        boolean used = itemRepository.findByCode(code + Item.ONE_TIME_SUFFIX)
+                .map(once -> consumableRepository.useOne(couple.getId(), once.getId()) == 1)
+                .orElse(false);
+        if (!used) {
+            throw new BusinessException(ErrorCode.ITEM_NOT_AVAILABLE);
+        }
     }
 }
