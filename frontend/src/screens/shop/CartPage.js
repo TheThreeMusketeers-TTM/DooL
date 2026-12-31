@@ -106,7 +106,7 @@ export default function CartPage({ lines, boughtItems, coins, snacks, buying, on
                   </View>
                   <Price price={item.price * quantity} size={15} />
                   <View style={styles.quantity}>
-                    {item.snacks ? (
+                    {item.snacks || item.consumable ? (
                       <Stepper value={quantity} onChange={(next) => onQuantity(item.id, next)} disabled={buying} />
                     ) : (
                       <Text style={styles.onlyOne}>수량 1개 · 한 번 사면 계속 써요</Text>

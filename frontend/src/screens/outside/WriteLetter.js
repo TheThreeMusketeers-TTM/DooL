@@ -136,7 +136,8 @@ function WriteForm({ partner, onClose }) {
     // 못 받아 와도 기본 편지지로는 쓸 수 있다
     fetchShopItems(today)
       .then((items) => {
-        const owned = items.filter((it) => it.tab === 'letter' && it.owned)
+        // 영구 소장한 것과 일회용이 남은 것
+        const owned = items.filter((it) => it.tab === 'letter' && (it.owned || it.count > 0))
         if (current && owned.length) setPapers(owned.sort((a, b) => a.price - b.price))
       })
       .catch(() => {})
@@ -161,9 +162,10 @@ function WriteForm({ partner, onClose }) {
       await sendLetter({ title: title.trim(), content: content.trim(), paper, deliverOn: scheduled ? deliverOn : null })
       showDialog('편지를 보냈어요', scheduled ? `${monthDay(deliverOn)}에 도착해요` : `${partner.name}의 우체통에 넣었어요`)
       onClose()
-    } catch {
+    } catch (e) {
       setSending(false)
-      showDialog('보내지 못했어요', '잠시 뒤에 다시 해 주세요')
+      // 상대가 마지막 일회용 편지지를 먼저 썼을 수 있다
+      showDialog('보내지 못했어요', e?.code === 'ITEM_NOT_AVAILABLE' ? '남은 편지지가 없어요. 다른 편지지를 골라 주세요' : '잠시 뒤에 다시 해 주세요')
     }
   }
 
@@ -193,6 +195,7 @@ function WriteForm({ partner, onClose }) {
               <Pressable key={it.id} onPress={() => setPaper(it.id)} style={[styles.paper, paper === it.id && styles.paperOn]} accessibilityRole="button" accessibilityState={{ selected: paper === it.id }}>
                 <PixelIcon name={`mailOpen_${paperKey(it.id)}`} width={35} />
                 <Text style={styles.paperName}>{it.name}</Text>
+                {it.count > 0 && !it.owned && <Text style={styles.paperCount}>남은 {it.count}장</Text>}
               </Pressable>
             ))}
           </View>
@@ -244,6 +247,7 @@ const styles = StyleSheet.create({
   paper: { alignItems: 'center', gap: 5, minWidth: 92, paddingVertical: 9, paddingHorizontal: 10, borderRadius: 12, borderWidth: 2, borderColor: 'transparent', backgroundColor: '#F7F6FB' },
   paperOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
   paperName: { fontSize: 11, color: colors.text2 },
+  paperCount: { marginTop: -3, fontSize: 10, color: colors.muted },
   when: { flexDirection: 'row', padding: 4, borderRadius: 12, backgroundColor: colors.lineSoft },
   option: { flex: 1, alignItems: 'center', paddingVertical: 9, borderRadius: 9 },
   optionOn: { backgroundColor: colors.white },

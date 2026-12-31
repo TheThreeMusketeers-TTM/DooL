@@ -84,6 +84,18 @@ public class Item {
         return new Item(code, category, subCategory, name, price, snacks, spriteKey, saleStartDate);
     }
 
+    /** 일회용 편지지의 code는 영구 소장 편지지 code 뒤에 이것을 붙인다 */
+    public static final String ONE_TIME_SUFFIX = "-once";
+
+    public boolean isOneTime() {
+        return category == ItemCategory.LETTER && code.endsWith(ONE_TIME_SUFFIX);
+    }
+
+    /** 여러 번, 여러 개 살 수 있는 상품 */
+    public boolean isStackable() {
+        return category == ItemCategory.SNACK || isOneTime();
+    }
+
     /** 기본 아이템 (가격 0, 간식 제외). 모든 커플이 처음부터 가진다 */
     public boolean isBasic() {
         return price == 0 && category != ItemCategory.SNACK;

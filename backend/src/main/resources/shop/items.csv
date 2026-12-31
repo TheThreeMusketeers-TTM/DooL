@@ -42,3 +42,5 @@ snack-12,SNACK,,290,12,2026-12-10,,간식 12개
 letter-basic,LETTER,,0,0,2026-11-01,letter/BASIC,기본 편지지
 letter-heart,LETTER,,100,0,2026-12-14,letter/HEART,하트 편지지
 letter-snow,LETTER,,120,0,2026-12-16,letter/SNOW,눈 오는 날 편지지
+letter-heart-once,LETTER,,20,0,2026-12-14,,하트 편지지 (일회용)
+letter-snow-once,LETTER,,25,0,2026-12-16,,눈 오는 날 편지지 (일회용)
