@@ -26,6 +26,22 @@ export function groupClips(clips, ring, room) {
   return groups.map((group) => ({ minute: middle(group), clips: group.clips }))
 }
 
+/**
+ * 클립을 찍은 순서 그대로 동그라미별로 나눈다. 자정 앞뒤가 묶인 동그라미는 하루의 처음과 끝으로 떨어져 있어 둘로 나뉜다.
+ * @param {{ id: number }[]} clips 찍은 순서대로
+ * @param {{ id: number }[][]} groups 동그라미마다 든 클립
+ * @returns {object[][]}
+ */
+export function splitByGroup(clips, groups) {
+  const groupOf = (clip) => groups.findIndex((group) => group.some(({ id }) => id === clip.id))
+  const parts = []
+  clips.forEach((clip, i) => {
+    if (i > 0 && groupOf(clip) === groupOf(clips[i - 1])) parts.at(-1).push(clip)
+    else parts.push([clip])
+  })
+  return parts
+}
+
 // 두 시각 사이가 몇 분인지 (자정을 넘어 가까운 쪽으로)
 export function minutesApart(a, b) {
   const gap = Math.abs(a - b)
