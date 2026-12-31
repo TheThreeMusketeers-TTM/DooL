@@ -6,17 +6,21 @@ import { PixelPet } from '../../components/pixel'
 import { colors } from '../../theme/colors.js'
 import { MYPAGE_COLORS } from './mypageMock.js'
 import {
+  buildPetAlbumEntries,
   daysBetweenDates,
   formatAlbumDateFull,
   formatAlbumDateShort,
   getPetStageMeta,
+  getPetStatusMeta,
   summarizePetAlbum,
+  summarizePetCollection,
 } from './petAlbumData.js'
 
 /**
- * 1년 서재 — 펫 성장 앨범 화면 (DL-80, 5-2-3).
- * - 경험치에 따라 달라지는 5단계 성장(알 → 아기 → 어린이 → 청소년 → 성체)의
- *   도달 날짜와 각 단계별 펫 모습을 앨범 카드로 모아본다.
+ * 1년 서재 — 다중 펫 성장 앨범 화면 (DL-80, DL-108).
+ * - 1단계(목록): 처음 만난 순서(1호 → 2호 → ... → 현재 펫)로 모든 펫 카드를 한눈에 보여주고
+ *   상태 배지(키우는 중 / 함께 사는 중 / 독립)를 함께 표시한다.
+ * - 2단계(상세): 펫 카드를 선택하면 해당 펫의 알 → 아기 → 어린이 → 청소년 → 성체 5단계 성장 앨범으로 진입한다.
  */
 export default function PetGrowthAlbumModal({
   visible,
@@ -27,20 +31,30 @@ export default function PetGrowthAlbumModal({
   onClose,
 }) {
   const insets = useSafeAreaInsets()
+  const [selectedPetId, setSelectedPetId] = useState(null)
   const [selectedLevel, setSelectedLevel] = useState(null)
 
   useEffect(() => {
     if (!visible) {
+      setSelectedPetId(null)
       setSelectedLevel(null)
     }
   }, [visible])
 
-  const stages = album?.stages ?? []
-  const petKind = album?.petKind ?? 'HAM'
-  const petName = album?.petName ?? '우리 펫'
+  const petEntries = useMemo(() => buildPetAlbumEntries(album), [album])
+  const collection = useMemo(() => summarizePetCollection(petEntries), [petEntries])
 
-  const summary = useMemo(() => summarizePetAlbum(album), [album])
-  const currentStage = getPetStageMeta(summary.currentLevel)
+  const activePet = useMemo(
+    () => (selectedPetId ? petEntries.find((entry) => entry.id === selectedPetId) ?? null : null),
+    [petEntries, selectedPetId],
+  )
+
+  const stages = activePet?.stages ?? []
+  const petKind = activePet?.petKind ?? 'HAM'
+  const petName = activePet?.petName ?? '우리 펫'
+  const activeStatusMeta = activePet ? getPetStatusMeta(activePet.status) : null
+  const activeSummary = useMemo(() => (activePet ? summarizePetAlbum(activePet) : null), [activePet])
+  const currentStage = getPetStageMeta(activeSummary?.currentLevel ?? 1)
 
   const selectedIndex = useMemo(
     () => (selectedLevel != null ? stages.findIndex((s) => s.level === selectedLevel) : -1),
@@ -54,9 +68,18 @@ export default function PetGrowthAlbumModal({
       ? daysBetweenDates(selectedPrevDate, selectedItem.reachedDate)
       : null
 
+  const handleBackFromDetail = () => {
+    setSelectedLevel(null)
+    setSelectedPetId(null)
+  }
+
   const handleRequestClose = () => {
     if (selectedItem) {
       setSelectedLevel(null)
+      return
+    }
+    if (activePet) {
+      handleBackFromDetail()
       return
     }
     onClose?.()
@@ -67,6 +90,11 @@ export default function PetGrowthAlbumModal({
     const nextIdx = selectedIndex + delta
     if (nextIdx < 0 || nextIdx >= stages.length) return
     setSelectedLevel(stages[nextIdx].level)
+  }
+
+  const handleSelectPet = (entry) => {
+    setSelectedLevel(null)
+    setSelectedPetId(entry.id)
   }
 
   return (
@@ -80,28 +108,48 @@ export default function PetGrowthAlbumModal({
         {/* 상단 헤더 */}
         <View style={styles.header}>
           <Pressable
-            onPress={onClose}
+            onPress={activePet ? handleBackFromDetail : onClose}
             hitSlop={10}
             style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}
             accessibilityRole="button"
-            accessibilityLabel="뒤로 가기"
+            accessibilityLabel={activePet ? '펫 목록으로 돌아가기' : '뒤로 가기'}
           >
             <Text style={styles.backText}>‹</Text>
           </Pressable>
-          <View style={styles.headerCenter}>
-            <Text style={styles.headerTitle}>펫 성장 앨범</Text>
-            <Text style={styles.headerSub}>1년 서재 · {petName}의 성장 기록</Text>
-          </View>
-          <View
-            style={[
-              styles.stagePill,
-              { backgroundColor: currentStage.bg, borderColor: currentStage.border },
-            ]}
-          >
-            <Text style={[styles.stagePillText, { color: currentStage.accent }]}>
-              Lv.{currentStage.level} {currentStage.label}
-            </Text>
-          </View>
+
+          {activePet ? (
+            <>
+              <View style={styles.headerCenter}>
+                <Text style={styles.headerTitle} numberOfLines={1}>
+                  {activePet.order}호 · {petName}
+                </Text>
+                <Text style={styles.headerSub}>펫 성장 앨범 · Lv.{currentStage.level} {currentStage.label}</Text>
+              </View>
+              <View
+                style={[
+                  styles.stagePill,
+                  {
+                    backgroundColor: activeStatusMeta.bg,
+                    borderColor: activeStatusMeta.border,
+                  },
+                ]}
+              >
+                <Text style={[styles.stagePillText, { color: activeStatusMeta.textColor }]}>
+                  {activeStatusMeta.label}
+                </Text>
+              </View>
+            </>
+          ) : (
+            <>
+              <View style={styles.headerCenter}>
+                <Text style={styles.headerTitle}>펫 성장 앨범</Text>
+                <Text style={styles.headerSub}>1년 서재 · 함께한 펫 기록</Text>
+              </View>
+              <View style={styles.countPill}>
+                <Text style={styles.countPillText}>총 {collection.totalCount}마리</Text>
+              </View>
+            </>
+          )}
         </View>
 
         <ScrollView
@@ -118,6 +166,7 @@ export default function PetGrowthAlbumModal({
               <Text style={styles.stateText}>펫 성장 기록을 불러오는 중...</Text>
             </View>
           ) : null}
+
           {error ? (
             <View style={styles.stateCard}>
               <Text style={styles.stateText}>{error}</Text>
@@ -132,174 +181,360 @@ export default function PetGrowthAlbumModal({
               ) : null}
             </View>
           ) : null}
-          {/* 성장 요약 헤더 카드 */}
-          <View style={styles.summaryCard}>
-            <View style={styles.summaryTopRow}>
-              <View style={styles.summaryTextWrap}>
-                <Text style={styles.summaryPetTitle}>{petName}의 성장 여정</Text>
-                <Text style={styles.summarySub}>
-                  {summary.firstMetDate
-                    ? `${formatAlbumDateFull(summary.firstMetDate)} 처음 만남`
-                    : '아직 첫 만남 전이에요'}
-                </Text>
-              </View>
-              <Text style={styles.summaryCountText}>
-                {summary.reachedCount} / {summary.totalStages} 단계
-              </Text>
-            </View>
 
-            <View style={styles.progressTrack}>
-              <View style={[styles.progressFill, { width: `${summary.percent}%` }]} />
-            </View>
+          {/* ---------------- View 1: 펫 카드 목록 ---------------- */}
+          {!activePet ? (
+            <>
+              {petEntries.length > 0 ? (
+                <View style={styles.summaryCard}>
+                  <View style={styles.summaryTopRow}>
+                    <View style={styles.summaryTextWrap}>
+                      <Text style={styles.summaryPetTitle}>우리의 펫 가족</Text>
+                      <Text style={styles.summarySub}>
+                        {collection.firstPetMetDate
+                          ? `${formatAlbumDateFull(collection.firstPetMetDate)}부터 함께한 기록`
+                          : '처음 만난 순서대로 쌓이는 펫 앨범'}
+                      </Text>
+                    </View>
+                    <Text style={styles.summaryCountText}>{collection.totalCount}마리</Text>
+                  </View>
 
-            {/* 5단계 미니 타임라인 한 줄 */}
-            <View style={styles.miniTimelineRow}>
-              {stages.map((item) => {
-                const meta = getPetStageMeta(item.level)
-                const reached = Boolean(item.reachedDate)
-                return (
-                  <Pressable
-                    key={`mini-${item.level}`}
-                    onPress={() => setSelectedLevel(item.level)}
-                    style={({ pressed }) => [styles.miniTimelineItem, pressed && styles.pressed]}
-                  >
+                  <View style={styles.statusSummaryRow}>
                     <View
                       style={[
-                        styles.miniDot,
-                        reached
-                          ? { backgroundColor: meta.accent, borderColor: meta.border }
-                          : styles.miniDotLocked,
-                      ]}
-                    />
-                    <Text
-                      style={[
-                        styles.miniLabel,
-                        reached ? { color: colors.text } : styles.miniLabelLocked,
+                        styles.statusSummaryChip,
+                        {
+                          backgroundColor: getPetStatusMeta('GROWING').bg,
+                          borderColor: getPetStatusMeta('GROWING').border,
+                        },
                       ]}
                     >
-                      {meta.label}
-                    </Text>
-                    <Text style={styles.miniDate}>
-                      {reached ? formatAlbumDateShort(item.reachedDate) : '-'}
-                    </Text>
-                  </Pressable>
-                )
-              })}
-            </View>
-          </View>
-
-          {/* 5단계 성장 앨범 카드 그리드 (2열 폴라로이드) */}
-          <View style={styles.section}>
-            <View style={styles.sectionHeaderRow}>
-              <Text style={styles.sectionTitle}>단계별 성장 앨범</Text>
-              <Text style={styles.sectionSub}>알 → 아기 → 어린이 → 청소년 → 성체</Text>
-            </View>
-
-            {stages.length === 0 ? (
-              <View style={styles.emptyCard}>
-                <View style={styles.emptyPetBox}>
-                  <PixelPet pet={petKind} level={1} scale={3} />
-                </View>
-                <Text style={styles.emptyTitle}>아직 기록된 성장 앨범이 없어요</Text>
-                <Text style={styles.emptySub}>
-                  펫이 다음 단계로 자랄 때마다{'\n'}
-                  성장 날짜와 모습이 이곳에 앨범으로 쌓여요!
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.albumGrid}>
-                {stages.map((item, idx) => {
-                  const meta = getPetStageMeta(item.level)
-                  const reached = Boolean(item.reachedDate)
-                  const prevDate = idx > 0 ? stages[idx - 1]?.reachedDate : null
-                  const diffDays = reached && prevDate ? daysBetweenDates(prevDate, item.reachedDate) : null
-
-                  return (
-                    <Pressable
-                      key={`card-${item.level}`}
-                      onPress={() => setSelectedLevel(item.level)}
-                      style={({ pressed }) => [
-                        styles.polaroidCard,
-                        !reached && styles.polaroidCardLocked,
-                        pressed && styles.pressed,
-                      ]}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Lv.${item.level} ${meta.label} ${reached ? `${formatAlbumDateFull(item.reachedDate)} 도달` : '성장 중'}`}
-                    >
-                      {/* 카드 상단: 레벨 태그 + 도달 날짜 */}
-                      <View style={styles.polaroidTopRow}>
-                        <View
-                          style={[
-                            styles.levelBadge,
-                            reached
-                              ? { backgroundColor: meta.bg, borderColor: meta.border }
-                              : styles.levelBadgeLocked,
-                          ]}
-                        >
-                          <Text
-                            style={[
-                              styles.levelBadgeText,
-                              reached ? { color: meta.accent } : styles.lockedText,
-                            ]}
-                          >
-                            Lv.{item.level} {meta.label}
-                          </Text>
-                        </View>
-                        <Text style={[styles.cardDateText, !reached && styles.lockedText]}>
-                          {reached ? formatAlbumDateShort(item.reachedDate) : '성장 중'}
-                        </Text>
-                      </View>
-
-                      {/* 폴라로이드 펫 모습 창 */}
-                      <View
+                      <Text
                         style={[
-                          styles.polaroidPhotoBox,
-                          reached
-                            ? { backgroundColor: meta.bg, borderColor: meta.border }
-                            : styles.polaroidPhotoBoxLocked,
+                          styles.statusSummaryChipText,
+                          { color: getPetStatusMeta('GROWING').textColor },
                         ]}
                       >
-                        {reached ? (
-                          <PixelPet
-                            pet={petKind}
-                            level={item.level}
-                            accessory={item.level > 1 ? item.accessory : null}
-                            scale={3}
-                          />
-                        ) : (
-                          <View style={styles.lockedSilhouette}>
-                            <Text style={styles.lockedQuestion}>?</Text>
+                        키우는 중 {collection.growingCount}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.statusSummaryChip,
+                        {
+                          backgroundColor: getPetStatusMeta('IN_ROOM').bg,
+                          borderColor: getPetStatusMeta('IN_ROOM').border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.statusSummaryChipText,
+                          { color: getPetStatusMeta('IN_ROOM').textColor },
+                        ]}
+                      >
+                        함께 사는 중 {collection.inRoomCount}
+                      </Text>
+                    </View>
+                    <View
+                      style={[
+                        styles.statusSummaryChip,
+                        {
+                          backgroundColor: getPetStatusMeta('INDEPENDENT').bg,
+                          borderColor: getPetStatusMeta('INDEPENDENT').border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.statusSummaryChipText,
+                          { color: getPetStatusMeta('INDEPENDENT').textColor },
+                        ]}
+                      >
+                        독립 {collection.independentCount}
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              ) : null}
+
+              <View style={styles.section}>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={styles.sectionTitle}>펫 앨범 목록</Text>
+                  <Text style={styles.sectionSub}>처음 만난 순서 (1호 → 현재)</Text>
+                </View>
+
+                {petEntries.length === 0 && !loading ? (
+                  <View style={styles.emptyCard}>
+                    <View style={styles.emptyPetBox}>
+                      <PixelPet pet="HAM" level={1} scale={3} />
+                    </View>
+                    <Text style={styles.emptyTitle}>아직 기록된 펫 앨범이 없어요</Text>
+                    <Text style={styles.emptySub}>
+                      우리 방에 알이 도착하고 자랄 때마다{'\n'}
+                      펫별 성장 앨범이 순서대로 쌓여요!
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={styles.albumGrid}>
+                    {petEntries.map((entry) => {
+                      const statusMeta = getPetStatusMeta(entry.status)
+                      const stageMeta = getPetStageMeta(entry.currentLevel)
+                      return (
+                        <Pressable
+                          key={entry.id}
+                          onPress={() => handleSelectPet(entry)}
+                          style={({ pressed }) => [
+                            styles.petListCard,
+                            entry.isCurrent && styles.petListCardCurrent,
+                            pressed && styles.pressed,
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${entry.order}호 ${entry.petName}, ${statusMeta.label}, Lv.${entry.currentLevel} ${stageMeta.label}`}
+                        >
+                          {/* 카드 상단: N호 번호 + 상태 배지 */}
+                          <View style={styles.polaroidTopRow}>
+                            <View style={styles.orderBadge}>
+                              <Text style={styles.orderBadgeText}>{entry.order}호</Text>
+                            </View>
+                            <View
+                              style={[
+                                styles.statusBadge,
+                                {
+                                  backgroundColor: statusMeta.bg,
+                                  borderColor: statusMeta.border,
+                                },
+                              ]}
+                            >
+                              <Text style={[styles.statusBadgeText, { color: statusMeta.textColor }]}>
+                                {statusMeta.label}
+                              </Text>
+                            </View>
                           </View>
-                        )}
-                      </View>
 
-                      {/* 도달 날짜 / 소요 일수 */}
-                      <Text style={[styles.fullDateLabel, !reached && styles.lockedText]}>
-                        {reached ? formatAlbumDateFull(item.reachedDate) : '아직 미도달'}
-                      </Text>
-                      <Text style={styles.diffCaption} numberOfLines={1}>
-                        {!reached
-                          ? '다음 성장을 기다리는 중'
-                          : item.level === 1
-                            ? '처음 만난 날'
-                            : diffDays != null
-                              ? `${diffDays}일 만에 성장`
-                              : item.note}
-                      </Text>
-                    </Pressable>
-                  )
-                })}
+                          {/* 픽셀 펫 대표 모습 */}
+                          <View
+                            style={[
+                              styles.polaroidPhotoBox,
+                              {
+                                backgroundColor: stageMeta.bg,
+                                borderColor: stageMeta.border,
+                              },
+                            ]}
+                          >
+                            <PixelPet
+                              pet={entry.petKind}
+                              level={entry.currentLevel}
+                              accessory={entry.currentLevel > 1 ? entry.latestAccessory : null}
+                              scale={3}
+                            />
+                          </View>
+
+                          {/* 이름 · 첫 만남 날짜 · 성장 단계 요약 */}
+                          <View style={styles.petCardTextWrap}>
+                            <Text style={styles.petCardName} numberOfLines={1}>
+                              {entry.petName}
+                            </Text>
+                            <Text style={styles.petCardMeta} numberOfLines={1}>
+                              {entry.firstMetDate
+                                ? `${formatAlbumDateFull(entry.firstMetDate)} ~`
+                                : '첫 만남 기록'}
+                            </Text>
+                            <View style={styles.petCardBottomRow}>
+                              <Text style={[styles.petCardStage, { color: stageMeta.accent }]}>
+                                Lv.{stageMeta.level} {stageMeta.label}
+                              </Text>
+                              <Text style={styles.petCardProgress}>
+                                {entry.reachedCount}/{entry.totalStages}단계 ›
+                              </Text>
+                            </View>
+                          </View>
+                        </Pressable>
+                      )
+                    })}
+                  </View>
+                )}
               </View>
-            )}
-          </View>
 
-          <Text style={styles.footerHint}>
-            성장 카드를 누르면 그 단계의 {petName} 모습을 크게 볼 수 있어요
-          </Text>
+              {petEntries.length > 0 ? (
+                <Text style={styles.footerHint}>
+                  펫 카드를 누르면 알부터 성체까지 5단계 성장 기록을 볼 수 있어요
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            /* ---------------- View 2: 선택한 펫의 5단계 성장 앨범 상세 ---------------- */
+            <>
+              {/* 성장 요약 헤더 카드 */}
+              <View style={styles.summaryCard}>
+                <View style={styles.summaryTopRow}>
+                  <View style={styles.summaryTextWrap}>
+                    <Text style={styles.summaryPetTitle}>{petName}의 성장 여정</Text>
+                    <Text style={styles.summarySub}>
+                      {activeSummary?.firstMetDate
+                        ? `${formatAlbumDateFull(activeSummary.firstMetDate)} 처음 만남`
+                        : '아직 첫 만남 전이에요'}
+                    </Text>
+                  </View>
+                  <Text style={styles.summaryCountText}>
+                    {activeSummary?.reachedCount ?? 0} / {activeSummary?.totalStages ?? 5} 단계
+                  </Text>
+                </View>
+
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressFill, { width: `${activeSummary?.percent ?? 0}%` }]} />
+                </View>
+
+                {/* 5단계 미니 타임라인 한 줄 */}
+                <View style={styles.miniTimelineRow}>
+                  {stages.map((item) => {
+                    const meta = getPetStageMeta(item.level)
+                    const reached = Boolean(item.reachedDate)
+                    return (
+                      <Pressable
+                        key={`mini-${item.level}`}
+                        onPress={() => setSelectedLevel(item.level)}
+                        style={({ pressed }) => [styles.miniTimelineItem, pressed && styles.pressed]}
+                      >
+                        <View
+                          style={[
+                            styles.miniDot,
+                            reached
+                              ? { backgroundColor: meta.accent, borderColor: meta.border }
+                              : styles.miniDotLocked,
+                          ]}
+                        />
+                        <Text
+                          style={[
+                            styles.miniLabel,
+                            reached ? { color: colors.text } : styles.miniLabelLocked,
+                          ]}
+                        >
+                          {meta.label}
+                        </Text>
+                        <Text style={styles.miniDate}>
+                          {reached ? formatAlbumDateShort(item.reachedDate) : '-'}
+                        </Text>
+                      </Pressable>
+                    )
+                  })}
+                </View>
+              </View>
+
+              {/* 5단계 성장 앨범 카드 그리드 (2열 폴라로이드) */}
+              <View style={styles.section}>
+                <View style={styles.sectionHeaderRow}>
+                  <Text style={styles.sectionTitle}>단계별 성장 앨범</Text>
+                  <Text style={styles.sectionSub}>알 → 아기 → 어린이 → 청소년 → 성체</Text>
+                </View>
+
+                {stages.length === 0 ? (
+                  <View style={styles.emptyCard}>
+                    <View style={styles.emptyPetBox}>
+                      <PixelPet pet={petKind} level={1} scale={3} />
+                    </View>
+                    <Text style={styles.emptyTitle}>아직 기록된 성장 앨범이 없어요</Text>
+                    <Text style={styles.emptySub}>
+                      펫이 다음 단계로 자랄 때마다{'\n'}
+                      성장 날짜와 모습이 이곳에 앨범으로 쌓여요!
+                    </Text>
+                  </View>
+                ) : (
+                  <View style={styles.albumGrid}>
+                    {stages.map((item, idx) => {
+                      const meta = getPetStageMeta(item.level)
+                      const reached = Boolean(item.reachedDate)
+                      const prevDate = idx > 0 ? stages[idx - 1]?.reachedDate : null
+                      const diffDays = reached && prevDate ? daysBetweenDates(prevDate, item.reachedDate) : null
+
+                      return (
+                        <Pressable
+                          key={`card-${item.level}`}
+                          onPress={() => setSelectedLevel(item.level)}
+                          style={({ pressed }) => [
+                            styles.polaroidCard,
+                            !reached && styles.polaroidCardLocked,
+                            pressed && styles.pressed,
+                          ]}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Lv.${item.level} ${meta.label} ${reached ? `${formatAlbumDateFull(item.reachedDate)} 도달` : '성장 중'}`}
+                        >
+                          {/* 카드 상단: 레벨 태그 + 도달 날짜 */}
+                          <View style={styles.polaroidTopRow}>
+                            <View
+                              style={[
+                                styles.levelBadge,
+                                reached
+                                  ? { backgroundColor: meta.bg, borderColor: meta.border }
+                                  : styles.levelBadgeLocked,
+                              ]}
+                            >
+                              <Text
+                                style={[
+                                  styles.levelBadgeText,
+                                  reached ? { color: meta.accent } : styles.lockedText,
+                                ]}
+                              >
+                                Lv.{item.level} {meta.label}
+                              </Text>
+                            </View>
+                            <Text style={[styles.cardDateText, !reached && styles.lockedText]}>
+                              {reached ? formatAlbumDateShort(item.reachedDate) : '성장 중'}
+                            </Text>
+                          </View>
+
+                          {/* 폴라로이드 펫 모습 창 */}
+                          <View
+                            style={[
+                              styles.polaroidPhotoBox,
+                              reached
+                                ? { backgroundColor: meta.bg, borderColor: meta.border }
+                                : styles.polaroidPhotoBoxLocked,
+                            ]}
+                          >
+                            {reached ? (
+                              <PixelPet
+                                pet={petKind}
+                                level={item.level}
+                                accessory={item.level > 1 ? item.accessory : null}
+                                scale={3}
+                              />
+                            ) : (
+                              <View style={styles.lockedSilhouette}>
+                                <Text style={styles.lockedQuestion}>?</Text>
+                              </View>
+                            )}
+                          </View>
+
+                          {/* 도달 날짜 / 소요 일수 */}
+                          <Text style={[styles.fullDateLabel, !reached && styles.lockedText]}>
+                            {reached ? formatAlbumDateFull(item.reachedDate) : '아직 미도달'}
+                          </Text>
+                          <Text style={styles.diffCaption} numberOfLines={1}>
+                            {!reached
+                              ? '다음 성장을 기다리는 중'
+                              : item.level === 1
+                                ? '처음 만난 날'
+                                : diffDays != null
+                                  ? `${diffDays}일 만에 성장`
+                                  : item.note}
+                          </Text>
+                        </Pressable>
+                      )
+                    })}
+                  </View>
+                )}
+              </View>
+
+              <Text style={styles.footerHint}>
+                성장 카드를 누르면 그 단계의 {petName} 모습을 크게 볼 수 있어요
+              </Text>
+            </>
+          )}
         </ScrollView>
 
         {/* 단계별 성장 앨범 카드 확대 바텀시트 */}
-        {selectedItem && selectedMeta ? (
+        {activePet && selectedItem && selectedMeta ? (
           <View style={styles.detailOverlay}>
             <Pressable
               style={styles.fullFill}
@@ -483,7 +718,9 @@ const styles = StyleSheet.create({
     lineHeight: 24,
   },
   headerCenter: {
+    flex: 1,
     alignItems: 'center',
+    paddingHorizontal: 8,
     gap: 2,
   },
   headerTitle: {
@@ -493,6 +730,18 @@ const styles = StyleSheet.create({
   headerSub: {
     fontSize: 10,
     color: MYPAGE_COLORS.textMuted,
+  },
+  countPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: MYPAGE_COLORS.primarySoft,
+    borderWidth: 1,
+    borderColor: MYPAGE_COLORS.primaryBorder,
+  },
+  countPillText: {
+    fontSize: 10,
+    color: MYPAGE_COLORS.primaryDark,
   },
   stagePill: {
     paddingHorizontal: 9,
@@ -539,6 +788,20 @@ const styles = StyleSheet.create({
   summaryCountText: {
     fontSize: 13,
     color: MYPAGE_COLORS.primaryDark,
+  },
+  statusSummaryRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  statusSummaryChip: {
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  statusSummaryChipText: {
+    fontSize: 10,
   },
   progressTrack: {
     height: 7,
@@ -602,6 +865,63 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 10,
+  },
+  petListCard: {
+    width: '48.4%',
+    backgroundColor: colors.white,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: MYPAGE_COLORS.border,
+    padding: 10,
+    gap: 8,
+  },
+  petListCardCurrent: {
+    borderColor: MYPAGE_COLORS.primaryBorder,
+  },
+  orderBadge: {
+    paddingHorizontal: 6.5,
+    paddingVertical: 2.5,
+    borderRadius: 6,
+    backgroundColor: MYPAGE_COLORS.bg,
+    borderWidth: 1,
+    borderColor: MYPAGE_COLORS.border,
+  },
+  orderBadgeText: {
+    fontSize: 9.5,
+    color: colors.text2,
+  },
+  statusBadge: {
+    paddingHorizontal: 6.5,
+    paddingVertical: 2.5,
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  statusBadgeText: {
+    fontSize: 9,
+  },
+  petCardTextWrap: {
+    gap: 3,
+  },
+  petCardName: {
+    fontSize: 13.5,
+    color: colors.text,
+  },
+  petCardMeta: {
+    fontSize: 9.5,
+    color: MYPAGE_COLORS.textMuted,
+  },
+  petCardBottomRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 2,
+  },
+  petCardStage: {
+    fontSize: 10,
+  },
+  petCardProgress: {
+    fontSize: 9.5,
+    color: MYPAGE_COLORS.textMuted,
   },
   polaroidCard: {
     width: '48.4%',
@@ -811,39 +1131,37 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   detailNote: {
-    fontSize: 12,
-    color: colors.text2,
-    lineHeight: 18,
-    paddingTop: 6,
+    marginTop: 2,
+    paddingTop: 8,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: MYPAGE_COLORS.border,
+    fontSize: 11.5,
+    color: colors.text2,
+    lineHeight: 17,
   },
   detailNavRow: {
     flexDirection: 'row',
-    gap: 10,
+    gap: 8,
   },
   navBtn: {
     flex: 1,
-    paddingVertical: 11,
+    height: 42,
     borderRadius: 12,
     backgroundColor: colors.white,
     borderWidth: 1,
-    borderColor: MYPAGE_COLORS.primaryBorder,
+    borderColor: MYPAGE_COLORS.border,
     alignItems: 'center',
+    justifyContent: 'center',
   },
   navBtnDisabled: {
-    borderColor: MYPAGE_COLORS.border,
-    backgroundColor: '#F3F1EC',
+    opacity: 0.4,
   },
   navBtnText: {
-    fontSize: 12.5,
-    color: MYPAGE_COLORS.primaryDark,
+    fontSize: 12,
+    color: colors.text,
   },
   navBtnTextDisabled: {
-    color: colors.faint,
-  },
-  pressed: {
-    opacity: 0.78,
+    color: MYPAGE_COLORS.textMuted,
   },
   stateCard: {
     backgroundColor: colors.white,
@@ -851,22 +1169,26 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: MYPAGE_COLORS.border,
     padding: 14,
+    flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    justifyContent: 'center',
+    gap: 10,
   },
   stateText: {
-    fontSize: 12,
+    fontSize: 11.5,
     color: MYPAGE_COLORS.textMuted,
-    textAlign: 'center',
   },
   stateRetryBtn: {
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
     backgroundColor: MYPAGE_COLORS.primary,
   },
   stateRetryText: {
-    fontSize: 11.5,
+    fontSize: 11,
     color: colors.white,
+  },
+  pressed: {
+    opacity: 0.78,
   },
 })

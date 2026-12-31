@@ -171,10 +171,15 @@ export default function MyPageScreen({
 
   const mockPetAlbum = useMemo(
     () => createInitialPetAlbum(pet),
-    [pet?.kind, pet?.name, pet?.accessory],
+    [pet?.kind, pet?.name, pet?.accessory, pet?.level],
   )
-  const petAlbum = serverPetAlbum ?? mockPetAlbum
-  const petAlbumSummary = useMemo(() => summarizePetAlbum(petAlbum), [petAlbum])
+  const petAlbum = hasServer ? serverPetAlbum : mockPetAlbum
+  const petAlbumSummary = useMemo(() => summarizePetAlbum(petAlbum ?? mockPetAlbum), [petAlbum, mockPetAlbum])
+  const knownPetCount = serverPetAlbum
+    ? petAlbumSummary.totalPetCount
+    : hasServer
+      ? 1 + (Array.isArray(pet?.companions) ? pet.companions.length : 0)
+      : petAlbumSummary.totalPetCount
 
   const showToast = (message) => {
     setToastMessage(message)
@@ -501,7 +506,9 @@ export default function MyPageScreen({
                 </View>
                 <Text style={styles.libraryTitle}>펫 성장 앨범</Text>
                 <Text style={styles.libraryMeta}>
-                  {pet?.name || '우리 펫'} · {resolvedLibrarySummary.petReachedStages}/{resolvedLibrarySummary.petTotalStages}단계
+                  {knownPetCount > 1
+                    ? `총 ${knownPetCount}마리 · ${pet?.name || '우리 펫'}`
+                    : `${pet?.name || '우리 펫'} · ${resolvedLibrarySummary.petReachedStages}/${resolvedLibrarySummary.petTotalStages}단계`}
                 </Text>
               </Pressable>
             </View>
