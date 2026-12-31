@@ -330,6 +330,7 @@ export function buildAutoAnniversaryEvents(startedOn, rangeStart, rangeEnd, colo
  */
 export function canEditCalendarEvent(event, currentUserId = 'me') {
   if (!event || event.readOnly || event.isAutoAnniversary) return false
+  if (typeof event.editable === 'boolean') return event.editable
   if (event.category === 'PERSONAL' && event.creatorId && event.creatorId !== currentUserId) {
     return false
   }

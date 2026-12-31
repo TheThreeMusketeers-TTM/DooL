@@ -169,8 +169,9 @@ export default function RegionLogsModal({
     try {
       await onPressDelete(targetLog)
       setPendingDeleteLog(null)
-    } catch {
-      showDialog('삭제하지 못했어요', '잠시 후 다시 시도해 주세요.')
+    } catch (e) {
+      setPendingDeleteLog(null)
+      showDialog('삭제하지 못했어요', e?.userMessage || '잠시 후 다시 시도해 주세요.')
     } finally {
       setDeletingId(null)
     }

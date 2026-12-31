@@ -10,6 +10,7 @@ import { useReduceMotion } from '../../utils/useReduceMotion.js'
 import { useWave } from '../../utils/useWave.js'
 import AuthLayout from '../auth/AuthLayout.js'
 import WaveDots from '../splash/WaveDots.js'
+import CancelSignup, { useCancelSignup } from './CancelSignup.js'
 import InviteCode, { shareCode } from './InviteCode.js'
 import MiddleGroup from './MiddleGroup.js'
 
@@ -27,23 +28,25 @@ const GROUND = { width: 250, height: 42 } // 바닥 타원
 /**
  * @param {{ code: string, until: number }|null} props.invite 내 코드
  * @param {string|null} props.problem 서버에 연결하지 못했을 때 안내
- * @param {object} [props.look] 내 캐릭터 { parts, colors }. 없으면 서버에서 받는다
- * @param {() => void} props.onBack 커플 연결 화면으로
+ * @param {boolean} props.returning 짝꿍이 탈퇴해서 돌아온 사람인지 (캐릭터가 이미 있다)
+ * @param {() => void} props.onBack 사귄 날짜로
+ * @param {() => void} props.onCanceled 가입을 취소해서 계정을 지웠을 때
+ * @param {() => void} props.onConnected 가입을 취소하려는데 이미 짝꿍과 연결돼 있을 때
  */
-export default function WaitingScreen({ invite, problem, look: given, onBack }) {
-  const [loaded, setLoaded] = useState(null)
-  const look = given ?? loaded
+export default function WaitingScreen({ invite, problem, returning, onBack, onCanceled, onConnected }) {
+  const [look, setLook] = useState(null) // 처음 가입한 사람은 아직 캐릭터가 없어서 기본 캐릭터가 온다
+  const { canceling, askCancel } = useCancelSignup(returning, onCanceled, onConnected)
   const bob = useWave(1800, !useReduceMotion())
-  useHardwareBack(onBack)
+  const back = () => !canceling && onBack()
+  useHardwareBack(back)
 
   useEffect(() => {
-    if (given) return undefined
     let current = true
-    loadMyLook().then((next) => current && setLoaded(next))
+    loadMyLook().then((next) => current && setLook(next))
     return () => {
       current = false
     }
-  }, [given])
+  }, [])
 
   const footer = (
     <View style={styles.footer}>
@@ -60,7 +63,13 @@ export default function WaitingScreen({ invite, problem, look: given, onBack }) 
   )
 
   return (
-    <AuthLayout label="STEP 3 / 3" title="짝꿍을 기다리는 중" oneLineTitle onBack={onBack} footer={footer}>
+    <AuthLayout
+      title="짝꿍을 기다리는 중"
+      oneLineTitle
+      onBack={back}
+      headerRight={<CancelSignup returning={returning} onPress={askCancel} disabled={canceling} />}
+      footer={footer}
+    >
       <View style={styles.status}>
         <WaveDots color={colors.heart} />
         <Text style={styles.statusText}>코드를 넣으면 자동으로 넘어가요</Text>
@@ -113,7 +122,7 @@ const styles = StyleSheet.create({
   egg: { marginBottom: 4 },
   empty: { borderRadius: 30, borderWidth: 2, borderStyle: 'dashed', borderColor: colors.primaryLine, alignItems: 'center', justifyContent: 'center' },
   emptyText: { fontSize: 20, color: colors.primary },
-  footer: { paddingBottom: 18 },
+  footer: { paddingBottom: 8 },
   resend: { height: 52, borderRadius: 26, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white },
   resendText: { fontSize: 15, color: colors.text },
   off: { color: colors.faint },

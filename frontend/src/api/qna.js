@@ -175,11 +175,14 @@ function fakeSave(content) {
   if (content === FAKE_FAIL_TEXT) throw new ApiError('NETWORK')
 }
 
+// 짝꿍이 아직 캐릭터를 만들지 않았으면 닉네임이 null로 온다
+const withPartnerName = (question) => ({ ...question, partner: { ...question.partner, nickname: question.partner.nickname ?? '짝꿍' } })
+
 /** 오늘의 질문. 준비된 질문을 다 썼으면 null */
 async function fetchToday() {
   if (!hasServer) return fakeQnaHome().today
   try {
-    return await request('GET', '/api/qna/today')
+    return withPartnerName(await request('GET', '/api/qna/today'))
   } catch (e) {
     if (e.code === 'NO_QUESTION_LEFT') return null
     throw e
@@ -211,7 +214,8 @@ export async function fetchHistory() {
 }
 
 // 답 상태에 따라 화면에 더 필요한 것(남은 콕 수, 대화)을 붙인다. 못 받아도 답은 보여 줘야 하므로 실패하면 null로 둔다
-async function withExtras(detail) {
+async function withExtras(question) {
+  const detail = withPartnerName(question)
   if (detail.bothAnswered) {
     const ids = [detail.me.answer.id, detail.partner.answer.id]
     const lists = await Promise.all(ids.map((id) => fetchTalk(id).catch(() => null)))

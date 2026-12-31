@@ -1,6 +1,7 @@
 package com.dool.domain.user;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -12,6 +13,7 @@ import com.dool.domain.user.entity.User;
 import com.dool.domain.user.repository.UserRepository;
 import com.dool.global.auth.JwtProvider;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -77,6 +79,20 @@ class UserAgreementApiTest {
         assertThat(saved.getPrivacyAgreedAt()).isEqualTo(T1);
         assertThat(saved.getMarketingAgreedAt()).isNull();
         me(socialUser).andExpect(jsonPath("$.termsAgreed").value(true));
+    }
+
+    @Test
+    void 약관_동의_응답에도_사귄_날이_들어간다() throws Exception {
+        agree(socialUser, true, true, false)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate", nullValue()));
+
+        socialUser.changeStartDate(LocalDate.of(2025, 3, 1));
+        userRepository.saveAndFlush(socialUser);
+
+        agree(socialUser, true, true, false)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.startDate").value("2025-03-01"));
     }
 
     @Test

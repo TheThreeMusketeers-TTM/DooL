@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Animated, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Animated, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Rect } from 'react-native-svg'
 import { Text } from '../../components/AppText.js'
@@ -134,6 +134,9 @@ export default function StampBookModal({
   visitedCount = 0,
   totalCount = 19,
   progressPercent = 0,
+  loading = false,
+  error = null,
+  onRetry,
   selectedRegionCode,
   onSelectRegion,
   onClose,
@@ -272,7 +275,10 @@ export default function StampBookModal({
           {/* 헤더 */}
           <View style={styles.header}>
             <View style={styles.headerTextWrap}>
-              <Text style={styles.title}>지역 스탬프 도감</Text>
+              <View style={styles.titleRow}>
+                <Text style={styles.title}>지역 스탬프 도감</Text>
+                {loading ? <ActivityIndicator size="small" color={TRAVEL_COLORS.primary} /> : null}
+              </View>
               <Text style={styles.subtitle}>
                 {visitedCount} / {totalCount} 획득 · {progressPercent}% 달성
               </Text>
@@ -287,6 +293,21 @@ export default function StampBookModal({
               <Text style={styles.closeBtnText}>✕</Text>
             </Pressable>
           </View>
+
+          {error ? (
+            <View style={styles.errorBanner}>
+              <Text style={styles.errorBannerText}>{error}</Text>
+              {onRetry ? (
+                <Pressable
+                  onPress={onRetry}
+                  style={({ pressed }) => [styles.retryBtn, pressed && styles.pressed]}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.retryBtnText}>다시 시도</Text>
+                </Pressable>
+              ) : null}
+            </View>
+          ) : null}
 
           {/* 달성률 미니 바 */}
           <View style={styles.miniTrack}>
@@ -586,6 +607,39 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 16,
     color: colors.text,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  errorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    backgroundColor: '#FFF5F5',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#F3C7C7',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    marginBottom: 8,
+  },
+  errorBannerText: {
+    flex: 1,
+    fontSize: 11,
+    color: '#A62D2D',
+  },
+  retryBtn: {
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    backgroundColor: TRAVEL_COLORS.primary,
+  },
+  retryBtnText: {
+    fontSize: 10.5,
+    color: colors.white,
   },
   subtitle: {
     fontSize: 11,
