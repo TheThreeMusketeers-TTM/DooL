@@ -28,6 +28,8 @@ const WORKING = {
   SHARING: '공유할 영상을 준비하고 있어요',
 }
 
+const REEL = 9 / 16 // 서버가 만드는 릴스의 가로÷세로. 미리보기도 같은 모양이라 저장될 모습 그대로 보인다
+
 // 밝은 영상 위에서도 글씨가 보이게 위아래를 살짝 어둡게 한다
 function Shade({ bottom }) {
   return (
@@ -52,6 +54,7 @@ function Recap({ clips, names, pulling, onHold }) {
   const [finished, setFinished] = useState(false)
   const [working, setWorking] = useState(null) // 'MAKING' | 'SAVING' | 'SHARING'
   const [notice, setNotice] = useState(null) // { text, failed, settings }
+  const [cardSize, setCardSize] = useState(null) // 자리를 재기 전에는 null
   const job = useRef(null)
 
   useEffect(() => () => job.current?.abort(), [])
@@ -60,6 +63,11 @@ function Recap({ clips, names, pulling, onHold }) {
   const total = clips.reduce((sum, { seconds }) => sum + seconds, 0)
   const passed = clips.slice(0, index).reduce((sum, { seconds }) => sum + seconds, 0) + Math.min(time, clip.seconds)
 
+  // 남은 자리에 들어가는 가장 큰 9:16
+  const fitCard = ({ nativeEvent: { layout } }) => {
+    const width = Math.min(layout.width, layout.height * REEL)
+    setCardSize({ width, height: width / REEL })
+  }
   const jump = (to) => {
     setFinished(false)
     setIndex(to)
@@ -87,39 +95,43 @@ function Recap({ clips, names, pulling, onHold }) {
   const saving = working === 'MAKING' || working === 'SAVING'
   return (
     <View style={styles.main}>
-      <View style={styles.card}>
-        <ClipStage
-          key={take}
-          clips={clips}
-          index={index}
-          paused={finished || working === 'SHARING' || pulling}
-          onHold={onHold}
-          onIndex={setIndex}
-          onTime={setTime}
-          onFinish={() => setFinished(true)}
-        />
-        <Shade />
-        <Shade bottom />
-        <View style={styles.top} pointerEvents="none">
-          <ClipBars clips={clips} index={index} time={finished ? clip.seconds : time} />
-          <View style={styles.who}>
-            <View style={styles.dot} />
-            <Text style={styles.onVideo} numberOfLines={1}>
-              {clip.mine ? names.me : names.partner} · {clipDate(clip)}
-            </Text>
-          </View>
-        </View>
-        <View style={styles.length} pointerEvents="none">
-          <Text style={styles.onVideo}>
-            {clipLength(finished ? total : passed)} / {clipLength(total)}
-          </Text>
-        </View>
-        {finished && (
-          <View style={styles.finished}>
-            <Text style={styles.finishedText}>이번 주를 다 봤어요</Text>
-            <Pressable onPress={() => jump(0)} accessibilityRole="button" style={({ pressed }) => [styles.again, pressed && styles.pressed]}>
-              <Text style={styles.againText}>다시 보기</Text>
-            </Pressable>
+      <View style={styles.preview} onLayout={fitCard}>
+        {cardSize && (
+          <View style={[styles.card, cardSize]}>
+            <ClipStage
+              key={take}
+              clips={clips}
+              index={index}
+              paused={finished || working === 'SHARING' || pulling}
+              onHold={onHold}
+              onIndex={setIndex}
+              onTime={setTime}
+              onFinish={() => setFinished(true)}
+            />
+            <Shade />
+            <Shade bottom />
+            <View style={styles.top} pointerEvents="none">
+              <ClipBars clips={clips} index={index} time={finished ? clip.seconds : time} />
+              <View style={styles.who}>
+                <View style={styles.dot} />
+                <Text style={styles.onVideo} numberOfLines={1}>
+                  {clip.mine ? names.me : names.partner} · {clipDate(clip)}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.length} pointerEvents="none">
+              <Text style={styles.onVideo}>
+                {clipLength(finished ? total : passed)} / {clipLength(total)}
+              </Text>
+            </View>
+            {finished && (
+              <View style={styles.finished}>
+                <Text style={styles.finishedText}>이번 주를 다 봤어요</Text>
+                <Pressable onPress={() => jump(0)} accessibilityRole="button" style={({ pressed }) => [styles.again, pressed && styles.pressed]}>
+                  <Text style={styles.againText}>다시 보기</Text>
+                </Pressable>
+              </View>
+            )}
           </View>
         )}
       </View>
@@ -216,7 +228,8 @@ const styles = StyleSheet.create({
   back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   title: { fontSize: 12, color: colors.text },
   main: { flex: 1, paddingTop: 4, paddingHorizontal: 24, paddingBottom: 18 },
-  card: { flex: 1, borderRadius: 24, overflow: 'hidden', backgroundColor: colors.text },
+  preview: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  card: { borderRadius: 24, overflow: 'hidden', backgroundColor: colors.text },
   shade: { position: 'absolute', left: 0, right: 0 },
   shadeTop: { top: 0, height: 80 },
   shadeBottom: { bottom: 0, height: 56 },
