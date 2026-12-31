@@ -10,7 +10,7 @@ import ClipPlayer from './ClipPlayer.js'
 import RecordClip from './RecordClip.js'
 import WeekCard from './WeekCard.js'
 import WeeklyRecap from './WeeklyRecap.js'
-import { DAY_MINUTES, splitByGroup } from './clipGroups.js'
+import { DAY_MINUTES } from './clipGroups.js'
 
 const TICK_MS = 10_000
 const CLOCK = { min: 150, max: 420, gap: 8 } // 시계판 크기의 끝과, 위아래로 적어도 남길 틈
@@ -44,7 +44,7 @@ export default function TimelapseHome({ me, partner, fakeTurn }) {
   const [minute, setMinute] = useState(0)
   const [error, setError] = useState(null)
   const [refreshing, setRefreshing] = useState(false)
-  const [playing, setPlaying] = useState(null) // 재생 중인 것 { groups, first }. ClipPlayer 참고
+  const [playing, setPlaying] = useState(null) // 재생 중인 클립들
   const [picked, setPicked] = useState(null) // 이 사람 클립만 본다: 'me' | 'partner'. null이면 둘 다
   const [recording, setRecording] = useState(false) // 촬영 화면이 열려 있는지
   const [recap, setRecap] = useState(null) // 열려 있는 주간 몰아보기의 클립들
@@ -114,11 +114,6 @@ export default function TimelapseHome({ me, partner, fakeTurn }) {
     })
     load()
   }
-  // 누른 동그라미의 첫 클립부터 튼다. 한 사람만 보고 있으면 그 사람 클립만 이어진다
-  const play = ([first], groups) => {
-    const clips = data.today.clips.filter((clip) => !picked || clip.mine === (picked === 'me'))
-    setPlaying({ groups: splitByGroup(clips, groups), first })
-  }
   const retry = () => {
     setError(null)
     load()
@@ -177,7 +172,7 @@ export default function TimelapseHome({ me, partner, fakeTurn }) {
         <View style={styles.clock} onLayout={fitClock}>
           <View style={styles.clockCenter}>
             {clockSize > 0 && (
-              <ClipClock size={clockSize} clips={today.clips} now={minute} looks={{ me: me?.character, partner: partner?.character }} names={names} picked={picked} onPick={setPicked} onPlay={play} />
+              <ClipClock size={clockSize} clips={today.clips} now={minute} looks={{ me: me?.character, partner: partner?.character }} names={names} picked={picked} onPick={setPicked} onPlay={setPlaying} />
             )}
           </View>
         </View>
@@ -189,7 +184,7 @@ export default function TimelapseHome({ me, partner, fakeTurn }) {
           <Text style={styles.recordText}>찍기</Text>
         </Pressable>
       </View>
-      <ClipPlayer playing={playing} names={names} onClose={() => setPlaying(null)} />
+      <ClipPlayer clips={playing} names={names} onClose={() => setPlaying(null)} />
       {/* 보는 중에 다시 받다가 실패해도 화면이 닫히지 않게, 열 때 받은 것을 남겨 둔다 */}
       {recap && <WeeklyRecap week={week ?? recap} names={names} onAdded={added} onClose={() => setRecap(null)} />}
       {recording && <RecordClip onSaved={added} onClose={() => setRecording(false)} />}

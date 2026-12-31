@@ -110,7 +110,7 @@ function Person({ look, name, color, dot, pickedDot, picked, faded, onPress }) {
  * @param {{ me: string, partner: string }} props.names
  * @param {'me'|'partner'|null} props.picked 이 사람 클립만 진하게 보인다. null이면 둘 다
  * @param {(who: 'me'|'partner'|null) => void} props.onPick 같은 사람을 다시 누르면 null
- * @param {(clips: object[], groups: object[][]) => void} props.onPlay 동그라미를 눌렀을 때. 그 동그라미의 클립과, 진하게 보이는 모든 동그라미의 클립
+ * @param {(clips: object[]) => void} props.onPlay 동그라미를 눌렀을 때. 묶인 것이면 여러 개
  */
 export default function ClipClock({ size, clips, now, looks, names, picked, onPick, onPlay }) {
   const at = measure(size)
@@ -193,7 +193,7 @@ export default function ClipClock({ size, clips, now, looks, names, picked, onPi
         <Bubble key={group.clips[0].id} group={group} names={names} at={at} faded />
       ))}
       {bubbles.map((group) => (
-        <Bubble key={group.clips[0].id} group={group} names={names} at={at} onPress={() => onPlay(group.clips, bubbles.map((bubble) => bubble.clips))} />
+        <Bubble key={group.clips[0].id} group={group} names={names} at={at} onPress={() => onPlay(group.clips)} />
       ))}
 
       <View style={styles.face} pointerEvents="none">

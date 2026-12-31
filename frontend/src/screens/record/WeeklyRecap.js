@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Animated, Linking, Modal, Pressable, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Linking, Modal, Pressable, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg'
 import { Text } from '../../components/AppText.js'
@@ -11,7 +11,6 @@ import ClipThumbs from './ClipThumbs.js'
 import RecordClip from './RecordClip.js'
 import { clipDate, clipLength, shortDate } from './clipGroups.js'
 import { saveWeeklyVideo, shareClip } from './saveVideo.js'
-import { useSwipeDown } from './useSwipeDown.js'
 
 const ERRORS = {
   ALBUM_DENIED: '앨범 권한이 꺼져 있어 저장하지 못했어요',
@@ -45,7 +44,7 @@ function Shade({ bottom }) {
   )
 }
 
-function Recap({ clips, names, pulling, onHold }) {
+function Recap({ clips, names }) {
   const [index, setIndex] = useState(0)
   const [time, setTime] = useState(0)
   const [take, setTake] = useState(0) // 다른 클립으로 건너뛸 때마다 바뀐다
@@ -92,8 +91,7 @@ function Recap({ clips, names, pulling, onHold }) {
           key={take}
           clips={clips}
           index={index}
-          paused={finished || working === 'SHARING' || pulling}
-          onHold={onHold}
+          paused={finished || working === 'SHARING'}
           onIndex={setIndex}
           onTime={setTime}
           onFinish={() => setFinished(true)}
@@ -174,14 +172,13 @@ function Recap({ clips, names, pulling, onHold }) {
 export default function WeeklyRecap({ week, names, onAdded, onClose }) {
   const insets = useSafeAreaInsets()
   const [recording, setRecording] = useState(false)
-  const down = useSwipeDown(onClose)
   const saved = (clip) => {
     setRecording(false)
     onAdded(clip)
   }
   return (
-    <Modal visible transparent animationType="slide" statusBarTranslucent onRequestClose={onClose}>
-      <Animated.View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }, down.style]} {...down.handlers}>
+    <Modal visible animationType="slide" statusBarTranslucent onRequestClose={onClose}>
+      <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         <View style={styles.header}>
           <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="뒤로" style={styles.back}>
             <Svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke={colors.text} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
@@ -194,7 +191,7 @@ export default function WeeklyRecap({ week, names, onAdded, onClose }) {
           <View style={styles.back} />
         </View>
         {week.clips.length > 0 ? (
-          <Recap key={week.startDate} clips={week.clips} names={names} pulling={down.pulling} onHold={down.onHold} />
+          <Recap key={week.startDate} clips={week.clips} names={names} />
         ) : (
           <View style={styles.empty}>
             <Text style={styles.emptyTitle}>이번 주에 찍은 클립이 아직 없어요</Text>
@@ -204,7 +201,7 @@ export default function WeeklyRecap({ week, names, onAdded, onClose }) {
             </Pressable>
           </View>
         )}
-      </Animated.View>
+      </View>
       {recording && <RecordClip onSaved={saved} onClose={() => setRecording(false)} />}
     </Modal>
   )
