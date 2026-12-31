@@ -156,14 +156,14 @@ const SERVER_CODES = {
   NETWORK: 'NETWORK',
 }
 
-async function purchaseOnServer(item, wallet) {
+async function purchaseOnServer(lines, total, wallet) {
+  const items = lines.map(({ item, quantity }) => ({ code: item.id, quantity }))
   try {
-    const { code, coins, snacks } = await request('POST', `/api/shop/items/${encodeURIComponent(item.id)}/purchase`)
-    return { itemId: code, coins, snacks }
+    const { coins, snacks } = await request('POST', '/api/shop/purchase', { items })
+    return { itemIds: items.map((it) => it.code), coins, snacks }
   } catch (e) {
     if (!(e instanceof ApiError)) throw e
-    const lack = Math.max(0, item.price - wallet.coins)
-    throw new ShopError(SERVER_CODES[e.code] ?? 'PURCHASE_FAILED', { lack })
+    throw new ShopError(SERVER_CODES[e.code] ?? 'PURCHASE_FAILED', { lack: Math.max(0, total - wallet.coins) })
   }
 }
 
@@ -212,24 +212,30 @@ export function shopItemsFor(items, { tab, sub = 'all', sort, hideOwned = false,
   return list.sort((a, b) => (SORTERS[sort] ?? SORTERS.new)(a, b) || b.sold - a.sold)
 }
 
+/** 간식처럼 여러 번 살 수 있는 상품을 한 번에 담을 수 있는 개수 */
+export const MAX_QUANTITY = 99
+
+export const cartTotal = (lines) => lines.reduce((sum, { item, quantity }) => sum + item.price * quantity, 0)
+
 /**
- * 아이템 구매. 코인이 모자라거나 이미 가진 아이템이면 ShopError
- * @param {object} item 상점 아이템
+ * 아이템 구매. 하나라도 살 수 없으면 아무것도 사지 않고 ShopError
+ * @param {Array<{ item: object, quantity: number }>} lines 살 상품과 개수 (간식만 2개 이상)
  * @param {{ coins: number, snacks: number }} wallet 지금 코인 · 간식 수
- * @returns {Promise<{ coins: number, snacks: number, itemId: string }>}
+ * @returns {Promise<{ coins: number, snacks: number, itemIds: string[] }>}
  */
-export async function purchaseItem(item, wallet) {
-  if (hasServer) return purchaseOnServer(item, wallet)
+export async function purchaseItems(lines, wallet) {
+  const total = cartTotal(lines)
+  if (hasServer) return purchaseOnServer(lines, total, wallet)
   await wait()
-  const found = CATALOG.find((it) => it.id === item.id)
-  if (!found) throw new ShopError('NOT_FOUND')
-  if (!found.snacks && owned.has(found.id)) throw new ShopError('OWNED')
-  if (wallet.coins < found.price) throw new ShopError('NOT_ENOUGH_COINS', { lack: found.price - wallet.coins })
-  if (!found.snacks) owned.add(found.id)
+  const found = lines.map(({ item, quantity }) => ({ item: CATALOG.find((it) => it.id === item.id), quantity }))
+  if (found.some(({ item }) => !item)) throw new ShopError('NOT_FOUND')
+  if (found.some(({ item }) => !item.snacks && owned.has(item.id))) throw new ShopError('OWNED')
+  if (wallet.coins < total) throw new ShopError('NOT_ENOUGH_COINS', { lack: total - wallet.coins })
+  found.filter(({ item }) => !item.snacks).forEach(({ item }) => owned.add(item.id))
   return {
-    itemId: found.id,
-    coins: wallet.coins - found.price,
-    snacks: wallet.snacks + (found.snacks ?? 0),
+    itemIds: found.map(({ item }) => item.id),
+    coins: wallet.coins - total,
+    snacks: wallet.snacks + found.reduce((sum, { item, quantity }) => sum + (item.snacks ?? 0) * quantity, 0),
   }
 }
 
