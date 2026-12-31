@@ -3,7 +3,7 @@
 const drafts = new Map()
 
 export const answerDraftKey = (detail) => `answer:${detail.coupleQuestionId}:${detail.me.userId}`
-export const talkDraftKey = (answerId, userId) => `talk:${answerId}:${userId}`
+export const talkDraftKey = (detail) => `talk:${detail.coupleQuestionId}:${detail.me.userId}`
 
 /** 고른 사진 { uri, url }. url은 이미 올렸으면 서버 주소, 아니면 null */
 export const loadPhotoDraft = (key) => drafts.get(key) ?? null

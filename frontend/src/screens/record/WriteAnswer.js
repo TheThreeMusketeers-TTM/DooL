@@ -6,9 +6,10 @@ import { Text, TextInput } from '../../components/AppText.js'
 import ConfirmDialogModal from '../../components/ConfirmDialogModal.js'
 import { colors } from '../../theme/colors.js'
 import { authErrorMessage } from '../auth/authMessages.js'
+import { QUESTION_TO_ANSWER } from './answerSpacing.js'
 import CouplePet from './CouplePet.js'
 import { answerDraftKey, loadDraft, saveDraft } from './drafts.js'
-import { QuestionHeader, QuestionTitle } from './QuestionHeader.js'
+import { QUESTION_TOP, QuestionHeader, QuestionTitle } from './QuestionHeader.js'
 import { CATEGORY_LABELS, FIRST_LINES } from './questionText.js'
 import { useKeyboardOpen } from './useKeyboardOpen.js'
 
@@ -96,8 +97,7 @@ export default function WriteAnswer({ detail, pet, onSaved, onBack, backRef }) {
     <KeyboardAvoidingView style={styles.flex} behavior="padding">
       <QuestionHeader no={detail.no} right={`${text.length}/${ANSWER_MAX}`} rightLabel={`${ANSWER_MAX}자 중 ${text.length}자`} onBack={back} />
       <View style={styles.main}>
-        <QuestionTitle caption={CATEGORY_LABELS[detail.category]} content={detail.content} />
-        <View style={styles.line} />
+        <QuestionTitle caption={CATEGORY_LABELS[detail.category]} content={detail.content} date={detail.date} />
         <TextInput
           ref={input}
           value={text}
@@ -177,9 +177,8 @@ export default function WriteAnswer({ detail, pet, onSaved, onBack, backRef }) {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  main: { flex: 1, paddingTop: 8, paddingHorizontal: 24 },
-  line: { marginTop: 22, height: 1, backgroundColor: colors.line },
-  input: { flex: 1, marginTop: 16, padding: 0, fontSize: 17, lineHeight: 30, color: colors.text, textAlignVertical: 'top' },
+  main: { flex: 1, paddingTop: QUESTION_TOP, paddingHorizontal: 24 },
+  input: { flex: 1, marginTop: QUESTION_TO_ANSWER, padding: 0, fontSize: 17, lineHeight: 30, color: colors.text, textAlignVertical: 'top' },
   error: { paddingHorizontal: 24, paddingVertical: 8, fontSize: 12, lineHeight: 18, color: colors.danger },
   lines: { flexGrow: 0, marginBottom: 10 },
   linesInner: { gap: 6, paddingHorizontal: 24 },

@@ -8,15 +8,15 @@ import { loadDraft, saveDraft, talkDraftKey } from './drafts.js'
 import SendIcon from './SendIcon.js'
 
 /**
- * 채팅창의 댓글 쓰는 줄. 쓰던 글은 화면을 닫았다 열어도 남는다.
- * @param {object[]|null} props.talk 이 답의 대화. 못 받았으면 null
- * @param {(answerId: number, talk: object[]) => void} props.onReceive 새로 받은 대화
- * @param {(answerId: number, message: object) => void} props.onSent 서버에 저장된 내 말
- * @param {() => void} props.onDone 다 보낸 뒤
- * @param {React.Ref} props.inputRef 채팅창이 열리면 바로 쓸 수 있게
+ * 채팅 화면의 메시지 쓰는 줄. 쓰던 글은 화면을 닫았다 열어도 남는다.
+ * @param {object} props.detail fetchQuestion 결과 (둘 다 답한 질문)
+ * @param {(talk: object[]) => void} props.onReceive 새로 받은 대화
+ * @param {(message: object) => void} props.onSent 서버에 저장된 내 말
+ * @param {React.Ref} props.inputRef 채팅 화면이 열리면 바로 쓸 수 있게
  */
-export default function MessageInput({ answerId, me, talk, onReceive, onSent, onDone, inputRef }) {
-  const draftKey = talkDraftKey(answerId, me.userId)
+export default function MessageInput({ detail, onReceive, onSent, inputRef }) {
+  const { me, talk, answerIds } = detail
+  const draftKey = talkDraftKey(detail)
   const [text, setText] = useState(() => loadDraft(draftKey))
   const [sending, setSending] = useState(false)
   const [error, setError] = useState(null)
@@ -34,29 +34,26 @@ export default function MessageInput({ answerId, me, talk, onReceive, onSent, on
     if (!ready) return
     setSending(true)
     setError(null)
-    // 보내는 동안 채팅창을 닫았다 열어도 같은 글이 또 나오지 않게 비워 두고, 실패하면 되돌린다
+    // 보내는 동안 화면을 닫았다 열어도 같은 글이 또 나오지 않게 비워 두고, 실패하면 되돌린다
     saveDraft(draftKey, '')
     let sent = false
     try {
-      onSent(answerId, await writeTalk(answerId, content))
+      onSent(await writeTalk(answerIds, content))
       sent = true
     } catch (e) {
       // 저장됐는데 응답만 못 받았을 수 있다. 대화에 새로 생겼으면 보낸 것으로 친다 (두 번 보내지 않게)
-      const latest = await fetchTalk(answerId).catch(() => null)
+      const latest = await fetchTalk(answerIds).catch(() => null)
       if (latest) {
         const known = talk && new Set(talk.map((it) => it.id))
         sent = Boolean(known) && latest.some((it) => it.userId === me.userId && it.content === content && !known.has(it.id))
-        onReceive(answerId, latest)
+        onReceive(latest)
       }
       if (!sent) {
         if (!loadDraft(draftKey)) saveDraft(draftKey, text)
         setError(`보내지 못했어요. ${authErrorMessage(e)}`)
       }
     }
-    if (sent) {
-      setText('')
-      onDone()
-    }
+    if (sent) setText('')
     setSending(false)
   }
 
@@ -77,11 +74,11 @@ export default function MessageInput({ answerId, me, talk, onReceive, onSent, on
           multiline
           maxLength={REPLY_MAX}
           returnKeyType="send"
-          placeholder="댓글 달기"
+          placeholder="메시지 보내기"
           placeholderTextColor={colors.faint}
           cursorColor={colors.primary}
           selectionColor={colors.primary}
-          accessibilityLabel="댓글"
+          accessibilityLabel="메시지"
           style={styles.input}
         />
         <Pressable
@@ -89,7 +86,7 @@ export default function MessageInput({ answerId, me, talk, onReceive, onSent, on
           disabled={!ready}
           hitSlop={6}
           accessibilityRole="button"
-          accessibilityLabel="댓글 보내기"
+          accessibilityLabel="보내기"
           accessibilityState={{ disabled: !ready, busy: sending }}
           style={({ pressed }) => [styles.send, pressed && styles.pressed]}
         >
