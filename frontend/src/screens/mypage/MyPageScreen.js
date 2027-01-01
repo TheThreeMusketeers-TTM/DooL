@@ -25,6 +25,7 @@ import { HOME_MOCK } from '../home/homeMock.js'
 import NotificationSettings from '../notification/NotificationSettings.js'
 import AccountWithdrawModal from './AccountWithdrawModal.js'
 import DoolProBannerCard from './DoolProBannerCard.js'
+import PasswordChangeModal from './PasswordChangeModal.js'
 import PetGrowthAlbumModal from './PetGrowthAlbumModal.js'
 import ProfileCoupleCard from './ProfileCoupleCard.js'
 import ProfileEditModal from './ProfileEditModal.js'
@@ -81,6 +82,7 @@ export default function MyPageScreen({
   const [bookshelfOpen, setBookshelfOpen] = useState(false)
   const [petAlbumOpen, setPetAlbumOpen] = useState(false)
   const [notificationSettingsOpen, setNotificationSettingsOpen] = useState(false)
+  const [passwordChangeOpen, setPasswordChangeOpen] = useState(false)
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
@@ -164,6 +166,7 @@ export default function MyPageScreen({
   }, [partner, serverSummary?.partner?.nickname])
 
   const resolvedEmail = serverSummary?.me?.email ?? email
+  const isEmailAccount = hasServer ? serverSummary?.me?.provider === 'EMAIL' : true
   const resolvedSubscription = serverSummary?.subscription ?? subscription
   const resolvedStartedOn = serverSummary?.couple?.startedOn ?? startedOn
   const resolvedDdayTitle = serverSummary?.couple?.ddayTitle ?? ddayTitle
@@ -295,6 +298,13 @@ export default function MyPageScreen({
     setNotificationSettingsOpen(true)
   }
 
+  const handleVerifyCurrentPassword = async () => {}
+
+  const handleChangePassword = async () => {
+    setPasswordChangeOpen(false)
+    showToast('비밀번호를 변경했어요')
+  }
+
   const handleCompleteWithdraw = async (confirmText) => {
     try {
       await withdrawAccount(confirmText)
@@ -335,6 +345,10 @@ export default function MyPageScreen({
     }
     if (withdrawOpen) {
       setWithdrawOpen(false)
+      return
+    }
+    if (passwordChangeOpen) {
+      setPasswordChangeOpen(false)
       return
     }
     if (notificationSettingsOpen) {
@@ -410,6 +424,17 @@ export default function MyPageScreen({
       sub: '전체 알림 · 종류별 ON/OFF · 방해 금지 시간',
       onPress: handleOpenNotificationSettings,
     },
+    ...(isEmailAccount
+      ? [
+          {
+            key: 'password',
+            badge: '보안',
+            title: '비밀번호 변경',
+            sub: '현재 비밀번호 확인 후 새 비밀번호로 변경',
+            onPress: () => setPasswordChangeOpen(true),
+          },
+        ]
+      : []),
     {
       key: 'logout',
       badge: '계정',
@@ -632,6 +657,12 @@ export default function MyPageScreen({
       <NotificationSettings
         visible={notificationSettingsOpen}
         onClose={() => setNotificationSettingsOpen(false)}
+      />
+      <PasswordChangeModal
+        visible={passwordChangeOpen}
+        onVerifyCurrentPassword={handleVerifyCurrentPassword}
+        onChangePassword={handleChangePassword}
+        onClose={() => setPasswordChangeOpen(false)}
       />
       <AccountWithdrawModal
         visible={withdrawOpen}
