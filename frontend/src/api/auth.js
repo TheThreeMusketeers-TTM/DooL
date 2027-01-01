@@ -4,11 +4,17 @@ import { ApiError, hasServer, request } from './client.js'
 // 로그인·가입 (DL-32·33 API). 로그인에 성공하면 토큰을 저장해 두고, 이후 요청에는 client.js가 붙인다.
 // 서버 주소가 없으면 가짜로 동작한다. 화면 확인용으로 taken@dool.app은 이미 가입된 이메일,
 // 비밀번호 wrong1234는 로그인 실패로 돌려준다.
+// 비밀번호 찾기는 limit@dool.app이면 재전송 제한, 코드 000000은 틀림(5번이면 잠김), 111111은 시간 지남,
+// 새 비밀번호 expired123은 처음부터 다시. 나머지 숫자 6자리는 모두 맞는 코드다.
 
 const FAKE_DELAY_MS = 400
 const wait = () => new Promise((resolve) => setTimeout(resolve, FAKE_DELAY_MS))
 const FAKE_TAKEN_EMAIL = 'taken@dool.app'
 const FAKE_WRONG_PASSWORD = 'wrong1234'
+const FAKE_LIMIT_EMAIL = 'limit@dool.app'
+const FAKE_WRONG_CODE = '000000'
+const FAKE_EXPIRED_CODE = '111111'
+const FAKE_EXPIRED_PASSWORD = 'expired123'
 // 가짜 모드에서 앱을 켰을 때 첫 화면. 다른 화면을 보려면 .env.local에 EXPO_PUBLIC_FAKE_STEP을 적는다
 const STEPS = ['LOGIN', 'TERMS', 'CHARACTER', 'START_DATE', 'COUPLE', 'WAITING', 'CONNECTED', 'HOME', 'RECORD', 'RETURNED']
 const FAKE_STEP = STEPS.find((step) => step === process.env.EXPO_PUBLIC_FAKE_STEP) ?? 'HOME'
@@ -102,6 +108,50 @@ export async function loginWithEmail(email, password) {
   await wait()
   if (password === FAKE_WRONG_PASSWORD) throw new ApiError('LOGIN_FAILED', 401)
   return nextOf(FAKE_ME)
+}
+
+let fakeResetFails = 0 // 가짜 모드에서 이번 코드를 틀린 횟수
+
+/**
+ * 비밀번호 찾기 인증 코드 보내기 (DL-111 API). 가입하지 않은 이메일이어도 똑같이 성공한다.
+ * 실패: RESET_CODE_SEND_LIMIT(60초 안에 다시 또는 하루 5번 넘음), MAIL_NOT_CONFIGURED, NETWORK
+ */
+export async function requestResetCode(email) {
+  const normalized = normalizeEmail(email)
+  if (hasServer) {
+    await request('POST', '/api/auth/password-reset/code', { email: normalized })
+    return
+  }
+  await wait()
+  if (normalized === FAKE_LIMIT_EMAIL) throw new ApiError('RESET_CODE_SEND_LIMIT', 429)
+  fakeResetFails = 0
+}
+
+/**
+ * 인증 코드 확인. 실패: INVALID_RESET_CODE, RESET_CODE_EXPIRED, RESET_CODE_LOCKED(5번 틀림), NETWORK
+ * @returns {Promise<string>} 새 비밀번호를 저장할 때 한 번 쓰는 토큰 (10분). 로그인 토큰이 아니라서 저장하지 않는다
+ */
+export async function verifyResetCode(email, code) {
+  if (hasServer) {
+    const { resetToken } = await request('POST', '/api/auth/password-reset/verify', { email: normalizeEmail(email), code })
+    return resetToken
+  }
+  await wait()
+  if (code === FAKE_WRONG_CODE) fakeResetFails += 1
+  if (fakeResetFails >= 5) throw new ApiError('RESET_CODE_LOCKED', 429)
+  if (code === FAKE_WRONG_CODE) throw new ApiError('INVALID_RESET_CODE', 400)
+  if (code === FAKE_EXPIRED_CODE) throw new ApiError('RESET_CODE_EXPIRED', 400)
+  return 'fake-reset-token'
+}
+
+/** 새 비밀번호 저장. 로그인은 되지 않는다. 실패: INVALID_RESET_TOKEN(처음부터 다시), INVALID_PASSWORD_FORMAT, NETWORK */
+export async function resetPassword(resetToken, newPassword) {
+  if (hasServer) {
+    await request('POST', '/api/auth/password-reset', { resetToken, newPassword })
+    return
+  }
+  await wait()
+  if (newPassword === FAKE_EXPIRED_PASSWORD) throw new ApiError('INVALID_RESET_TOKEN', 400)
 }
 
 /**
