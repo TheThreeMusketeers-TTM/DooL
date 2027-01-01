@@ -82,6 +82,7 @@ class SocialAuthApiTest {
                 .andExpect(jsonPath("$.newUser").value(true))
                 .andExpect(jsonPath("$.termsAgreed").value(false))
                 .andExpect(jsonPath("$.hasCharacter").value(false))
+                .andExpect(jsonPath("$.partnerLeft").value(false))
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         User user = userRepository.findByProviderAndProviderId(Provider.KAKAO, String.valueOf(kakaoId)).orElseThrow();
@@ -271,6 +272,19 @@ class SocialAuthApiTest {
                 .andExpect(jsonPath("$.newUser").value(false))
                 .andExpect(jsonPath("$.termsAgreed").value(true))
                 .andExpect(jsonPath("$.hasCharacter").value(true));
+    }
+
+    @Test
+    void 짝꿍이_탈퇴한_회원이_다시_로그인하면_partnerLeft가_true이다() throws Exception {
+        long kakaoId = SEQ.incrementAndGet();
+        User user = User.ofSocial(Provider.KAKAO, String.valueOf(kakaoId), null);
+        user.changePartnerLeft(true);
+        userRepository.save(user);
+        given(socialApiClient.kakaoTokenInfo(anyString())).willReturn(new KakaoTokenInfo(kakaoId, OUR_KAKAO_APP_ID));
+
+        login("kakao", "t")
+                .andExpect(jsonPath("$.newUser").value(false))
+                .andExpect(jsonPath("$.partnerLeft").value(true));
     }
 
     private ResultActions login(String provider, String token) throws Exception {

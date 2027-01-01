@@ -15,6 +15,7 @@ import com.dool.domain.user.entity.Provider;
 import com.dool.domain.user.entity.User;
 import com.dool.domain.user.repository.UserRepository;
 import com.dool.global.auth.JwtProvider;
+import jakarta.persistence.EntityManager;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -55,6 +56,9 @@ class CoupleApiTest {
 
     @Autowired
     private ApplicationEvents events;
+
+    @Autowired
+    private EntityManager entityManager;
 
     private MockMvc mockMvc;
 
@@ -139,6 +143,40 @@ class CoupleApiTest {
                     assertThat(e.user1Id()).isEqualTo(minji.getId());
                     assertThat(e.user2Id()).isEqualTo(junho.getId());
                 });
+    }
+
+    @Test
+    void 짝꿍이_탈퇴했던_사람이_코드를_만들어_연결되면_둘_다_partnerLeft가_false이다() throws Exception {
+        User left = newLeftUser();
+        User fresh = newUser();
+        String code = codeOf(issueCode(left).andReturn().getResponse().getContentAsString());
+        assertThat(partnerLeftInDb(left)).isTrue();
+
+        connect(fresh, code).andExpect(status().isOk());
+
+        assertThat(partnerLeftInDb(left)).isFalse();
+        assertThat(partnerLeftInDb(fresh)).isFalse();
+    }
+
+    @Test
+    void 짝꿍이_탈퇴했던_사람이_코드를_입력해_연결되면_둘_다_partnerLeft가_false이다() throws Exception {
+        User fresh = newUser();
+        User left = newLeftUser();
+        String code = codeOf(issueCode(fresh).andReturn().getResponse().getContentAsString());
+
+        connect(left, code).andExpect(status().isOk());
+
+        assertThat(partnerLeftInDb(left)).isFalse();
+        assertThat(partnerLeftInDb(fresh)).isFalse();
+    }
+
+    @Test
+    void 연결에_실패하면_partnerLeft는_true_그대로이다() throws Exception {
+        User left = newLeftUser();
+
+        connect(left, "ZZZZZZ").andExpect(status().isNotFound());
+
+        assertThat(partnerLeftInDb(left)).isTrue();
     }
 
     @Test
@@ -313,6 +351,20 @@ class CoupleApiTest {
 
     private User newUser() {
         return userRepository.save(User.ofSocial(Provider.KAKAO, "couple-test-" + SEQ.incrementAndGet(), null));
+    }
+
+    private User newLeftUser() {
+        User user = newUser();
+        user.changePartnerLeft(true);
+        return user;
+    }
+
+    /** DB에 저장된 값을 본다 */
+    private boolean partnerLeftInDb(User user) {
+        entityManager.flush();
+        return (Boolean) entityManager.createQuery("select u.partnerLeft from User u where u.id = :id")
+                .setParameter("id", user.getId())
+                .getSingleResult();
     }
 
     private void setCharacter(User user, String nickname, Gender gender) {

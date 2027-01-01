@@ -2,6 +2,7 @@ package com.dool.domain.user;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -70,6 +71,24 @@ class UserMeApiTest {
 
         saveStartDate(token, "null");
         me(token).andExpect(status().isOk()).andExpect(jsonPath("$.startDate", nullValue()));
+    }
+
+    @Test
+    void 가입_직후_partnerLeft는_false이고_짝꿍이_탈퇴하면_true이다() throws Exception {
+        mockMvc.perform(post("/api/auth/signup")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"partner-left@dool.app","password":"abcd1234!",
+                                 "agreements":{"terms":true,"privacy":true,"marketing":false}}"""))
+                .andExpect(status().is2xxSuccessful());
+        User user = userRepository.findByEmail("partner-left@dool.app").orElseThrow();
+        String token = jwtProvider.createAccessToken(user.getId());
+        me(token).andExpect(status().isOk()).andExpect(jsonPath("$.partnerLeft").value(false));
+
+        user.changePartnerLeft(true);
+        userRepository.save(user);
+
+        me(token).andExpect(status().isOk()).andExpect(jsonPath("$.partnerLeft").value(true));
     }
 
     @Test

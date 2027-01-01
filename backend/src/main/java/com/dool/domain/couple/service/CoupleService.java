@@ -52,8 +52,8 @@ public class CoupleService {
     }
 
     /**
-     * 상대 코드로 연결한다. 커플 생성, 사귄 날 옮기기, 코드 사용 처리, 연결 이벤트(펫 알 지급)를
-     * 한 트랜잭션으로 처리한다.
+     * 상대 코드로 연결한다. 커플 생성, 사귄 날 옮기기, 두 사람의 짝꿍 탈퇴 표시 지우기, 코드 사용 처리,
+     * 연결 이벤트(펫 알 지급)를 한 트랜잭션으로 처리한다.
      */
     @Transactional
     public CoupleStatusResponse connect(Long userId, String rawCode) {
@@ -78,7 +78,10 @@ public class CoupleService {
             throw new BusinessException(ErrorCode.PARTNER_ALREADY_COUPLED);
         }
 
-        Couple couple = coupleRepository.save(Couple.connect(owner, findUser(userId), now));
+        User joiner = findUser(userId);
+        Couple couple = coupleRepository.save(Couple.connect(owner, joiner, now));
+        owner.changePartnerLeft(false);
+        joiner.changePartnerLeft(false);
         inviteCode.markUsed(now);
         eventPublisher.publishEvent(
                 new CoupleConnectedEvent(couple.getId(), owner.getId(), userId));

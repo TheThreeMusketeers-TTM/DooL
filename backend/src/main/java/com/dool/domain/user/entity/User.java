@@ -16,6 +16,7 @@ import java.time.ZoneId;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.ColumnDefault;
 
 /**
  * 회원. 가입할 때 만들어지고, 닉네임과 성별은 캐릭터 만들기 화면에서 채운다.
@@ -70,6 +71,14 @@ public class User {
 
     private LocalDateTime marketingAgreedAt;
 
+    /**
+     * 짝꿍이 탈퇴해서 혼자 남았는지. 새 짝꿍과 연결되면 false로 돌아간다 (DL-130).
+     * DB 기본값도 false로 둬서 이미 있는 회원은 false가 된다
+     */
+    @ColumnDefault("false")
+    @Column(nullable = false)
+    private boolean partnerLeft;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -109,6 +118,11 @@ public class User {
     /** 비밀번호를 바꾼다. 암호화한 값을 받는다. 이메일 회원만 쓴다 (DL-111) */
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
+    }
+
+    /** 짝꿍이 탈퇴해 혼자 남으면 true, 새 짝꿍과 연결되면 false (DL-130) */
+    public void changePartnerLeft(boolean partnerLeft) {
+        this.partnerLeft = partnerLeft;
     }
 
     /** 가입할 때 약관 동의를 기록한다. 필수 2개는 동의한 상태로, 마케팅은 동의했을 때만 시각을 남긴다 */
