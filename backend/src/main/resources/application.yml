@@ -31,6 +31,21 @@ spring:
       max-file-size: ${UPLOAD_MAX_FILE_SIZE:100MB}
       max-request-size: ${UPLOAD_MAX_REQUEST_SIZE:105MB}
 
+  # SMTP 연결 (DL-111). MAIL_TYPE=smtp일 때만 쓴다. 계정은 환경 변수나 backend/.env로만 넣는다
+  mail:
+    host: ${MAIL_HOST:}
+    port: ${MAIL_PORT:}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    default-encoding: UTF-8
+    properties:
+      mail.smtp.auth: true
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
+
 server:
   port: ${PORT:8080}
 
@@ -60,7 +75,19 @@ social:
   kakao-app-id: ${KAKAO_APP_ID:}
   google-client-ids: ${GOOGLE_CLIENT_ID:}
 
+# 비밀번호 찾기 메일 (DL-111). log면 보내지 않고 서버 로그에 찍는다(로컬 전용), smtp면 실제로 보낸다
+# 비어 있으면 코드 보내기가 503으로 막힌다. 배포 서버에서 log를 쓰면 인증 코드가 로그에 남으니 쓰지 않는다
+mail:
+  type: ${MAIL_TYPE:}
+  host: ${MAIL_HOST:}
+  port: ${MAIL_PORT:}
+  from: ${MAIL_FROM:}
+
 management:
+  # 메일 서버가 잠깐 안 돼도 /actuator/health는 UP으로 둔다
+  health:
+    mail:
+      enabled: false
   endpoints:
     web:
       exposure:

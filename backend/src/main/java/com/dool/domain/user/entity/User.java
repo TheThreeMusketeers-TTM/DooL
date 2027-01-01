@@ -106,6 +106,11 @@ public class User {
         this.startDate = startDate;
     }
 
+    /** 비밀번호를 바꾼다. 암호화한 값을 받는다. 이메일 회원만 쓴다 (DL-111) */
+    public void changePassword(String encodedPassword) {
+        this.password = encodedPassword;
+    }
+
     /** 가입할 때 약관 동의를 기록한다. 필수 2개는 동의한 상태로, 마케팅은 동의했을 때만 시각을 남긴다 */
     public void agreeTerms(boolean marketingAgreed, LocalDateTime now) {
         this.termsAgreedAt = now;
