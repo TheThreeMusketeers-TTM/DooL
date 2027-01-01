@@ -118,7 +118,10 @@ public enum ErrorCode {
 
     // 마이페이지
     QNA_BOOK_NOT_FOUND(HttpStatus.NOT_FOUND, "해당 연도의 문답 책을 찾을 수 없어요"),
-    INVALID_WITHDRAW_CONFIRM(HttpStatus.BAD_REQUEST, "탈퇴 확인 문구가 일치하지 않아요");
+    INVALID_WITHDRAW_CONFIRM(HttpStatus.BAD_REQUEST, "탈퇴 확인 문구가 일치하지 않아요"),
+    INVALID_CURRENT_PASSWORD(HttpStatus.BAD_REQUEST, "현재 비밀번호가 맞지 않아요"),
+    PASSWORD_CHANGE_NOT_SUPPORTED(HttpStatus.BAD_REQUEST, "소셜 로그인 계정은 비밀번호를 변경할 수 없어요"),
+    SAME_AS_CURRENT_PASSWORD(HttpStatus.BAD_REQUEST, "현재 비밀번호와 다른 비밀번호로 입력해 주세요");
 
     private final HttpStatus status;
     private final String message;
