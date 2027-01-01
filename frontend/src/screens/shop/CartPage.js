@@ -6,7 +6,7 @@ import { Text } from '../../components/AppText.js'
 import CoinIcon from '../../components/CoinIcon.js'
 import { colors } from '../../theme/colors.js'
 import ItemPreview from './ItemPreview.js'
-import { Price, Stepper, coinText } from './shopParts.js'
+import { Price, SNACK_LIMIT_NOTE, Stepper, coinText } from './shopParts.js'
 
 function Check({ checked, onPress, label }) {
   return (
@@ -136,6 +136,7 @@ export default function CartPage({ lines, boughtItems, coins, snacks, buying, on
                 <Text style={styles.value}>{snacks + picked.reduce((sum, { item, quantity }) => sum + (item.snacks ?? 0) * quantity, 0)}개</Text>
               </View>
             )}
+            {picked.some(({ item }) => item.snacks) && <Text style={styles.note}>{SNACK_LIMIT_NOTE}</Text>}
           </View>
           <View style={[styles.buttons, { paddingBottom: 12 + insets.bottom }]}>
             {lack ? (
@@ -164,6 +165,7 @@ export default function CartPage({ lines, boughtItems, coins, snacks, buying, on
 }
 
 const styles = StyleSheet.create({
+  note: { paddingBottom: 6, fontSize: 11, color: colors.muted },
   page: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, zIndex: 10, elevation: 10, backgroundColor: colors.white },
   header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, height: 48, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
   headerTitle: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: 16, color: colors.text },

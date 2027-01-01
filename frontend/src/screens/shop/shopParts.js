@@ -3,6 +3,9 @@ import { MAX_QUANTITY } from '../../api/shop.js'
 import { Text } from '../../components/AppText.js'
 import CoinIcon from '../../components/CoinIcon.js'
 import { colors } from '../../theme/colors.js'
+import { SNACK_FEEDS_PER_DAY } from '../../utils/petGrowth.js'
+
+export const SNACK_LIMIT_NOTE = `하루 ${SNACK_FEEDS_PER_DAY}개까지 먹일 수 있어요. 남은 간식은 사라지지 않아요`
 
 export const coinText = (n) => n.toLocaleString('ko-KR')
 
