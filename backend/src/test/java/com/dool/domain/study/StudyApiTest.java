@@ -125,6 +125,21 @@ class StudyApiTest {
     }
 
     @Test
+    void 이번_기록을_지우면_켜진_시간만_사라진다() throws Exception {
+        study(minji, MONDAY.atTime(9, 0), 30);
+        setNow(MONDAY.atTime(10, 0));
+        start(minji);
+        setNow(MONDAY.atTime(15, 0));
+
+        discard(minji)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.me.studying").value(false))
+                .andExpect(jsonPath("$.me.todaySeconds").value(1800));
+        discard(minji).andExpect(status().isOk()).andExpect(jsonPath("$.me.todaySeconds").value(1800));
+        assertThat(studySessionRepository.findByUserId(minji.getId())).hasSize(1);
+    }
+
+    @Test
     void 자정을_넘기면_날짜별로_나눠_센다() throws Exception {
         setNow(MONDAY.atTime(23, 50));
         start(minji);
@@ -199,6 +214,10 @@ class StudyApiTest {
 
     private ResultActions stop(User user) throws Exception {
         return mockMvc.perform(post("/api/study/stop").header("Authorization", bearer(user)));
+    }
+
+    private ResultActions discard(User user) throws Exception {
+        return mockMvc.perform(post("/api/study/discard").header("Authorization", bearer(user)));
     }
 
     private ResultActions week(User user) throws Exception {
