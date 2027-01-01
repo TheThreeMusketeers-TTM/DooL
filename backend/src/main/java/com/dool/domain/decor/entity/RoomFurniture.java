@@ -48,7 +48,11 @@ public class RoomFurniture {
     @Column(length = 7)
     private String color;
 
-    RoomFurniture(Room room, String item, int x, int y, boolean flipped, int z, String color) {
+    /** 캐릭터 앞(FRONT)·뒤(BACK). 없으면 앱이 놓인 위치로 정한다 */
+    @Column(length = 5)
+    private String layer;
+
+    RoomFurniture(Room room, String item, int x, int y, boolean flipped, int z, String color, String layer) {
         this.room = room;
         this.item = item;
         this.x = x;
@@ -56,5 +60,6 @@ public class RoomFurniture {
         this.flipped = flipped;
         this.z = z;
         this.color = color;
+        this.layer = layer;
     }
 }
