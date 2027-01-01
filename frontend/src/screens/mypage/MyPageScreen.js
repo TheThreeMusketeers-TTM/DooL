@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { hasServer } from '../../api/client.js'
 import {
+  changePassword,
   fetchMypageSummary,
   fetchPetAlbum,
   fetchQnaBookDetail,
@@ -10,6 +11,7 @@ import {
   mypageErrorMessage,
   saveQnaBookCover,
   updateMyProfile,
+  verifyCurrentPassword,
   withdrawAccount,
 } from '../../api/mypage.js'
 import { Text } from '../../components/AppText.js'
@@ -298,11 +300,26 @@ export default function MyPageScreen({
     setNotificationSettingsOpen(true)
   }
 
-  const handleVerifyCurrentPassword = async () => {}
+  const handleVerifyCurrentPassword = async (currentPassword) => {
+    try {
+      await verifyCurrentPassword(currentPassword)
+    } catch (e) {
+      const err = new Error(e?.code || 'UNKNOWN')
+      err.userMessage = mypageErrorMessage(e, '현재 비밀번호를 확인하지 못했어요.')
+      throw err
+    }
+  }
 
-  const handleChangePassword = async () => {
-    setPasswordChangeOpen(false)
-    showToast('비밀번호를 변경했어요')
+  const handleChangePassword = async ({ currentPassword, newPassword }) => {
+    try {
+      await changePassword({ currentPassword, newPassword })
+      setPasswordChangeOpen(false)
+      showToast('비밀번호를 변경했어요')
+    } catch (e) {
+      const err = new Error(e?.code || 'UNKNOWN')
+      err.userMessage = mypageErrorMessage(e, '비밀번호를 변경하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      throw err
+    }
   }
 
   const handleCompleteWithdraw = async (confirmText) => {

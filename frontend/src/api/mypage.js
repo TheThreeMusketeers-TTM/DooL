@@ -212,6 +212,26 @@ export async function fetchPetAlbum(fallbackPet) {
   return adaptPetAlbum(dto)
 }
 
+/** 이메일 회원 현재 비밀번호 확인 (POST /api/mypage/password/verify, 1단계) */
+export async function verifyCurrentPassword(currentPassword) {
+  if (!hasServer) {
+    await wait()
+    return true
+  }
+  await request('POST', '/api/mypage/password/verify', { currentPassword })
+  return true
+}
+
+/** 이메일 회원 비밀번호 변경 (PATCH /api/mypage/password, 2단계) */
+export async function changePassword({ currentPassword, newPassword }) {
+  if (!hasServer) {
+    await wait()
+    return true
+  }
+  await request('PATCH', '/api/mypage/password', { currentPassword, newPassword })
+  return true
+}
+
 /** 커플 연결 해제 및 회원 탈퇴 (DELETE /api/mypage/account) */
 export async function withdrawAccount(confirmText) {
   if (!hasServer) {
@@ -235,6 +255,14 @@ export function mypageErrorMessage(
       return '로그인이 만료되었어요. 다시 로그인해 주세요.'
     case 'INVALID_WITHDRAW_CONFIRM':
       return '"탈퇴합니다"를 정확히 입력해 주세요.'
+    case 'INVALID_CURRENT_PASSWORD':
+      return '현재 비밀번호가 맞지 않아요.'
+    case 'PASSWORD_CHANGE_NOT_SUPPORTED':
+      return '소셜 로그인 계정은 비밀번호를 변경할 수 없어요.'
+    case 'SAME_AS_CURRENT_PASSWORD':
+      return '현재 비밀번호와 다른 비밀번호로 입력해 주세요.'
+    case 'INVALID_PASSWORD_FORMAT':
+      return '영문과 숫자를 섞어 8~64자로 입력해 주세요. (공백·한글 불가)'
     case 'INVALID_IMAGE_URL':
     case 'FILE_TOO_LARGE':
     case 'UNSUPPORTED_FILE_TYPE':
