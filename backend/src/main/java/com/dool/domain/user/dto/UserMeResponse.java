@@ -13,6 +13,7 @@ import java.time.LocalDate;
  *                    소셜 첫 가입은 약관 화면에서 동의하기 전까지 false
  * @param startDate   커플 연결 전에 저장한 사귄 날. 없으면 null.
  *                    연결된 뒤의 사귄 날은 이 값이 아니라 GET /api/couples/me를 쓴다
+ * @param partnerLeft 짝꿍이 탈퇴해서 혼자 남았으면 true. 새 가입자와 구분해 연결 끊김 화면을 보여 줄 때 쓴다
  */
 public record UserMeResponse(
         Long id,
@@ -21,7 +22,8 @@ public record UserMeResponse(
         boolean termsAgreed,
         boolean hasCharacter,
         boolean connected,
-        LocalDate startDate) {
+        LocalDate startDate,
+        boolean partnerLeft) {
 
     public static UserMeResponse of(User user, boolean connected) {
         return new UserMeResponse(
@@ -31,6 +33,7 @@ public record UserMeResponse(
                 user.hasAgreedRequiredTerms(),
                 user.hasCharacter(),
                 connected,
-                user.getStartDate());
+                user.getStartDate(),
+                user.isPartnerLeft());
     }
 }
