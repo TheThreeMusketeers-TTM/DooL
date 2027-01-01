@@ -3,6 +3,7 @@ import { AppState } from 'react-native'
 import { MAX_COMPANIONS, adoptEgg, careBlocker, feedSnack, fetchPet, predictCare, renamePet, strokePet } from '../../api/pet.js'
 import { hasServer } from '../../api/client.js'
 import { MAX_LEVEL } from '../../utils/petGrowth.js'
+import { levelUpCoins } from '../../utils/reward.js'
 import { showDialog } from '../../components/dialog.js'
 
 const LEVEL_UP_DELAY_MS = 700 // 쓰다듬기·간식 연출이 끝난 뒤에 레벨 업을 보여준다
@@ -89,7 +90,11 @@ export default function usePetCare(pet, setHome, { atHome, openSnackShop }) {
       const revealed = needsKind ? await fetchPet().catch(() => null) : null
       if (needsKind && !revealed) loaded.current = false
       apply({ ...revealed, ...next })
-      if (leveledUp) setTimeout(() => show('levelUp', levelUpText(next.level)), LEVEL_UP_DELAY_MS)
+      if (leveledUp) {
+        const coins = levelUpCoins(next.level)
+        setHome((cur) => ({ ...cur, coins: cur.coins + coins }))
+        setTimeout(() => show('levelUp', `${levelUpText(next.level)} +${coins}코인`), LEVEL_UP_DELAY_MS)
+      }
       if (hatched) setTimeout(() => setNamingOpen(true), LEVEL_UP_DELAY_MS + NAMING_DELAY_MS)
       if (leveledUp && next.level >= MAX_LEVEL) setTimeout(askAdopt, LEVEL_UP_DELAY_MS + NAMING_DELAY_MS)
     } catch (e) {

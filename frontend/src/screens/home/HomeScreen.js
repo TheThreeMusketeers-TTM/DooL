@@ -14,6 +14,8 @@ import MissionCard from './MissionCard.js'
 import DdayScreen from '../dday/DdayScreen.js'
 import { ddayCount } from '../../utils/dday.js'
 import usePetCare from './usePetCare.js'
+import useStreak from './useStreak.js'
+import StreakPopup from './StreakPopup.js'
 import PetNameSheet from './PetNameSheet.js'
 import ShopScreen from '../shop/ShopScreen.js'
 import { fetchHome } from '../../api/home.js'
@@ -54,6 +56,8 @@ export default function HomeScreen({ initialHome = HOME_MOCK, onLogout }) {
   const [landing, setLanding] = useState(null) // 알림을 눌러 온 곳에서 바로 열 팝업: { to: 'mailbox' | 'cork', at }
   const atHome = !ddayOpen && !shopTab && !coinOpen && !decorOpen && !recordOpen && !calendarOpen && !travelOpen && !myPageOpen && !studyOpen && !outsideOpen
   const petCare = usePetCare(home.pet, setHome, { atHome, openSnackShop: () => setShopTab('snack') })
+  const streak = useStreak(atHome)
+  const [streakOpen, setStreakOpen] = useState(false)
 
   // 홈에 들어올 때 디데이 · 코인 · 캐릭터 · 방을 서버 값으로 맞춘다. 상대가 꾸민 것도 이때 반영된다 (펫은 usePetCare)
   useEffect(() => {
@@ -197,7 +201,12 @@ export default function HomeScreen({ initialHome = HOME_MOCK, onLogout }) {
               <PixelIcon name="hanger" width={21} />
               <Text style={styles.decoText}>꾸미기</Text>
             </Pressable>
-            <MissionCard mission={home.mission} onPressAction={() => goTo('오늘의 미션')} />
+            <MissionCard
+              mission={home.mission}
+              streak={streak?.streak}
+              onPressStreak={() => setStreakOpen(true)}
+              onPressAction={() => goTo('오늘의 미션')}
+            />
           </View>
         </RoomStage>
 
@@ -267,6 +276,7 @@ export default function HomeScreen({ initialHome = HOME_MOCK, onLogout }) {
           onClose={() => setOutsideOpen(false)}
         />
 
+        <StreakPopup visible={streakOpen} streak={streak} partnerName={home.partner.name} onClose={() => setStreakOpen(false)} />
         <PetNameSheet visible={petCare.namingOpen} name={home.pet.name} onCancel={petCare.closeNaming} onSave={petCare.rename} />
         <ReleaseSheet visible={petCare.releaseOpen} pet={home.pet} onCancel={petCare.closeRelease} onRelease={petCare.adopt} />
 

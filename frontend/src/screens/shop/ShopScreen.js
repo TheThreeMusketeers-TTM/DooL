@@ -11,7 +11,7 @@ import { todayKST } from '../../utils/dday.js'
 import CartPage from './CartPage.js'
 import CoinScreen from './CoinScreen.js'
 import ItemPreview from './ItemPreview.js'
-import { Price, Stepper, coinText } from './shopParts.js'
+import { Price, SNACK_LIMIT_NOTE, Stepper, coinText } from './shopParts.js'
 import { DialogHost, showDialog } from '../../components/dialog.js'
 
 const COLUMNS = 3
@@ -95,6 +95,7 @@ function BuySheet({ item: shown, once, onOnce, quantity, onQuantity, bought, coi
               ) : null}
               {once ? <Text style={styles.sheetSub}>편지 한 통에 1장 써요 · 지금 {shown.count}장 → {shown.count + quantity}장</Text> : null}
               {item.snacks ? <Text style={styles.sheetSub}>지금 간식 {snacks}개 → {snacks + item.snacks * quantity}개</Text> : null}
+              {item.snacks ? <Text style={styles.sheetNote}>{SNACK_LIMIT_NOTE}</Text> : null}
               {item.snacks || item.consumable ? (
                 <View style={styles.sheetQuantity}>
                   <Text style={styles.sheetLabel}>수량</Text>
@@ -621,6 +622,7 @@ const styles = StyleSheet.create({
   sheetArt: { alignSelf: 'center', padding: 12, borderRadius: 18, backgroundColor: colors.primarySoft },
   sheetName: { marginTop: 12, fontSize: 17, color: colors.text, textAlign: 'center' },
   sheetSub: { marginTop: 4, fontSize: 13, color: colors.text2, textAlign: 'center' },
+  sheetNote: { marginTop: 6, fontSize: 11, color: colors.muted, textAlign: 'center' },
   sheetRows: { marginTop: 16, paddingHorizontal: 14, borderRadius: 12, backgroundColor: colors.lineSoft },
   sheetRow: {
     flexDirection: 'row',

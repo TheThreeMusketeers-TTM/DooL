@@ -27,6 +27,8 @@ export function expRatio({ level, exp }) {
  * 다 큰 펫(Lv5)은 경험치를 더 쌓지 않는다.
  * @returns {{ level: number, exp: number, leveledUp: boolean }}
  */
+export const SNACK_FEEDS_PER_DAY = 5
+
 export function addExp({ level, exp }, amount) {
   let nextLevel = clampLevel(level)
   if (nextLevel >= MAX_LEVEL) return { level: MAX_LEVEL, exp: 0, leveledUp: false }
