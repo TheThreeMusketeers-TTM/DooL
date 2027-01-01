@@ -13,7 +13,6 @@ import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
 import java.time.Clock;
 import java.time.LocalDateTime;
-import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -25,13 +24,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class EmailAuthService {
-
-    /**
-     * 영문 1자 이상 + 숫자 1자 이상, 8~64자. 공백과 한글은 받지 않는다.
-     * 64자로 막는 건 BCrypt가 72바이트까지만 쓰기 때문이다
-     */
-    private static final Pattern PASSWORD_RULE =
-            Pattern.compile("^(?=.*[A-Za-z])(?=.*\\d)[\\x21-\\x7E]{8,64}$");
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -46,9 +38,7 @@ public class EmailAuthService {
     @Transactional
     public TokenResponse signup(SignupRequest request) {
         String email = request.email();
-        if (!PASSWORD_RULE.matcher(request.password()).matches()) {
-            throw new BusinessException(ErrorCode.INVALID_PASSWORD_FORMAT);
-        }
+        PasswordRule.check(request.password());
         AgreementsRequest agreements = request.agreements();
         if (!agreements.termsAgreed() || !agreements.privacyAgreed()) {
             throw new BusinessException(ErrorCode.REQUIRED_TERMS_NOT_AGREED);

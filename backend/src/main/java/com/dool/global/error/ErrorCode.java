@@ -25,6 +25,14 @@ public enum ErrorCode {
     REQUIRED_TERMS_NOT_AGREED(HttpStatus.BAD_REQUEST, "필수 약관에 동의해 주세요"),
     LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 맞지 않아요"),
 
+    // 비밀번호 찾기
+    INVALID_RESET_CODE(HttpStatus.BAD_REQUEST, "인증 코드가 맞지 않아요"),
+    RESET_CODE_EXPIRED(HttpStatus.BAD_REQUEST, "인증 코드 시간이 지났어요. 새 코드를 받아 주세요"),
+    RESET_CODE_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "인증 코드를 여러 번 틀렸어요. 새 코드를 받아 주세요"),
+    RESET_CODE_SEND_LIMIT(HttpStatus.TOO_MANY_REQUESTS, "인증 코드는 1분에 한 번, 하루 5번까지 보낼 수 있어요"),
+    INVALID_RESET_TOKEN(HttpStatus.BAD_REQUEST, "비밀번호를 바꿀 수 있는 시간이 지났어요. 처음부터 다시 해 주세요"),
+    MAIL_NOT_CONFIGURED(HttpStatus.SERVICE_UNAVAILABLE, "지금은 메일을 보낼 수 없어요. 잠시 후 다시 시도해 주세요"),
+
     // 캐릭터
     ITEM_NOT_AVAILABLE(HttpStatus.FORBIDDEN, "가지고 있지 않은 아이템이에요"),
     PARTNER_NOT_CONNECTED(HttpStatus.NOT_FOUND, "아직 연결된 상대가 없어요"),
