@@ -32,7 +32,7 @@ import ShopScreen from '../shop/ShopScreen.js'
 import { DEFAULT_FLOOR_COLOR, DEFAULT_WALL_COLOR, ROOM_HEIGHT, fitRoom } from '../home/roomLayout.js'
 import ColorPickerSheet from './ColorPickerSheet.js'
 import { FURNITURE_COLORS, FURNITURE_PAINT, furnitureColor } from '../../pixel/furnitureColors.js'
-import { flipFurniture, moveFurniture, ordered, paintFurnitureItem, placeFurniture, removeFurniture, shiftFurniture } from './furniture.js'
+import { flipFurniture, layerFurniture, moveFurniture, ordered, paintFurnitureItem, placeFurniture, removeFurniture, shiftFurniture } from './furniture.js'
 import RoomEditor from './RoomEditor.js'
 import { DialogHost, showDialog } from '../../components/dialog.js'
 
@@ -64,7 +64,7 @@ const draftOf = ({ character, petAccessory, room }) => ({
 
 // 상대가 그 사이에 방을 바꿨는지 볼 때 비교하는 값 (가구는 키 순서에 상관없이)
 const roomSignature = ({ wall, floor, wallColor, floorColor, furniture }) =>
-  JSON.stringify([wall, floor, wallColor, floorColor, ordered(furniture).map((f) => [f.item, f.x, f.y, f.flipped, f.color ?? null])])
+  JSON.stringify([wall, floor, wallColor, floorColor, ordered(furniture).map((f) => [f.item, f.x, f.y, f.flipped, f.color ?? null, f.layer ?? null])])
 
 const confirmOverwrite = () =>
   new Promise((resolve) =>
@@ -382,6 +382,7 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
           }}
           onFlip={(item) => setFurniture((list) => flipFurniture(list, item))}
           onShift={(item, step) => setFurniture((list) => shiftFurniture(list, item, step))}
+          onLayer={(item, layer) => setFurniture((list) => layerFurniture(list, item, layer))}
           onRemove={(item) => {
             setFurniture((list) => removeFurniture(list, item))
             setPickedFurniture(null)
