@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { hasServer } from '../../api/client.js'
 import {
+  changePassword,
   fetchMypageSummary,
   fetchPetAlbum,
   fetchQnaBookDetail,
@@ -10,6 +11,7 @@ import {
   mypageErrorMessage,
   saveQnaBookCover,
   updateMyProfile,
+  verifyCurrentPassword,
   withdrawAccount,
 } from '../../api/mypage.js'
 import { Text } from '../../components/AppText.js'
@@ -25,6 +27,7 @@ import { HOME_MOCK } from '../home/homeMock.js'
 import NotificationSettings from '../notification/NotificationSettings.js'
 import AccountWithdrawModal from './AccountWithdrawModal.js'
 import DoolProBannerCard from './DoolProBannerCard.js'
+import PasswordChangeModal from './PasswordChangeModal.js'
 import PetGrowthAlbumModal from './PetGrowthAlbumModal.js'
 import ProfileCoupleCard from './ProfileCoupleCard.js'
 import ProfileEditModal from './ProfileEditModal.js'
@@ -81,6 +84,7 @@ export default function MyPageScreen({
   const [bookshelfOpen, setBookshelfOpen] = useState(false)
   const [petAlbumOpen, setPetAlbumOpen] = useState(false)
   const [notificationSettingsOpen, setNotificationSettingsOpen] = useState(false)
+  const [passwordChangeOpen, setPasswordChangeOpen] = useState(false)
   const [withdrawOpen, setWithdrawOpen] = useState(false)
   const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
@@ -164,6 +168,7 @@ export default function MyPageScreen({
   }, [partner, serverSummary?.partner?.nickname])
 
   const resolvedEmail = serverSummary?.me?.email ?? email
+  const isEmailAccount = hasServer ? serverSummary?.me?.provider === 'EMAIL' : true
   const resolvedSubscription = serverSummary?.subscription ?? subscription
   const resolvedStartedOn = serverSummary?.couple?.startedOn ?? startedOn
   const resolvedDdayTitle = serverSummary?.couple?.ddayTitle ?? ddayTitle
@@ -295,6 +300,28 @@ export default function MyPageScreen({
     setNotificationSettingsOpen(true)
   }
 
+  const handleVerifyCurrentPassword = async (currentPassword) => {
+    try {
+      await verifyCurrentPassword(currentPassword)
+    } catch (e) {
+      const err = new Error(e?.code || 'UNKNOWN')
+      err.userMessage = mypageErrorMessage(e, '현재 비밀번호를 확인하지 못했어요.')
+      throw err
+    }
+  }
+
+  const handleChangePassword = async ({ currentPassword, newPassword }) => {
+    try {
+      await changePassword({ currentPassword, newPassword })
+      setPasswordChangeOpen(false)
+      showToast('비밀번호를 변경했어요')
+    } catch (e) {
+      const err = new Error(e?.code || 'UNKNOWN')
+      err.userMessage = mypageErrorMessage(e, '비밀번호를 변경하지 못했어요. 잠시 후 다시 시도해 주세요.')
+      throw err
+    }
+  }
+
   const handleCompleteWithdraw = async (confirmText) => {
     try {
       await withdrawAccount(confirmText)
@@ -335,6 +362,10 @@ export default function MyPageScreen({
     }
     if (withdrawOpen) {
       setWithdrawOpen(false)
+      return
+    }
+    if (passwordChangeOpen) {
+      setPasswordChangeOpen(false)
       return
     }
     if (notificationSettingsOpen) {
@@ -410,6 +441,17 @@ export default function MyPageScreen({
       sub: '전체 알림 · 종류별 ON/OFF · 방해 금지 시간',
       onPress: handleOpenNotificationSettings,
     },
+    ...(isEmailAccount
+      ? [
+          {
+            key: 'password',
+            badge: '보안',
+            title: '비밀번호 변경',
+            sub: '현재 비밀번호 확인 후 새 비밀번호로 변경',
+            onPress: () => setPasswordChangeOpen(true),
+          },
+        ]
+      : []),
     {
       key: 'logout',
       badge: '계정',
@@ -632,6 +674,12 @@ export default function MyPageScreen({
       <NotificationSettings
         visible={notificationSettingsOpen}
         onClose={() => setNotificationSettingsOpen(false)}
+      />
+      <PasswordChangeModal
+        visible={passwordChangeOpen}
+        onVerifyCurrentPassword={handleVerifyCurrentPassword}
+        onChangePassword={handleChangePassword}
+        onClose={() => setPasswordChangeOpen(false)}
       />
       <AccountWithdrawModal
         visible={withdrawOpen}
