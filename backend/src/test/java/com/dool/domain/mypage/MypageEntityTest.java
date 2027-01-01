@@ -103,7 +103,7 @@ class MypageEntityTest {
         pet.equipAccessory("RIBBON");
         petRepository.flush();
 
-        eventPublisher.publishEvent(new PetLeveledUpEvent(couple.getId(), pet.getId(), 3));
+        eventPublisher.publishEvent(new PetLeveledUpEvent(couple.getId(), couple.getUser1().getId(), pet.getId(), 3));
         petGrowthRecordRepository.flush();
 
         List<PetGrowthRecord> records = petGrowthRecordRepository.findByPetIdOrderByLevelAsc(pet.getId());
@@ -114,7 +114,7 @@ class MypageEntityTest {
         assertThat(records.get(1).getAccessory()).isEqualTo("RIBBON");
 
         // 같은 레벨 이벤트가 다시 와도 중복 저장하지 않음
-        eventPublisher.publishEvent(new PetLeveledUpEvent(couple.getId(), pet.getId(), 3));
+        eventPublisher.publishEvent(new PetLeveledUpEvent(couple.getId(), couple.getUser1().getId(), pet.getId(), 3));
         petGrowthRecordRepository.flush();
         assertThat(petGrowthRecordRepository.findByPetIdOrderByLevelAsc(pet.getId())).hasSize(2);
     }
