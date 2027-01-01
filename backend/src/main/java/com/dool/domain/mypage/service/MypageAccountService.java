@@ -2,14 +2,19 @@ package com.dool.domain.mypage.service;
 
 import com.dool.domain.couple.entity.Couple;
 import com.dool.domain.couple.repository.CoupleRepository;
+import com.dool.domain.mypage.dto.ChangePasswordRequest;
+import com.dool.domain.mypage.dto.VerifyPasswordRequest;
 import com.dool.domain.mypage.dto.WithdrawAccountRequest;
 import com.dool.domain.mypage.dto.WithdrawAccountResponse;
+import com.dool.domain.user.entity.Provider;
 import com.dool.domain.user.entity.User;
 import com.dool.domain.user.repository.UserRepository;
 import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
 import jakarta.persistence.EntityManager;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,9 +29,52 @@ public class MypageAccountService {
 
     public static final String CONFIRM_PHRASE = "탈퇴합니다";
 
+    /**
+     * 영문 1자 이상 + 숫자 1자 이상, 8~64자. 공백과 한글은 받지 않는다 (EmailAuthService / PasswordRule과 동일 규칙).
+     */
+    private static final Pattern PASSWORD_RULE =
+            Pattern.compile("^(?=.*[A-Za-z])(?=.*\\d)[\\x21-\\x7E]{8,64}$");
+
     private final UserRepository userRepository;
     private final CoupleRepository coupleRepository;
+    private final PasswordEncoder passwordEncoder;
     private final EntityManager entityManager;
+
+    /**
+     * 이메일 가입 회원의 현재 비밀번호가 맞는지 확인한다 (DL-120 1단계 확인).
+     */
+    @Transactional(readOnly = true)
+    public void verifyCurrentPassword(Long userId, VerifyPasswordRequest request) {
+        verifyEmailUserPassword(userId, request.currentPassword());
+    }
+
+    /**
+     * 이메일 가입 회원의 비밀번호를 변경한다 (DL-120 2단계 변경).
+     * 소셜 로그인 계정은 차단하고, 현재 비밀번호 일치 · 새 비밀번호 규칙 · 기존 비밀번호와 다름을 검증한다.
+     */
+    @Transactional
+    public void changePassword(Long userId, ChangePasswordRequest request) {
+        User user = verifyEmailUserPassword(userId, request.currentPassword());
+        if (!PASSWORD_RULE.matcher(request.newPassword()).matches()) {
+            throw new BusinessException(ErrorCode.INVALID_PASSWORD_FORMAT);
+        }
+        if (passwordEncoder.matches(request.newPassword(), user.getPassword())) {
+            throw new BusinessException(ErrorCode.SAME_AS_CURRENT_PASSWORD);
+        }
+        user.changePassword(passwordEncoder.encode(request.newPassword()));
+    }
+
+    private User verifyEmailUserPassword(Long userId, String currentPassword) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.USER_NOT_FOUND));
+        if (user.getProvider() != Provider.EMAIL || user.getPassword() == null) {
+            throw new BusinessException(ErrorCode.PASSWORD_CHANGE_NOT_SUPPORTED);
+        }
+        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new BusinessException(ErrorCode.INVALID_CURRENT_PASSWORD);
+        }
+        return user;
+    }
 
     @Transactional
     public WithdrawAccountResponse withdraw(Long userId, WithdrawAccountRequest request) {
