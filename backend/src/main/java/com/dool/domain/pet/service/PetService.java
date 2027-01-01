@@ -194,7 +194,7 @@ public class PetService {
         petLogRepository.save(PetLog.of(pet, userRepository.getReferenceById(userId), action, gained,
                 LocalDateTime.now(clock)));
         if (leveledUp) {
-            eventPublisher.publishEvent(new PetLeveledUpEvent(pet.getCouple().getId(), pet.getId(), pet.getLevel()));
+            eventPublisher.publishEvent(new PetLeveledUpEvent(pet.getCouple().getId(), userId, pet.getId(), pet.getLevel()));
         }
         return PetCareResponse.of(pet, leveledUp, strokesLeft(userId), snackFeedsLeft(pet));
     }
@@ -206,7 +206,10 @@ public class PetService {
 
     /** 펫 행을 잠그고 가져온다. 경험치·간식·쓰다듬기 횟수를 바꾸기 전에 쓴다 */
     private Pet lockMyPet(Long userId) {
-        Couple couple = findCouple(userId);
+        // 구매·보상과 같은 순서(커플 → 펫)로 잠가야 서로 기다리다 멈추지 않는다
+        Long coupleId = coupleRepository.findIdByMember(userId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_COUPLED));
+        Couple couple = coupleRepository.findByIdForUpdate(coupleId).orElseThrow();
         return petRepository.findByCoupleIdForUpdate(couple.getId()).orElseGet(() -> createEgg(couple));
     }
 

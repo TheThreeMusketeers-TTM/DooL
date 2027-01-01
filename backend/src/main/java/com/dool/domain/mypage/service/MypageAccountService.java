@@ -108,6 +108,7 @@ public class MypageAccountService {
         deleteByCouple("delete from CoupleItem i where i.couple.id = :coupleId", coupleId);
         deleteByCouple("delete from CoupleConsumable c where c.couple.id = :coupleId", coupleId);
         deleteByCouple("delete from StudyBet b where b.couple.id = :coupleId", coupleId);
+        deleteByCouple("delete from MissionCompletion m where m.couple.id = :coupleId", coupleId);
 
         // 6. 커플 본체
         deleteByCouple("delete from Couple c where c.id = :coupleId", coupleId);

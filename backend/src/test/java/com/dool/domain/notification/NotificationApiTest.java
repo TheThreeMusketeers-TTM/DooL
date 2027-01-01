@@ -181,7 +181,7 @@ class NotificationApiTest {
 
     @Test
     void 펫_레벨업은_두_사람에게_알린다() throws Exception {
-        eventPublisher.publishEvent(new PetLeveledUpEvent(couple.getId(), 1L, 3));
+        eventPublisher.publishEvent(new PetLeveledUpEvent(couple.getId(), couple.getUser1().getId(), 1L, 3));
 
         list(minji).andExpect(jsonPath("$.items[0].message").value("펫이 Lv.3이 됐어요"));
         list(junho).andExpect(jsonPath("$.items[*].type", contains("PET")));
