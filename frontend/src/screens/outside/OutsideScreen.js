@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Modal, Pressable, StyleSheet, View } from 'react-native'
+import { Modal, Pressable, StyleSheet, View, AppState } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Text } from '../../components/AppText.js'
 import PixelIcon from '../../components/icons/PixelIcon.js'
@@ -56,6 +56,13 @@ export default function OutsideScreen({ visible, partner, pet, newLetters, coins
       setWriting(false)
     }
   }, [visible, load])
+
+  // 앱으로 돌아오면 그 사이 온 편지를 받는다. 못 받으면 보이던 우체통을 그대로 둔다
+  useEffect(() => {
+    if (!visible) return undefined
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && fetchMailbox().then(setMailbox).catch(() => {}))
+    return () => sub.remove()
+  }, [visible])
 
   useEffect(() => {
     if (mailbox) onUnreadLetters(mailbox.unread.length)

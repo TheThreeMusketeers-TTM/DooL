@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Pressable, StyleSheet, View } from 'react-native'
+import { Pressable, StyleSheet, View, AppState } from 'react-native'
 import { Text } from '../../components/AppText.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import PixelIcon from '../../components/icons/PixelIcon.js'
@@ -20,6 +20,8 @@ import StreakPopup from './StreakPopup.js'
 import PetNameSheet from './PetNameSheet.js'
 import ShopScreen from '../shop/ShopScreen.js'
 import { fetchHome } from '../../api/home.js'
+import { hasServer } from '../../api/client.js'
+import HomeLoading from './HomeLoading.js'
 import CoinScreen from '../shop/CoinScreen.js'
 import DecorScreen from '../decor/DecorScreen.js'
 import CalendarScreen from '../calendar/CalendarScreen.js'
@@ -62,9 +64,19 @@ export default function HomeScreen({ initialHome = HOME_MOCK, onLogout }) {
   const [startQuestion, setStartQuestion] = useState(null) // 기록 탭을 열면서 바로 띄울 질문
   const [streakOpen, setStreakOpen] = useState(false)
 
+  const [loaded, setLoaded] = useState(!hasServer) // 서버의 홈 정보를 한 번이라도 받았는지
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0) // 올리면 홈 정보를 다시 받는다
+
+  // 앱으로 돌아오면 그 사이 상대가 보낸 편지, 코인, 방 변경을 다시 받는다
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => state === 'active' && setAttempt((n) => n + 1))
+    return () => sub.remove()
+  }, [])
+
   // 홈에 들어올 때 디데이 · 코인 · 캐릭터 · 방을 서버 값으로 맞춘다. 상대가 꾸민 것도 이때 반영된다 (펫은 usePetCare)
   useEffect(() => {
-    if (!atHome) return
+    if (loaded && !atHome && !outsideOpen) return
     let current = true
     fetchHome()
       .then((server) => {
@@ -80,12 +92,13 @@ export default function HomeScreen({ initialHome = HOME_MOCK, onLogout }) {
           partner: { ...cur.partner, name: server.partner.name ?? cur.partner.name, character: server.partner.character },
           room: { ...cur.room, ...server.room },
         }))
+        setLoaded(true)
       })
-      .catch(() => {})
+      .catch(() => current && setLoadFailed(true))
     return () => {
       current = false
     }
-  }, [atHome])
+  }, [atHome, outsideOpen, attempt])
 
   // 타이머를 켜 둔 채 앱을 다시 열면 바로 공부 화면으로 간다
   useEffect(() => {
@@ -158,6 +171,20 @@ export default function HomeScreen({ initialHome = HOME_MOCK, onLogout }) {
   const applyProfile = ({ nickname }) =>
     setHome((cur) => ({ ...cur, me: { ...cur.me, name: nickname } }))
   const defaultTitle = `${home.me.name} ♥ ${home.partner.name}`
+
+  if (!loaded || !petCare.ready) {
+    return (
+      <HomeLoading
+        failed={loadFailed || petCare.failed}
+        onRetry={() => {
+          setLoadFailed(false)
+          setAttempt((n) => n + 1)
+          petCare.reload()
+        }}
+        onLogout={onLogout}
+      />
+    )
+  }
 
   return (
     <NoticeContext.Provider value={{ onOpen: openNotice, onUnread: setUnreadNotifications }}>

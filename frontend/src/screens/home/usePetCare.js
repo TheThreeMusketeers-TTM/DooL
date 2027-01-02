@@ -33,6 +33,8 @@ export default function usePetCare(pet, setHome, { atHome, openSnackShop }) {
   const seq = useRef(0)
   const version = useRef(0) // 펫을 바꿀 때마다 올린다. 그 전에 보낸 조회 결과는 버린다
   const loaded = useRef(!hasServer)
+  const [ready, setReady] = useState(!hasServer) // 서버의 펫을 한 번이라도 받았는지
+  const [failed, setFailed] = useState(false)
 
   const show = (type, text) => setPetEvent({ type, text, id: ++seq.current })
   const apply = useCallback((changes) => setHome((cur) => ({ ...cur, pet: { ...cur.pet, ...changes } })), [setHome])
@@ -42,19 +44,26 @@ export default function usePetCare(pet, setHome, { atHome, openSnackShop }) {
     const next = await fetchPet()
     if (!next || started !== version.current) return
     loaded.current = true
+    setReady(true)
     apply(next)
   }, [apply])
 
   const reload = useCallback(() => {
-    if (!busy.current) load().catch(() => show('message', '펫 정보를 불러오지 못했어요'))
+    if (busy.current) return
+    setFailed(false)
+    load().catch(() => {
+      setFailed(true)
+      show('message', '펫 정보를 불러오지 못했어요')
+    })
   }, [load])
 
   useEffect(() => {
-    if (!atHome) return
+    // 첫 조회는 다른 화면이 먼저 열려 있어도 한다. 그러지 않으면 홈이 계속 기다린다
+    if (!atHome && ready) return
     reload()
     const subscription = AppState.addEventListener('change', (state) => state === 'active' && reload())
     return () => subscription.remove()
-  }, [atHome, reload])
+  }, [atHome, ready, reload])
 
   const explain = (code) => {
     if (code === 'STROKE_LIMIT') show('message', '오늘은 충분히 쓰다듬었어요')
@@ -148,6 +157,9 @@ export default function usePetCare(pet, setHome, { atHome, openSnackShop }) {
   }
 
   return {
+    ready,
+    failed,
+    reload,
     petEvent,
     pat: () => care('pat'),
     snack: () => care('snack'),
