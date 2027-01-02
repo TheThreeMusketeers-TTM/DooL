@@ -55,11 +55,16 @@ export async function discardStudy() {
   return mockRoom()
 }
 
-/** 이번 주 현황과 내기 내용. @returns {Promise<{ today, weekStart, me, partner, bet: string|null }>} */
+/**
+ * 이번 주 현황과 내기 내용. lastBet은 결과가 정해진 지난주 내기 (loser가 null이면 비김)
+ * @returns {Promise<{ today, weekStart, me, partner, bet: string|null, lastBet: { content: string, loser: 'me'|'partner'|null }|null }>}
+ */
 export async function fetchStudyBoard() {
-  if (!hasServer) return { ...MOCK_WEEK, bet: mock.bet }
+  if (!hasServer) return { ...MOCK_WEEK, bet: mock.bet, lastBet: { content: '설거지 하기', loser: 'partner' } }
   const [week, bet] = await Promise.all([request('GET', '/api/study/week'), request('GET', '/api/study/bet')])
-  return { ...week, bet: bet.thisWeek?.content ?? null }
+  const last = bet.lastWeek
+  const loser = last?.loserId == null ? null : last.loserId === week.me.userId ? 'me' : 'partner'
+  return { ...week, bet: bet.thisWeek?.content ?? null, lastBet: last?.settled ? { content: last.content, loser } : null }
 }
 
 /** 이번 주 내기를 정하거나 바꾼다 */
