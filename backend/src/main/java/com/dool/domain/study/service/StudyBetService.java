@@ -19,6 +19,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -61,7 +62,18 @@ public class StudyBetService {
 
     private void settleEnded(Couple couple, LocalDateTime now) {
         studyBetRepository.findByCoupleIdAndSettledAtIsNullAndWeekStartBefore(couple.getId(), weekStartOf(now.toLocalDate()))
+                .stream()
+                .filter(bet -> !waitsForTimer(couple, bet, now))
                 .forEach(bet -> settle(couple, bet, now));
+    }
+
+    // 주를 넘겨 켜져 있는 타이머는 지워질 수 있어, 월요일 하루는 끝나기를 기다린다
+    private boolean waitsForTimer(Couple couple, StudyBet bet, LocalDateTime now) {
+        LocalDateTime weekEnd = bet.getWeekStart().plusWeeks(1).atStartOfDay();
+        return now.isBefore(weekEnd.plusDays(1)) && Stream.of(couple.getUser1(), couple.getUser2())
+                .anyMatch(user -> studySessionRepository.findByUserIdAndEndedAtIsNull(user.getId())
+                        .filter(session -> session.getStartedAt().isBefore(weekEnd))
+                        .isPresent());
     }
 
     /** 이번 주 내기를 정하거나 바꾼다 */
@@ -90,7 +102,11 @@ public class StudyBetService {
     }
 
     private long weekSeconds(User user, LocalDate weekStart, LocalDateTime now) {
-        List<StudySession> sessions = studySessionRepository.findEndingAfter(user.getId(), weekStart.atStartOfDay());
+        // 기다려도 켜져 있는 타이머는 잊은 것으로 보고 뺀다
+        List<StudySession> sessions = studySessionRepository.findEndingAfter(user.getId(), weekStart.atStartOfDay())
+                .stream()
+                .filter(session -> session.getEndedAt() != null)
+                .toList();
         return IntStream.range(0, 7)
                 .mapToLong(i -> StudyTime.secondsOn(sessions, weekStart.plusDays(i), now))
                 .sum();

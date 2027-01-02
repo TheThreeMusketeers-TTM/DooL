@@ -180,6 +180,34 @@ class StudyTodoBetApiTest {
     }
 
     @Test
+    void 주가_바뀔_때_켜진_타이머가_있으면_끝날_때까지_결과를_미룬다() throws Exception {
+        setBet(minji, "마라탕 사기");
+        study(junho, MONDAY.atTime(20, 0), 30);
+        setNow(MONDAY.plusDays(6).atTime(20, 0));
+        send(minji, post("/api/study/start"));
+
+        setNow(MONDAY.plusWeeks(1).atTime(9, 0));
+        bet(junho).andExpect(jsonPath("$.lastWeek.settled").value(false));
+
+        // 켜 놓고 잊은 기록을 지우면 남은 시간만으로 정한다
+        send(minji, post("/api/study/discard"));
+        bet(junho).andExpect(jsonPath("$.lastWeek.settled").value(true))
+                .andExpect(jsonPath("$.lastWeek.loserId").value(minji.getId()));
+    }
+
+    @Test
+    void 하루가_지나도_켜져_있는_타이머는_빼고_결과를_정한다() throws Exception {
+        setBet(minji, "마라탕 사기");
+        study(junho, MONDAY.atTime(20, 0), 30);
+        setNow(MONDAY.plusDays(6).atTime(20, 0));
+        send(minji, post("/api/study/start"));
+
+        setNow(MONDAY.plusWeeks(1).plusDays(1).atStartOfDay());
+        bet(junho).andExpect(jsonPath("$.lastWeek.settled").value(true))
+                .andExpect(jsonPath("$.lastWeek.loserId").value(minji.getId()));
+    }
+
+    @Test
     void 커플이_아니면_NOT_COUPLED() throws Exception {
         User alone = newUser();
         todos(alone).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_COUPLED"));

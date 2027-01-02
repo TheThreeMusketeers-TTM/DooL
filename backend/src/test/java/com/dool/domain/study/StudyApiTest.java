@@ -182,6 +182,13 @@ class StudyApiTest {
     }
 
     @Test
+    void 시작하자마자_그만한_기록은_연속_일수에_넣지_않는다() throws Exception {
+        study(minji, MONDAY.atTime(20, 0), 0);
+
+        week(minji).andExpect(jsonPath("$.me.streakDays").value(0));
+    }
+
+    @Test
     void 커플이_아니면_NOT_COUPLED이고_토큰이_없으면_401() throws Exception {
         User alone = newUser();
         room(alone).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("NOT_COUPLED"));
