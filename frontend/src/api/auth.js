@@ -18,11 +18,16 @@ const FAKE_EXPIRED_PASSWORD = 'expired123'
 // 가짜 모드에서 앱을 켰을 때 첫 화면. 다른 화면을 보려면 .env.local에 EXPO_PUBLIC_FAKE_STEP을 적는다
 const STEPS = ['LOGIN', 'TERMS', 'CHARACTER', 'START_DATE', 'COUPLE', 'WAITING', 'CONNECTED', 'HOME', 'RECORD', 'RETURNED']
 const FAKE_STEP = STEPS.find((step) => step === process.env.EXPO_PUBLIC_FAKE_STEP) ?? 'HOME'
-// RETURNED: 짝꿍이 탈퇴해서 연결 끊김 화면부터 다시 시작하는 사람
-/** @type {Next} */
-export const FAKE_START = FAKE_STEP === 'RETURNED' ? { step: 'DISCONNECTED', hasCharacter: true } : { step: FAKE_STEP }
-// 가짜 모드에서 로그인한 사람: 방금 가입해서 사귄 날도 커플도 캐릭터도 없다. RETURNED면 캐릭터만 있다
-const FAKE_ME = { termsAgreed: true, hasCharacter: FAKE_STEP === 'RETURNED', connected: false, startDate: null }
+// 가짜 모드에서 로그인한 사람: 방금 가입해서 사귄 날도 커플도 캐릭터도 없다.
+// RETURNED면 짝꿍이 탈퇴해서 연결 끊김 화면부터 다시 시작하는 사람이다
+const FAKE_ME = { termsAgreed: true, hasCharacter: false, connected: false, startDate: null, partnerLeft: FAKE_STEP === 'RETURNED' }
+
+/**
+ * 가짜 모드에서 앱을 켰을 때 갈 곳
+ * @param {boolean} waiting 새 짝꿍을 기다리는 중이었는지 (RETURNED에서만 쓴다)
+ * @returns {Next}
+ */
+export const fakeStart = (waiting) => (FAKE_STEP === 'RETURNED' ? nextOf(FAKE_ME, waiting) : { step: FAKE_STEP })
 
 export const PROVIDER_LABELS = { kakao: '카카오', naver: '네이버', google: 'Google' }
 
@@ -35,28 +40,40 @@ export const isEmailFormat = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normal
 export const isPasswordFormat = (password) => password.length >= 8 && /[A-Za-z]/.test(password) && /[0-9]/.test(password)
 
 /**
- * 로그인한 뒤 갈 곳. 약관 → 사귄 날짜 → 커플 연결 → 캐릭터 → 홈 순서로 안 끝난 것부터.
- * 연결 전인데 캐릭터가 있으면 짝꿍이 탈퇴해서 돌아온 사람이라, 사귄 날짜 대신 연결 끊김부터 보여 준다.
- * @param {{ termsAgreed: boolean, hasCharacter: boolean, connected: boolean, startDate?: string|null }} me GET /api/users/me
- *   startDate는 연결 전에 저장한 사귄 날. 서버가 아직 주지 않으면 사귄 날짜부터 다시 묻는다
- * @returns {'TERMS'|'DISCONNECTED'|'START_DATE'|'COUPLE'|'CHARACTER'|'HOME'}
+ * 짝꿍이 탈퇴해서 혼자 남은 사람인지.
+ * 캐릭터는 연결된 뒤에 만들므로, partnerLeft가 없어도 연결 전인데 캐릭터가 있으면 혼자 남은 사람이다
+ * (서버가 탈퇴할 때 partnerLeft를 남기기 전에 짝꿍이 탈퇴한 경우).
  */
-export function nextStep(me) {
+const isLeftAlone = (me) => !me.connected && Boolean(me.partnerLeft || me.hasCharacter)
+
+/**
+ * 로그인한 뒤 갈 곳. 약관 → 사귄 날짜 → 커플 연결 → 캐릭터 → 홈 순서로 안 끝난 것부터.
+ * 짝꿍이 탈퇴해서 혼자 남은 사람은 연결 끊김부터 보여 준다. 새 짝꿍을 기다리던 중이면 연결 대기로 간다.
+ * @param {{ termsAgreed: boolean, hasCharacter: boolean, connected: boolean, startDate?: string|null, partnerLeft?: boolean }} me GET /api/users/me
+ *   startDate는 연결 전에 저장한 사귄 날
+ * @param {boolean} [waiting] 새 짝꿍을 기다리는 중인지 (auth/waitingMark.js)
+ * @returns {'TERMS'|'DISCONNECTED'|'START_DATE'|'COUPLE'|'WAITING'|'CHARACTER'|'HOME'}
+ */
+export function nextStep(me, waiting = false) {
   if (!me.termsAgreed) return 'TERMS'
-  if (!me.connected) {
-    if (me.startDate) return 'COUPLE'
-    return me.hasCharacter ? 'DISCONNECTED' : 'START_DATE'
-  }
+  if (isLeftAlone(me)) return waiting ? 'WAITING' : 'DISCONNECTED'
+  if (!me.connected) return me.startDate ? 'COUPLE' : 'START_DATE'
   if (!me.hasCharacter) return 'CHARACTER'
   return 'HOME'
 }
 
 /**
  * 다음에 갈 곳과 그 화면들이 쓸 내 정보
- * @typedef {{ step: 'LOGIN'|'TERMS'|'DISCONNECTED'|'START_DATE'|'COUPLE'|'CHARACTER'|'HOME', startDate?: string|null, hasCharacter?: boolean }} Next
+ * @typedef {{ step: 'LOGIN'|'TERMS'|'DISCONNECTED'|'START_DATE'|'COUPLE'|'WAITING'|'CHARACTER'|'HOME', startDate?: string|null, hasCharacter?: boolean, returning?: boolean }} Next
+ *   returning은 짝꿍이 탈퇴해서 혼자 남은 사람인지
  * @returns {Next}
  */
-export const nextOf = (me) => ({ step: nextStep(me), startDate: me.startDate, hasCharacter: me.hasCharacter })
+export const nextOf = (me, waiting = false) => ({
+  step: nextStep(me, waiting),
+  startDate: me.startDate,
+  hasCharacter: me.hasCharacter,
+  returning: isLeftAlone(me),
+})
 
 /** 내 정보 (가입 단계를 정할 때 쓴다) */
 export async function getMe() {
