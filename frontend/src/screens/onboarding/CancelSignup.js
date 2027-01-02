@@ -13,7 +13,7 @@ import { WITHDRAW_CONFIRM_PHRASE } from '../mypage/mypageMock.js'
 
 // 확인 창 문구. 버튼에 destructive를 주지 않아서 빨강 대신 보라로 나온다
 const CANCEL = { title: '가입을 취소할까요?', message: '계정이 바로 삭제돼요', keep: '계속 가입하기', leave: '가입 취소', failed: '가입을 취소하지 못했어요' }
-const WITHDRAW = { title: '탈퇴할까요?', message: '내 계정과 캐릭터가 모두 삭제되고 되돌릴 수 없어요', keep: '취소', leave: '탈퇴하기', failed: '탈퇴하지 못했어요' }
+const WITHDRAW = { title: '탈퇴할까요?', message: '내 계정이 삭제되고 되돌릴 수 없어요', keep: '취소', leave: '탈퇴하기', failed: '탈퇴하지 못했어요' }
 
 /** 계정을 지운다. 그 사이 짝꿍과 연결됐으면 커플까지 지워지므로 지우지 않고 false를 돌려준다 */
 async function removeAccount() {

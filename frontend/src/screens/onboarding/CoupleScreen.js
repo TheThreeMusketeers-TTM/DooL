@@ -22,7 +22,7 @@ const RESIZE_MS = 100 // 키보드만큼 화면이 줄어든 다음에 스크롤
  * @param {{ code: string, until: number }|null} props.invite 내 코드
  * @param {string|null} props.problem 서버에 연결하지 못했을 때 안내
  * @param {(code: string) => Promise<string|null>} props.connect 실패하면 안내 문구를 돌려준다
- * @param {boolean} props.returning 짝꿍이 탈퇴해서 돌아온 사람인지 (캐릭터가 이미 있다)
+ * @param {boolean} props.returning 짝꿍이 탈퇴해서 혼자 남은 사람인지
  * @param {() => void} props.onBack 사귄 날짜로
  * @param {() => void} props.onWait 연결 대기 화면으로
  * @param {() => void} props.onCanceled 가입을 취소해서 계정을 지웠을 때

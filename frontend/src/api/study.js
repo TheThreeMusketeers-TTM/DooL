@@ -48,6 +48,13 @@ export async function stopStudy() {
   return mockRoom()
 }
 
+/** 켜 놓고 잊은 타이머를 기록 없이 버린다 */
+export async function discardStudy() {
+  if (hasServer) return request('POST', '/api/study/discard')
+  mock.startedAt = null
+  return mockRoom()
+}
+
 /** 이번 주 현황과 내기 내용. @returns {Promise<{ today, weekStart, me, partner, bet: string|null }>} */
 export async function fetchStudyBoard() {
   if (!hasServer) return { ...MOCK_WEEK, bet: mock.bet }

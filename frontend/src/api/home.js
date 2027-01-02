@@ -1,12 +1,12 @@
 import { hasServer, request } from './client.js'
 
-// 서버의 방에는 색을 바꾸지 않은 가구의 color가 null로 온다. 앱은 color가 없는 것으로 다룬다
+// 서버의 방에는 고르지 않은 color·layer가 null로 온다. 앱은 값이 없는 것으로 다룬다
 const roomOf = ({ wall, floor, wallColor, floorColor, furniture }) => ({
   wall,
   floor,
   wallColor,
   floorColor,
-  furniture: furniture.map(({ color, ...f }) => (color ? { ...f, color } : f)),
+  furniture: furniture.map(({ color, layer, ...f }) => ({ ...f, ...(color && { color }), ...(layer && { layer }) })),
 })
 
 /**

@@ -29,6 +29,7 @@ public class RoomService {
 
     private static final Pattern ITEM_KEY = Pattern.compile("[A-Z0-9_]{1,50}");
     private static final Pattern HEX_COLOR = Pattern.compile("#[0-9A-Fa-f]{6}");
+    private static final Set<String> LAYERS = Set.of("FRONT", "BACK");
     private static final int MAX_FURNITURE = 50;
     private static final int MAX_Z = 1000;
 
@@ -133,8 +134,11 @@ public class RoomService {
             if (z < 0 || z >= MAX_Z) {
                 throw new BusinessException(ErrorCode.INVALID_INPUT);
             }
+            if (f.layer() != null && !LAYERS.contains(f.layer())) {
+                throw new BusinessException(ErrorCode.INVALID_INPUT);
+            }
             specs.add(new FurnitureSpec(
-                    item, f.x(), f.y(), Boolean.TRUE.equals(f.flipped()), z, parseColor(f.color())));
+                    item, f.x(), f.y(), Boolean.TRUE.equals(f.flipped()), z, parseColor(f.color()), f.layer()));
         }
         return specs;
     }

@@ -230,6 +230,18 @@ class DecorApiTest {
     }
 
     @Test
+    void 고른_앞뒤는_저장되고_고르지_않으면_비어_있다() throws Exception {
+        own("room-bed");
+        saveRoom(minji, "{\"furniture\":[{\"item\":\"BED\",\"x\":10,\"y\":100,\"layer\":\"FRONT\"}]}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.furniture[0].layer").value("FRONT"));
+        saveRoom(minji, "{\"furniture\":[{\"item\":\"BED\",\"x\":10,\"y\":100}]}")
+                .andExpect(jsonPath("$.furniture[0].layer").isEmpty());
+        saveRoom(minji, "{\"furniture\":[{\"item\":\"BED\",\"x\":10,\"y\":100,\"layer\":\"TOP\"}]}")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void 보내지_않은_값은_그대로_둔다() throws Exception {
         own("room-bed");
         saveRoom(minji, "{\"wallColor\":\"#FFF3DF\",\"furniture\":[{\"item\":\"BED\",\"x\":10,\"y\":100,\"z\":0}]}")
