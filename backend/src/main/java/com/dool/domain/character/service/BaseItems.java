@@ -21,7 +21,8 @@ final class BaseItems {
             Gender.FEMALE, new EnumMap<>(Map.of(
                     CharacterLayer.BODY, "FEMALE",
                     CharacterLayer.HAIR, "BOB",
-                    CharacterLayer.OUTFIT, "TEE_FEMALE")),
+                    CharacterLayer.OUTFIT, "TEE_FEMALE",
+                    CharacterLayer.BOTTOM, "SHORTS")),
             Gender.MALE, new EnumMap<>(Map.of(
                     CharacterLayer.BODY, "MALE",
                     CharacterLayer.HAIR, "SHORT",

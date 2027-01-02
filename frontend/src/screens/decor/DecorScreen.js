@@ -3,6 +3,7 @@ import { ActivityIndicator, Modal, PixelRatio, Pressable, ScrollView, StyleSheet
 import { Text } from '../../components/AppText.js'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import {
+  BODY_DEFAULTS,
   BODIES,
   CHARACTER_SLOTS,
   DEFAULT_FLOOR,
@@ -472,7 +473,8 @@ export default function DecorScreen({ visible, initialTab = 'character', me, par
             <EmptyOwned label={slot.label} onShop={() => setShopTab('character')} />
           ) : (
             <View style={styles.grid}>
-              <OptionCard width={cardWidth} label="없음" selected={!current} onPress={() => setPart(slot.layer, null)} />
+              {/* 기본 옷이 있는 칸은 서버가 빈 자리를 다시 채워서 비워 둘 수 없다 */}
+              {!BODY_DEFAULTS[body][slot.layer] && <OptionCard width={cardWidth} label="없음" selected={!current} onPress={() => setPart(slot.layer, null)} />}
               {owned.map((it) => (
                 <OptionCard
                   key={it.id}
