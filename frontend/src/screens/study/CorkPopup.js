@@ -242,6 +242,12 @@ function BetSheet({ board, names, onChanged }) {
           </Pressable>
         </View>
       )}
+      {board.lastBet && (
+        <View style={styles.last}>
+          <Text style={styles.sub}>지난주 · {board.lastBet.content}</Text>
+          <Text style={styles.streak}>{board.lastBet.loser ? `진 사람 · ${names[board.lastBet.loser]}` : '비겼어요'}</Text>
+        </View>
+      )}
     </Sheet>
   )
 }
@@ -331,6 +337,7 @@ const styles = StyleSheet.create({
   input: { flex: 1, paddingVertical: 6, paddingHorizontal: 8, borderWidth: 1, borderColor: colors.primaryLine, borderRadius: 8, fontSize: 13, color: colors.text },
   betRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   betBody: { flex: 1, gap: 3 },
+  last: { gap: 3, paddingTop: 8, borderTopWidth: 1, borderTopColor: '#EEE8DA' },
   betText: { fontSize: 15, color: colors.text },
   soft: { paddingHorizontal: 11, paddingVertical: 8, borderRadius: 11, backgroundColor: colors.primarySoft },
 })
