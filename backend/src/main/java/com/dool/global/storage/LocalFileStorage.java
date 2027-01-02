@@ -93,6 +93,11 @@ public class LocalFileStorage implements FileStorage {
         }
     }
 
+    @Override
+    public void delete(String key) throws IOException {
+        Files.deleteIfExists(inside(key));
+    }
+
     private Path inside(String key) throws IOException {
         Path path = root.resolve(key).normalize();
         if (!path.startsWith(root)) {
