@@ -191,7 +191,7 @@ function fakeSave(content) {
 const withPartnerName = (question) => ({ ...question, partner: { ...question.partner, nickname: question.partner.nickname ?? '짝꿍' } })
 
 /** 오늘의 질문. 준비된 질문을 다 썼으면 null */
-async function fetchToday() {
+export async function fetchToday() {
   if (!hasServer) return fakeQnaHome().today
   try {
     return withPartnerName(await request('GET', '/api/qna/today'))

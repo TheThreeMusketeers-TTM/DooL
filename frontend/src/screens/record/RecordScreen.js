@@ -40,8 +40,9 @@ function dateLine(startedOn) {
  * @param {() => void} props.onClose 홈으로
  * @param {(tab: { key: string, label: string }) => void} [props.onPressTab] 아래 탭. 없으면 홈만 onClose로 간다
  * @param {object} [props.me] 홈이 가진 { name, character }. partner · pet · startedOn과 함께, 새로 받기 전까지 먼저 보여 준다
+ * @param {object} [props.startQuestion] 열자마자 띄울 질문. 띄우면 onStarted를 부른다
  */
-export default function RecordScreen({ visible, onClose, onPressTab, ...given }) {
+export default function RecordScreen({ visible, onClose, onPressTab, startQuestion, onStarted, ...given }) {
   const insets = useSafeAreaInsets()
   const open = visible !== false
   const [section, setSection] = useState('QNA')
@@ -95,6 +96,19 @@ export default function RecordScreen({ visible, onClose, onPressTab, ...given })
       setHistoryOpen(false)
     }
   }, [open, load])
+
+  useEffect(() => {
+    if (!open || !startQuestion) return undefined
+    setSection('QNA')
+    // 기록 탭 창이 다 뜬 뒤에 질문 창을 연다
+    const timer = setTimeout(() => {
+      setQuestion(startQuestion)
+      onStarted?.()
+    }, MODAL_CLOSE_MS)
+    return () => clearTimeout(timer)
+    // onStarted는 매번 새로 만들어져서 넣지 않는다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, startQuestion])
 
   const refresh = () => {
     setRefreshing(true)

@@ -99,7 +99,7 @@ export default function CoinScreen({ visible, coins, onChange, onClose }) {
           </View>
 
           <Text style={styles.note}>
-            코인은 상점에서 아이템과 펫 간식을 살 때 써요.{'\n'}오늘의 미션을 하면 코인을 받을 수도 있어요.
+            코인은 상점에서 아이템과 펫 간식을 살 때 써요.{'\n'}오늘의 질문에 둘 다 답하면 코인을 받을 수도 있어요.
           </Text>
         </ScrollView>
       </View>

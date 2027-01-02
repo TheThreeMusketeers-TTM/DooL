@@ -15,6 +15,7 @@ import DdayScreen from '../dday/DdayScreen.js'
 import { ddayCount } from '../../utils/dday.js'
 import usePetCare from './usePetCare.js'
 import useStreak from './useStreak.js'
+import useTodayQuestion from './useTodayQuestion.js'
 import StreakPopup from './StreakPopup.js'
 import PetNameSheet from './PetNameSheet.js'
 import ShopScreen from '../shop/ShopScreen.js'
@@ -57,6 +58,8 @@ export default function HomeScreen({ initialHome = HOME_MOCK, onLogout }) {
   const atHome = !ddayOpen && !shopTab && !coinOpen && !decorOpen && !recordOpen && !calendarOpen && !travelOpen && !myPageOpen && !studyOpen && !outsideOpen
   const petCare = usePetCare(home.pet, setHome, { atHome, openSnackShop: () => setShopTab('snack') })
   const streak = useStreak(atHome)
+  const todayQuestion = useTodayQuestion(atHome)
+  const [startQuestion, setStartQuestion] = useState(null) // 기록 탭을 열면서 바로 띄울 질문
   const [streakOpen, setStreakOpen] = useState(false)
 
   // 홈에 들어올 때 디데이 · 코인 · 캐릭터 · 방을 서버 값으로 맞춘다. 상대가 꾸민 것도 이때 반영된다 (펫은 usePetCare)
@@ -202,10 +205,13 @@ export default function HomeScreen({ initialHome = HOME_MOCK, onLogout }) {
               <Text style={styles.decoText}>꾸미기</Text>
             </Pressable>
             <MissionCard
-              mission={home.mission}
+              question={todayQuestion}
               streak={streak?.streak}
               onPressStreak={() => setStreakOpen(true)}
-              onPressAction={() => goTo('오늘의 미션')}
+              onPressAction={() => {
+                setStartQuestion(todayQuestion)
+                setRecordOpen(true)
+              }}
             />
           </View>
         </RoomStage>
@@ -322,6 +328,8 @@ export default function HomeScreen({ initialHome = HOME_MOCK, onLogout }) {
           partner={home.partner}
           pet={home.pet}
           startedOn={home.startedOn}
+          startQuestion={startQuestion}
+          onStarted={() => setStartQuestion(null)}
           onPressTab={(tab) => {
             if (tab.key === 'home') setRecordOpen(false)
             else if (tab.key === 'calendar') {

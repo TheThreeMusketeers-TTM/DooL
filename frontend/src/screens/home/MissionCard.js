@@ -3,15 +3,31 @@ import { Text } from '../../components/AppText.js'
 import PixelIcon from '../../components/icons/PixelIcon.js'
 import { colors } from '../../theme/colors.js'
 
-// 하단 오늘의 미션 칸 (미션 내용 연결은 DL-14). 칸을 누르면 연속 달성을 본다
-export default function MissionCard({ mission, streak, onPressStreak, onPressAction }) {
+// 오늘의 질문 → 칸에 쓸 글과 버튼. 사진 질문인 날은 '사진 미션'이라고 부른다
+function viewOf(question) {
+  if (!question) return { label: '오늘의 질문', title: question === null ? '새 질문을 준비하고 있어요' : '질문을 불러오고 있어요' }
+  const { type, content, me, partner } = question
+  const photo = type === 'PHOTO'
+  let action = photo ? '사진 올리기' : '답하기'
+  if (me.answered) action = partner.answered ? '답 보기' : '내 답 보기'
+  return {
+    label: photo ? '오늘의 사진 미션' : '오늘의 질문',
+    count: `${Number(me.answered) + Number(partner.answered)}/2`,
+    title: content,
+    action,
+  }
+}
+
+// 하단 오늘의 질문 칸. 글을 누르면 연속 달성을 본다
+export default function MissionCard({ question, streak, onPressStreak, onPressAction }) {
+  const { label, count, title, action } = viewOf(question)
   return (
     <View style={styles.card}>
       <PixelIcon name="bang" width={30} />
       <Pressable onPress={onPressStreak} style={styles.texts} accessibilityRole="button" accessibilityLabel="연속 달성 보기">
         <View style={styles.labelRow}>
           <Text style={styles.label}>
-            오늘의 미션 <Text style={styles.count}>{mission.done}/{mission.total}</Text>
+            {label} <Text style={styles.count}>{count}</Text>
           </Text>
           {streak > 0 && (
             <View style={styles.streak}>
@@ -20,12 +36,14 @@ export default function MissionCard({ mission, streak, onPressStreak, onPressAct
           )}
         </View>
         <Text style={styles.title} numberOfLines={1}>
-          {mission.title}
+          {title}
         </Text>
       </Pressable>
-      <Pressable onPress={onPressAction} style={styles.button} accessibilityRole="button" accessibilityLabel={`미션 ${mission.actionLabel}`}>
-        <Text style={styles.buttonText}>{mission.actionLabel}</Text>
-      </Pressable>
+      {action && (
+        <Pressable onPress={onPressAction} style={styles.button} accessibilityRole="button" accessibilityLabel={action}>
+          <Text style={styles.buttonText}>{action}</Text>
+        </Pressable>
+      )}
     </View>
   )
 }
