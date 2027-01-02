@@ -29,8 +29,8 @@ const SHOWN_FALLBACK_MS = 3000 // 보였다는 신호가 오지 않아도 스플
 const SPLASH_HOLD = __DEV__ && process.env.EXPO_PUBLIC_SPLASH_HOLD === '1'
 const COUPLE_WAIT_MS = 800 // 꾸민 캐릭터가 이보다 늦으면 기본 캐릭터로 보여 준다
 
-// 홈은 서버에서 이름을 못 받으면 처음 값을 그대로 보여 준다. 짝꿍이 아직 캐릭터를 안 만들었을 때 가짜 이름이 뜨지 않게 한다
-const FIRST_HOME = hasServer ? { ...HOME_MOCK, partner: { ...HOME_MOCK.partner, name: '짝꿍' } } : HOME_MOCK
+// 홈은 서버에서 이름을 못 받으면 처음 값을 그대로 보여 준다. 캐릭터를 아직 안 만들었을 때 가짜 이름이 뜨지 않게 한다
+const FIRST_HOME = hasServer ? { ...HOME_MOCK, me: { ...HOME_MOCK.me, name: '나' }, partner: { ...HOME_MOCK.partner, name: '짝꿍' } } : HOME_MOCK
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 

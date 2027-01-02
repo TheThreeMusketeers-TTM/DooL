@@ -5,8 +5,8 @@
 export const SPRITE_WIDTH = 24
 export const SPRITE_HEIGHT = 32
 
-// 헤어스타일 썸네일: 캐릭터에서 머리 부분만 (y5~20)
-export const HEAD_REGION = { x: 0, y: 5, w: 24, h: 16 }
+// 헤어스타일 썸네일: 캐릭터에서 머리 부분만 (y4~19)
+export const HEAD_REGION = { x: 0, y: 4, w: 24, h: 16 }
 
 // 펫은 캐릭터와 따로 그리는 20×20 스프라이트 (pet/ 폴더)
 export const PET_WIDTH = 20
