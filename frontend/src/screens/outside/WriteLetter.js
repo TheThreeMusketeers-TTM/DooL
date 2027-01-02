@@ -32,9 +32,10 @@ function Paper({ code, width, title, content, onTitle, onContent }) {
   const line = { color: ink, fontSize: row * 0.5, lineHeight: row }
 
   return (
-    <View style={{ width, height: image ? image.height() * scale : 0 }}>
+    // 그림이 오기 전에도 자리를 잡아 둬서, 글씨만 먼저 뜨거나 아래 내용이 위로 뭉치지 않게 한다
+    <View style={{ width, height: (top + lines * band + LETTER_PAPER.height - LETTER_PAPER.bottom) * scale }}>
       {image && <PixelCanvas image={image} width={image.width()} height={image.height()} scale={scale} />}
-      <View style={[styles.writing, { top: top * scale, left: textX * scale, width: (textRight - textX) * scale }]}>
+      <View style={[styles.writing, !image && styles.waiting, { top: top * scale, left: textX * scale, width: (textRight - textX) * scale }]}>
         {/* 줄 수를 재는 안 보이는 글. 입력칸보다 아래에 깔리게 맨 앞에 둔다. 입력칸의 크기는 minHeight가 섞여 나와서 쓰지 않는다 */}
         <Text style={[line, styles.measure]} allowFontScaling={false} onTextLayout={(e) => setContentLines(e.nativeEvent.lines.length)}>
           {content + '\u200b'}
@@ -46,21 +47,29 @@ function Paper({ code, width, title, content, onTitle, onContent }) {
           cursorColor={ink}
           placeholder="제목"
           placeholderTextColor={colors.faint}
-          style={[styles.input, line, { height: row, fontSize: row * 0.6, marginTop: -TITLE_LIFT * scale, marginBottom: TITLE_LIFT * scale }]}
+          // 안드로이드는 lineHeight를 쓴 글에만 주고 안내 글에는 안 줘서, 쓰는 순간 글씨가 내려간다
+          style={[styles.input, line, styles.title, { height: row, fontSize: row * 0.6, marginTop: -TITLE_LIFT * scale, marginBottom: TITLE_LIFT * scale }]}
           allowFontScaling={false}
         />
-        <TextInput
-          value={content}
-          onChangeText={onContent}
-          maxLength={CONTENT_MAX}
-          cursorColor={ink}
-          multiline
-          scrollEnabled={false}
-          placeholder="하고 싶은 말을 적어 주세요"
-          placeholderTextColor={colors.faint}
-          style={[styles.input, line, { minHeight: row * (lines - 1) }]}
-          allowFontScaling={false}
-        />
+        <View>
+          {/* 안내 글도 쓴 글과 같은 줄에 놓이게 직접 그린다 */}
+          {!content && (
+            <Text style={[line, styles.hint]} allowFontScaling={false}>
+              하고 싶은 말을 적어 주세요
+            </Text>
+          )}
+          <TextInput
+            value={content}
+            onChangeText={onContent}
+            maxLength={CONTENT_MAX}
+            cursorColor={ink}
+            multiline
+            scrollEnabled={false}
+            accessibilityLabel="하고 싶은 말을 적어 주세요"
+            style={[styles.input, line, { minHeight: row * (lines - 1) }]}
+            allowFontScaling={false}
+          />
+        </View>
       </View>
     </View>
   )
@@ -241,6 +250,9 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: 16, paddingBottom: 16, alignItems: 'stretch' },
   writing: { position: 'absolute' },
   input: { padding: 0, includeFontPadding: false, textAlignVertical: 'top' },
+  waiting: { opacity: 0 },
+  title: { lineHeight: undefined, textAlignVertical: 'center' },
+  hint: { position: 'absolute', top: 0, left: 0, right: 0, color: colors.faint, includeFontPadding: false },
   measure: { position: 'absolute', top: 0, left: 0, right: 0, opacity: 0 },
   section: { marginTop: 18, marginBottom: 9, fontSize: 14, color: colors.text },
   papers: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
