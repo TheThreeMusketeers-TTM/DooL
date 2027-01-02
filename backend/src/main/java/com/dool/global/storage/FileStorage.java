@@ -42,4 +42,7 @@ public interface FileStorage {
 
     /** folder 바로 아래에서 time보다 먼저 저장된 파일을 지운다. keepKey는 남긴다 */
     void deleteOlderThan(String folder, Instant time, String keepKey) throws IOException;
+
+    /** 이 이름의 파일 하나를 지운다. 파일이 없으면 아무 일도 하지 않는다 */
+    void delete(String key) throws IOException;
 }

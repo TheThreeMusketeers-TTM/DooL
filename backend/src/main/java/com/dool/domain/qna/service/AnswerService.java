@@ -17,6 +17,7 @@ import com.dool.domain.user.entity.User;
 import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
 import com.dool.global.storage.FileUploadService;
+import com.dool.global.storage.UnusedFileEvent;
 import com.dool.global.storage.UploadKind;
 import java.time.Clock;
 import java.time.LocalDateTime;
@@ -89,7 +90,10 @@ public class AnswerService {
         return detail(couple, userId, coupleQuestion);
     }
 
-    /** 내 답 고치기. 언제든 가능하고, 고치면 updated_at이 남는다. 상대 답이면 NOT_MY_ANSWER */
+    /**
+     * 내 답 고치기. 언제든 가능하고, 고치면 updated_at이 남는다. 상대 답이면 NOT_MY_ANSWER.
+     * 사진을 바꾸면 {@link UnusedFileEvent}를 보내서 옛 사진 파일을 지운다
+     */
     @Transactional
     public QuestionDetailResponse edit(Long userId, Long answerId, AnswerRequest request) {
         Couple couple = findCouple(userId);
@@ -101,7 +105,11 @@ public class AnswerService {
         }
         CoupleQuestion coupleQuestion = answer.getCoupleQuestion();
         Body body = validBody(coupleQuestion, request);
+        String oldPhotoUrl = answer.getPhotoUrl();
         answer.edit(body.content(), body.photoUrl(), LocalDateTime.now(clock));
+        if (oldPhotoUrl != null && !oldPhotoUrl.equals(body.photoUrl())) {
+            eventPublisher.publishEvent(new UnusedFileEvent(oldPhotoUrl));
+        }
         return detail(couple, userId, coupleQuestion);
     }
 
