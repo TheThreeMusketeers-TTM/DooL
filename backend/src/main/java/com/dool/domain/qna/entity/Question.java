@@ -12,7 +12,7 @@ import lombok.NoArgsConstructor;
 
 /**
  * 질문. id는 자동 증가가 아니라 resources/qna/questions.csv에 적은 번호를 그대로 쓴다.
- * 서버가 시작할 때 DB에 없는 번호의 질문만 추가된다 (QuestionSeeder)
+ * 서버가 시작할 때 CSV에 맞춰 추가하거나 고친다 (QuestionSeeder)
  */
 @Entity
 @Table(name = "questions")
@@ -49,5 +49,16 @@ public class Question {
             throw new IllegalArgumentException("사진 카테고리 질문만 PHOTO 타입을 쓴다: " + id);
         }
         return new Question(id, category, type, content);
+    }
+
+    public boolean sameAs(Question other) {
+        return category == other.category && type == other.type && content.equals(other.content);
+    }
+
+    /** 번호는 그대로 두고 분류 · 타입 · 문장을 바꾼다. 이미 받은 커플이 있으면 답과 어긋나니 쓰지 않는다 */
+    public void changeTo(Question other) {
+        this.category = other.category;
+        this.type = other.type;
+        this.content = other.content;
     }
 }

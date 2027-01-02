@@ -12,7 +12,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.ApplicationArguments;
@@ -22,8 +25,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 서버가 시작할 때 resources/qna/questions.csv의 질문 중 DB에 없는 번호만 추가한다.
- * 이미 있는 번호는 건드리지 않으니, 질문을 더 넣으려면 CSV 아래에 새 번호로 적으면 된다.
+ * 서버가 시작할 때 DB의 질문을 resources/qna/questions.csv에 맞춘다.
+ * DB에 없는 번호는 추가하고, 문장이나 분류가 다른 질문은 아직 아무 커플도 받지 않았을 때만 고친다.
+ * 받은 커플이 있으면 이미 쓴 답과 질문이 어긋나므로 그대로 둔다. CSV에서 지운 질문도 DB에서 지우지 않는다.
  * CSV 형식: id,category,type,content (첫 줄은 제목 줄). content는 마지막 칸이라 쉼표가 들어가도 된다
  */
 @Slf4j
@@ -41,18 +45,47 @@ public class QuestionSeeder implements ApplicationRunner {
         seed();
     }
 
-    /** 추가한 질문 수를 돌려준다 */
+    /** 추가한 질문 수를 돌려준다 (고친 질문은 세지 않는다) */
     @Transactional
     public int seed() {
-        Set<Long> existing = new HashSet<>(questionRepository.findAllIds());
-        List<Question> missing = readCsv().stream()
-                .filter(q -> !existing.contains(q.getId()))
+        List<Question> csv = readCsv();
+        Map<Long, Question> existing = questionRepository.findAll().stream()
+                .collect(Collectors.toMap(Question::getId, Function.identity()));
+        List<Question> missing = csv.stream()
+                .filter(q -> !existing.containsKey(q.getId()))
                 .toList();
+        updateChanged(csv, existing);
         questionRepository.saveAll(missing);
         if (!missing.isEmpty()) {
             log.info("질문 {}개를 추가했다", missing.size());
         }
         return missing.size();
+    }
+
+    private void updateChanged(List<Question> csv, Map<Long, Question> existing) {
+        List<Question> changed = csv.stream()
+                .filter(q -> existing.containsKey(q.getId()) && !existing.get(q.getId()).sameAs(q))
+                .toList();
+        if (changed.isEmpty()) {
+            return;
+        }
+        Set<Long> assigned = questionRepository.findAssignedIds();
+        List<Long> updated = new ArrayList<>();
+        List<Long> kept = new ArrayList<>();
+        for (Question q : changed) {
+            if (assigned.contains(q.getId())) {
+                kept.add(q.getId());
+            } else {
+                existing.get(q.getId()).changeTo(q);
+                updated.add(q.getId());
+            }
+        }
+        if (!updated.isEmpty()) {
+            log.info("질문 {}개를 CSV에 맞춰 고쳤다: {}", updated.size(), updated);
+        }
+        if (!kept.isEmpty()) {
+            log.info("CSV와 다르지만 이미 받은 커플이 있어 그대로 둔 질문: {}", kept);
+        }
     }
 
     private List<Question> readCsv() {
