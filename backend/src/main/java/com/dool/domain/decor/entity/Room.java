@@ -72,7 +72,7 @@ public class Room {
         this.floorColor = DEFAULT_FLOOR_COLOR;
         this.updatedAt = now;
         // 기본 방에는 동그란 러그가 깔려 있다
-        this.furniture.add(new RoomFurniture(this, "RUG_ROUND", 16, 151, false, 0, null));
+        this.furniture.add(new RoomFurniture(this, "RUG_ROUND", 16, 151, false, 0, null, null));
     }
 
     public static Room basic(Couple couple, LocalDateTime now) {
@@ -100,11 +100,11 @@ public class Room {
     public void replaceFurniture(List<FurnitureSpec> specs) {
         furniture.clear();
         for (FurnitureSpec s : specs) {
-            furniture.add(new RoomFurniture(this, s.item(), s.x(), s.y(), s.flipped(), s.z(), s.color()));
+            furniture.add(new RoomFurniture(this, s.item(), s.x(), s.y(), s.flipped(), s.z(), s.color(), s.layer()));
         }
     }
 
     /** 저장할 가구 한 개의 값 */
-    public record FurnitureSpec(String item, int x, int y, boolean flipped, int z, String color) {
+    public record FurnitureSpec(String item, int x, int y, boolean flipped, int z, String color, String layer) {
     }
 }

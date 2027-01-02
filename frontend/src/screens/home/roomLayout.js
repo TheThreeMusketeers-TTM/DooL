@@ -280,6 +280,16 @@ export const COMPANION_SPOTS = [9, 99].map((x) => ({
   label: { x: x + 9, y: FLOOR_Y + 5 },
 }))
 
+/** 가구 그림이 캐릭터나 펫이 서 있는 자리와 겹치는지. companions는 함께 사는 펫 수 */
+export function overlapsStanding(f, [w, h], companions = 0) {
+  const pets = [ROOM_SPOTS.pet, ...COMPANION_SPOTS.slice(0, companions)]
+  const boxes = [
+    ...[ROOM_SPOTS.me, ROOM_SPOTS.partner].map(({ x, y }) => ({ x, y, w: 24, h: 32 })),
+    ...pets.map(({ x, y }) => ({ x, y, w: 20, h: 20 })),
+  ]
+  return boxes.some((b) => f.x < b.x + b.w && f.x + w > b.x && f.y < b.y + b.h && f.y + h > b.y)
+}
+
 // 발밑 그림자: 가운데 2줄 + 아래 넓은 1줄 (방 그림 좌표의 사각형 목록)
 export function shadowRects({ x, y, w }) {
   return [
@@ -291,6 +301,12 @@ export function shadowRects({ x, y, w }) {
 // 가구는 겹침 순서(z)가 작은 것부터, 같으면 아래(y가 큰 것)에 있는 것을 나중에 그린다
 export function sortFurniture(items) {
   return [...items].sort((a, b) => (a.z ?? 0) - (b.z ?? 0) || a.y - b.y)
+}
+
+/** 캐릭터보다 앞에 그리는 가구인지. 직접 고른 layer가 있으면 그대로, 없으면 위치로 정한다 */
+export function isInFront(f, heightOf, flat = new Set()) {
+  if (f.layer) return f.layer === 'FRONT'
+  return !flat.has(f.item) && f.y + heightOf(f.item) > FLOOR_Y
 }
 
 /**
@@ -306,7 +322,7 @@ export function splitFurniture(items, heightOf, flat = new Set()) {
   const back = []
   const front = []
   for (const f of sortFurniture(items)) {
-    if (!flat.has(f.item) && f.y + heightOf(f.item) > FLOOR_Y) front.push(f)
+    if (isInFront(f, heightOf, flat)) front.push(f)
     else back.push(f)
   }
   return { back, front }

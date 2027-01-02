@@ -8,13 +8,15 @@ import { paintFurniture } from '../../pixel/furnitureColors.js'
 import { usePixelImage } from '../../pixel/useComposedImage.js'
 import { useRepaintingCanvasRef } from '../../components/pixel/repaint.js'
 import { colors } from '../../theme/colors.js'
-import { ROOM_HEIGHT, ROOM_SPOTS, ROOM_WIDTH, splitFurniture } from '../home/roomLayout.js'
+import { MAX_LEVEL } from '../../utils/petGrowth.js'
+import { COMPANION_SPOTS, ROOM_HEIGHT, ROOM_SPOTS, ROOM_WIDTH, isInFront, overlapsStanding, splitFurniture } from '../home/roomLayout.js'
 import { useRoomImage } from '../home/useRoomImage.js'
 import { ROOM_CENTER_X, ROOM_CENTER_Y, furnitureEdges, ordered, snapToCenter } from './furniture.js'
 
 const NEAREST = { filter: FilterMode.Nearest, mipmap: MipmapMode.None }
 const TAP_SLOP = 6 // 이만큼(dp) 안 움직이고 떼면 끈 게 아니라 누른 것
 const MENU_HEIGHT = 34
+const LAYER_HEIGHT = 34 // 캐릭터 앞/뒤 줄
 const MENU_WIDTH = 200
 
 /** 가구 그림. color가 있으면 칠할 수 있는 부분을 그 색으로 바꾼다 */
@@ -106,14 +108,22 @@ function MenuButton({ label, onPress, disabled }) {
   )
 }
 
+function LayerButton({ label, on, onPress }) {
+  return (
+    <Pressable onPress={onPress} disabled={on} style={[styles.layerButton, on && styles.layerOn]} accessibilityRole="button" accessibilityState={{ selected: on }}>
+      <Text style={[styles.menuText, on && styles.layerOnText]}>{label}</Text>
+    </Pressable>
+  )
+}
+
 /**
- * 꾸미기 방 탭의 방. 가구를 끌어서 옮기고, 누르면 선택 표시와 메뉴(뒤집기 · 앞으로 · 뒤로 · 빼기)가 뜬다.
- * 캐릭터와 펫은 서 있는 자리를 알 수 있게 흐리게 보여준다. 가구는 홈 화면처럼 캐릭터 발 줄보다 아래로 내려오면 캐릭터 앞에 그린다 (splitFurniture).
+ * 꾸미기 방 탭의 방. 가구를 끌어서 옮기고, 누르면 선택 표시와 메뉴(뒤집기 · 앞으로 · 뒤로 · 빼기)가 뜬다. 서 있는 자리와 겹치면 캐릭터 앞/뒤도 고른다.
+ * 캐릭터와 펫은 서 있는 자리를 알 수 있게 흐리게 보여준다. 가구의 앞뒤는 홈 화면과 같은 규칙으로 그린다 (splitFurniture).
  * @param {number} props.scale 도트 하나의 dp 크기
- * @param {Array} props.furniture [{ item, x, y, flipped, z }]
+ * @param {Array} props.furniture [{ item, x, y, flipped, z, layer? }]
  * @param {string|null} props.selected 선택한 가구 item
  */
-export default function RoomEditor({ background, wall, floor, wallColor, floorColor, furniture, me, partner, pet, scale, selected, onSelect, onMove, onFlip, onShift, onRemove }) {
+export default function RoomEditor({ background, wall, floor, wallColor, floorColor, furniture, me, partner, pet, scale, selected, onSelect, onMove, onFlip, onShift, onLayer, onRemove }) {
   const [dragging, setDragging] = useState(false)
   const [guide, setGuide] = useState({ x: false, y: false }) // 방 가운데 선 (세로 x · 가로 y)
   const room = useRoomImage({ background, wall, floor, wallColor, floorColor })
@@ -121,7 +131,8 @@ export default function RoomEditor({ background, wall, floor, wallColor, floorCo
   const width = ROOM_WIDTH * scale
   const height = ROOM_HEIGHT * scale
   const list = ordered(furniture)
-  const { back, front } = splitFurniture(list, (item) => FURNITURE_SIZE[item]?.[1] ?? 0, FLAT_FURNITURE)
+  const heightOf = (item) => FURNITURE_SIZE[item]?.[1] ?? 0
+  const { back, front } = splitFurniture(list, heightOf, FLAT_FURNITURE)
   const piece = (f) => (
     <FurniturePiece key={f.item} f={f} scale={scale} selected={f.item === selected} onSelect={onSelect} onMove={onMove} onDragging={setDragging} onGuide={setGuide} />
   )
@@ -132,14 +143,27 @@ export default function RoomEditor({ background, wall, floor, wallColor, floorCo
   if (sel && selImage && !dragging) {
     const edges = furnitureEdges(list, sel.item)
     const left = Math.min(Math.max(0, (sel.x + selImage.width() / 2) * scale - MENU_WIDTH / 2), width - MENU_WIDTH)
-    const above = sel.y * scale - MENU_HEIGHT - 6
+    // 러그처럼 바닥에 까는 가구는 늘 캐릭터 뒤라 고르지 않는다
+    const companions = pet.companions?.length ?? 0
+    const canLayer = !FLAT_FURNITURE.has(sel.item) && overlapsStanding(sel, [selImage.width(), selImage.height()], companions)
+    const menuHeight = MENU_HEIGHT + (canLayer ? LAYER_HEIGHT : 0)
+    const above = sel.y * scale - menuHeight - 6
     const top = above >= 0 ? above : (sel.y + selImage.height()) * scale + 6
+    const inFront = isInFront(sel, heightOf, FLAT_FURNITURE)
     menu = (
-      <View style={[styles.menu, { left, top }]}>
-        <MenuButton label="뒤집기" onPress={() => onFlip(sel.item)} />
-        <MenuButton label="앞으로" onPress={() => onShift(sel.item, 1)} disabled={edges.front} />
-        <MenuButton label="뒤로" onPress={() => onShift(sel.item, -1)} disabled={edges.back} />
-        <MenuButton label="빼기" onPress={() => onRemove(sel.item)} />
+      <View style={[styles.menu, { left, top, height: menuHeight }]}>
+        <View style={styles.menuRow}>
+          <MenuButton label="뒤집기" onPress={() => onFlip(sel.item)} />
+          <MenuButton label="앞으로" onPress={() => onShift(sel.item, 1)} disabled={edges.front} />
+          <MenuButton label="뒤로" onPress={() => onShift(sel.item, -1)} disabled={edges.back} />
+          <MenuButton label="빼기" onPress={() => onRemove(sel.item)} />
+        </View>
+        {canLayer && (
+          <View style={[styles.menuRow, styles.layerRow]}>
+            <LayerButton label="캐릭터 뒤" on={!inFront} onPress={() => onLayer(sel.item, 'BACK')} />
+            <LayerButton label="캐릭터 앞" on={inFront} onPress={() => onLayer(sel.item, 'FRONT')} />
+          </View>
+        )}
       </View>
     )
   }
@@ -161,6 +185,9 @@ export default function RoomEditor({ background, wall, floor, wallColor, floorCo
         <PixelCharacter parts={drawableParts(me.character.parts)} colors={me.character.colors} scale={scale} style={spot(ROOM_SPOTS.me)} />
         <PixelCharacter parts={drawableParts(partner.character.parts)} colors={partner.character.colors} scale={scale} style={spot(ROOM_SPOTS.partner)} />
         <PixelPet pet={pet.kind} level={pet.level} accessory={pet.accessory} scale={scale} style={spot(ROOM_SPOTS.pet)} />
+        {(pet.companions ?? []).slice(0, COMPANION_SPOTS.length).map((c, i) => (
+          <PixelPet key={c.id} pet={c.kind} level={MAX_LEVEL} accessory={c.accessory} scale={scale} style={spot(COMPANION_SPOTS[i])} />
+        ))}
       </View>
 
       {front.map(piece)}
@@ -181,10 +208,8 @@ const styles = StyleSheet.create({
   menu: {
     position: 'absolute',
     width: MENU_WIDTH,
-    height: MENU_HEIGHT,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
+    justifyContent: 'center',
+    padding: 3,
     borderRadius: 17,
     backgroundColor: colors.white,
     shadowColor: '#000',
@@ -193,6 +218,11 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 4,
   },
+  menuRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around' },
+  layerRow: { gap: 4, marginTop: 2 },
+  layerButton: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 13, backgroundColor: colors.lineSoft },
+  layerOn: { backgroundColor: colors.primary },
+  layerOnText: { color: colors.white },
   menuButton: { paddingHorizontal: 6, paddingVertical: 6 },
   menuText: { fontSize: 12, color: colors.text },
   menuOff: { color: colors.faint },

@@ -1,5 +1,5 @@
 // 방 가구 배치 계산 (렌더링 라이브러리와 무관한 순수 계산)
-// 가구 하나: { item, x, y, flipped, z, color? }. x·y는 방 그림(128×184) 좌표로 가구 그림의 왼쪽 위, z는 겹침 순서,
+// 가구 하나: { item, x, y, flipped, z, color?, layer? }. layer는 캐릭터 앞(FRONT)·뒤(BACK), x·y는 방 그림(128×184) 좌표로 가구 그림의 왼쪽 위, z는 겹침 순서,
 // color는 칠할 수 있는 부분의 색 (없으면 기본 색. pixel/furnitureColors.js).
 // 가구는 한 개씩 사므로 같은 가구는 방에 하나만 놓는다.
 
@@ -65,6 +65,11 @@ export function paintFurnitureItem(list, item, color, baseColor) {
     const { color: _old, ...rest } = f
     return color && color.toUpperCase() !== String(baseColor).toUpperCase() ? { ...rest, color } : rest
   })
+}
+
+/** 캐릭터 앞(FRONT)·뒤(BACK)를 직접 정한다 */
+export function layerFurniture(list, item, layer) {
+  return list.map((f) => (f.item === item ? { ...f, layer } : f))
 }
 
 export function removeFurniture(list, item) {
