@@ -40,11 +40,15 @@ public class RewardService {
     private final EntityManager entityManager;
     private final Clock clock;
 
-    /** 같은 날 두 번 와도 한 번만 지급한다 */
+    /** 간식·연속 보너스는 하루 한 번. 둘 다 끝낸 코인은 날짜가 달라도 주고, 연속 보너스는 같은 날이어야 한다 */
     @EventListener
     @Transactional
     public void onMissionCompleted(MissionCompletedEvent event) {
         Couple couple = lock(event.coupleId());
+        User user = userRepository.getReferenceById(event.userId());
+        if (event.partnerDone()) {
+            pay(couple, user, RewardRules.BOTH_COMPLETED_COINS);
+        }
         LocalDate today = LocalDate.now(clock);
         List<MissionCompletion> completions = completionRepository.findAllForUpdate(couple.getId(), today);
         boolean done = completions.stream()
@@ -52,16 +56,11 @@ public class RewardService {
         if (done) {
             return;
         }
-        User user = userRepository.getReferenceById(event.userId());
         completions.add(completionRepository.save(MissionCompletion.of(couple, user, today)));
         petService.addSnacks(couple, RewardRules.MISSION_SNACKS);
 
         Set<LocalDate> bothDays = Streak.bothDays(completions);
-        if (!bothDays.contains(today)) {
-            return;
-        }
-        pay(couple, user, RewardRules.BOTH_COMPLETED_COINS);
-        if (Streak.count(bothDays, today) % RewardRules.STREAK_DAYS == 0) {
+        if (bothDays.contains(today) && Streak.count(bothDays, today) % RewardRules.STREAK_DAYS == 0) {
             pay(couple, user, RewardRules.STREAK_COINS);
         }
     }

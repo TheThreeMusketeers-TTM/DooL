@@ -78,9 +78,10 @@ public class AnswerService {
         Long partnerId = couple.partnerOf(userId).getId();
         eventPublisher.publishEvent(
                 new AnswerWrittenEvent(couple.getId(), coupleQuestionId, userId, partnerId));
+        boolean partnerAnswered = answerRepository.findByCoupleQuestionIdAndUserId(coupleQuestionId, partnerId).isPresent();
         // 지난 질문은 둘 다 답해야 넘어가므로, 새로 쓰는 답은 늘 오늘의 질문이다
-        eventPublisher.publishEvent(new MissionCompletedEvent(couple.getId(), userId));
-        if (answerRepository.findByCoupleQuestionIdAndUserId(coupleQuestionId, partnerId).isPresent()) {
+        eventPublisher.publishEvent(new MissionCompletedEvent(couple.getId(), userId, partnerAnswered));
+        if (partnerAnswered) {
             eventPublisher.publishEvent(new BothAnsweredEvent(
                     couple.getId(), coupleQuestionId, couple.getUser1().getId(), couple.getUser2().getId(),
                     now.toLocalDate()));

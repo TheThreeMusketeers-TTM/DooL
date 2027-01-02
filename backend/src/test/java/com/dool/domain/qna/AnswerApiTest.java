@@ -269,6 +269,17 @@ class AnswerApiTest {
                 .andExpect(jsonPath("$.streak").value(1));
     }
 
+    @Test
+    void 다음_날_답해도_미션_보상_코인은_들어온다() throws Exception {
+        int coins = coupleCoins();
+        write(minji, textQuestion, text("내 답")).andExpect(status().isCreated());
+
+        setNow(DAY1.plusDays(1).atTime(9, 0));
+        write(junho, textQuestion, text("늦은 답")).andExpect(status().isCreated());
+
+        assertThat(coupleCoins()).isEqualTo(coins + 20);
+    }
+
     // ---------- 고치기 ----------
 
     @Test
