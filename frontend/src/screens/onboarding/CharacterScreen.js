@@ -35,7 +35,7 @@ const SKIN_CHOICES = [
 
 // 미리보기: 그림에서 칠해진 부분(도트 좌표)만 자리로 잡아 발을 바닥에 맞춘다
 const SCALE = 4
-const BOUNDS = { x: 3, y: 5, w: 19, h: 27 }
+const BOUNDS = { x: 3, y: 4, w: 19, h: 28 }
 
 function Pills({ label, options, value, onChange, style }) {
   return (
