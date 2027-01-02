@@ -12,6 +12,7 @@ import com.dool.domain.qna.event.AnswerWrittenEvent;
 import com.dool.domain.qna.event.BothAnsweredEvent;
 import com.dool.domain.qna.repository.AnswerRepository;
 import com.dool.domain.qna.repository.CoupleQuestionRepository;
+import com.dool.domain.reward.event.MissionCompletedEvent;
 import com.dool.domain.user.entity.User;
 import com.dool.global.error.BusinessException;
 import com.dool.global.error.ErrorCode;
@@ -77,6 +78,8 @@ public class AnswerService {
         Long partnerId = couple.partnerOf(userId).getId();
         eventPublisher.publishEvent(
                 new AnswerWrittenEvent(couple.getId(), coupleQuestionId, userId, partnerId));
+        // 지난 질문은 둘 다 답해야 넘어가므로, 새로 쓰는 답은 늘 오늘의 질문이다
+        eventPublisher.publishEvent(new MissionCompletedEvent(couple.getId(), userId));
         if (answerRepository.findByCoupleQuestionIdAndUserId(coupleQuestionId, partnerId).isPresent()) {
             eventPublisher.publishEvent(new BothAnsweredEvent(
                     couple.getId(), coupleQuestionId, couple.getUser1().getId(), couple.getUser2().getId(),
