@@ -40,7 +40,7 @@ const EXP_WIDTH = 120
 const EGG_SLOT = { width: 110, height: 84 }
 
 // 캐릭터: 24×32 그림을 3배 → 72×96 자리. 그림의 칠해진 부분(도트 좌표)을 자리 아래 가운데에 맞춘다
-const CHARACTER_BOUNDS = { x: 4, y: 5, w: 17, h: 27 }
+const CHARACTER_BOUNDS = { x: 4, y: 4, w: 17, h: 28 }
 const CHARACTER_SCALE = 3
 const CHARACTER_BOX = { width: 24 * CHARACTER_SCALE, height: 32 * CHARACTER_SCALE }
 

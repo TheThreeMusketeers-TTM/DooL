@@ -11,7 +11,7 @@ const HOUR_BOX = 22
 const NEEDLE_HIDES = 25 // 바늘이 숫자와 이만큼(분) 가까우면 그 숫자는 비켜 준다
 const BUBBLE_BORDER = 3 // 흰 테두리. 원 선과 흐린 동그라미 위에서 깔끔하게 떨어져 보인다
 const BUBBLE_GAP = 2 // 보이는 동그라미 사이가 이보다 좁으면 하나로 묶는다
-const CHARACTER_BOUNDS = { x: 3, y: 5, w: 19, h: 27 } // 24×32 그림에서 실제로 보이는 부분
+const CHARACTER_BOUNDS = { x: 3, y: 4, w: 19, h: 28 } // 24×32 그림에서 실제로 보이는 부분
 const CHARACTER_FILL = 0.88 // 숫자와 붙어 보이지 않게 두 사람을 조금 작게 그린다
 
 const clamp = (min, value, max) => Math.min(max, Math.max(min, value))
