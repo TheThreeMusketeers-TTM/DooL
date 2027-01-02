@@ -33,6 +33,9 @@ final class StudyTime {
         Set<LocalDate> days = new HashSet<>();
         for (StudySession s : sessions) {
             LocalDateTime end = endOf(s, now);
+            if (Duration.between(s.getStartedAt(), end).toSeconds() == 0) {
+                continue;
+            }
             for (LocalDate d = s.getStartedAt().toLocalDate(); d.atStartOfDay().isBefore(end); d = d.plusDays(1)) {
                 days.add(d);
             }
