@@ -5,7 +5,7 @@ export const HOME_MOCK = {
   me: {
     name: '민지',
     character: {
-      parts: { body: 'FEMALE', hair: 'BOB', outfit: 'TEE_FEMALE' },
+      parts: { body: 'FEMALE', hair: 'BOB', outfit: 'TEE_FEMALE', bottom: 'SHORTS' },
       colors: { hairColor: '#794B36', outfitColor: '#FFFFFF' },
     },
   },

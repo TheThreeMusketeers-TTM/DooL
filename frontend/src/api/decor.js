@@ -23,7 +23,7 @@ export const BODIES = [
 
 // 몸을 바꿀 때 새 몸에 맞지 않는 옷 대신 입히는 기본 옷 (모두 처음부터 가진 아이템)
 export const BODY_DEFAULTS = {
-  FEMALE: { hair: 'BOB', outfit: 'TEE_FEMALE', bottom: null },
+  FEMALE: { hair: 'BOB', outfit: 'TEE_FEMALE', bottom: 'SHORTS' },
   MALE: { hair: 'SHORT', outfit: 'TEE_MALE', bottom: 'SHORTS' },
 }
 

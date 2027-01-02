@@ -58,7 +58,7 @@ class CharacterApiTest {
                 .andExpect(jsonPath("$.parts.body").value("FEMALE"))
                 .andExpect(jsonPath("$.parts.hair").value("BOB"))
                 .andExpect(jsonPath("$.parts.outfit").value("TEE_FEMALE"))
-                .andExpect(jsonPath("$.parts", not(hasKey("bottom"))))
+                .andExpect(jsonPath("$.parts.bottom").value("SHORTS"))
                 .andExpect(jsonPath("$.colors").isEmpty());
     }
 
@@ -129,11 +129,11 @@ class CharacterApiTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.parts.body").value("FEMALE"))
                 .andExpect(jsonPath("$.parts.outfit").value("TEE_FEMALE"))
-                .andExpect(jsonPath("$.parts", not(hasKey("bottom"))));
+                .andExpect(jsonPath("$.parts.bottom").value("SHORTS"));
 
         mine(junho)
                 .andExpect(jsonPath("$.parts.body").value("FEMALE"))
-                .andExpect(jsonPath("$.parts", not(hasKey("bottom"))))
+                .andExpect(jsonPath("$.parts.bottom").value("SHORTS"))
                 .andExpect(jsonPath("$.colors.hairColor").value("#C9504F"))
                 .andExpect(jsonPath("$.colors", not(hasKey("outfitColor"))));
     }
