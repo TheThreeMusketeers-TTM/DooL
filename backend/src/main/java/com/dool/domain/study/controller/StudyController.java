@@ -49,6 +49,11 @@ public class StudyController {
         return studyService.stop(userId);
     }
 
+    @PostMapping("/discard")
+    public StudyRoomResponse discard(@LoginUserId Long userId) {
+        return studyService.discard(userId);
+    }
+
     @GetMapping("/week")
     public StudyWeekResponse getWeek(@LoginUserId Long userId) {
         return studyService.getWeek(userId);

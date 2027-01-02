@@ -46,6 +46,7 @@ export default function StudyScreen({ visible, me, partner, pet, coins, hasUnrea
   const [bubble, setBubble] = useState(null)
   const [corkOpen, setCorkOpen] = useState(false)
   const [hidden, setHidden] = useState(false) // 그만하기가 안 될 때 타이머는 두고 화면만 닫은 상태
+  const asking = useRef(false) // 확인 창이 떠 있는 동안 앱에 다시 들어와도 겹쳐 띄우지 않는다
   const focus = study.me.studying && !hidden
   const barPad = Math.max(insets.bottom, 8)
   const dim = useRef(new Animated.Value(0)).current
@@ -78,6 +79,42 @@ export default function StudyScreen({ visible, me, partner, pet, coins, hasUnrea
         { text: '다시 시도', onPress: stop },
       ]),
     )
+
+  const discard = () =>
+    study.discard().catch(() =>
+      showDialog('지우지 못했어요', '타이머는 계속 흐르고 있어요', [
+        { text: '저장', onPress: stop },
+        { text: '다시 시도', onPress: discard },
+      ]),
+    )
+  const answer = (action) => {
+    asking.current = false
+    action()
+  }
+  // 취소 버튼이 없어 둘 중 하나를 골라야 닫힌다. 지우기는 되돌릴 수 없어 한 번 더 묻는다
+  const askStale = (seconds) => {
+    const time = `${Math.floor(seconds / 3600)}시간 ${Math.floor((seconds % 3600) / 60)}분`
+    showDialog('타이머가 오래 켜져 있었어요', `${time} 동안 켜져 있었어요.\n이 시간을 저장할까요?`, [
+      {
+        text: '기록 지우기',
+        onPress: () =>
+          showDialog('이번 기록을 지울까요?', `${time}은 되돌릴 수 없어요`, [
+            { text: '돌아가기', style: 'cancel', onPress: () => askStale(seconds) },
+            { text: '지우기', style: 'destructive', onPress: () => answer(discard) },
+          ]),
+      },
+      { text: '저장', onPress: () => answer(stop) },
+    ])
+  }
+
+  useEffect(() => {
+    if (!study.staleSeconds) return
+    if (!asking.current) {
+      asking.current = true
+      askStale(study.staleSeconds)
+    }
+    study.clearStale()
+  }, [study.staleSeconds])
 
   const say = () => {
     const text = study.partner.studying ? `${withTopic(partner.name)} 벌써 공부 중이야!` : '오늘도 같이 공부하자!'

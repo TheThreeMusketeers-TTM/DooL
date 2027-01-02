@@ -66,6 +66,14 @@ public class StudyService {
         return roomOf(couple, userId, now);
     }
 
+    /** 켜 놓고 잊은 타이머를 기록 없이 버린다. 공부 중이 아니면 아무것도 하지 않는다 */
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public StudyRoomResponse discard(Long userId) {
+        Couple couple = lockCouple(userId);
+        studySessionRepository.findByUserIdAndEndedAtIsNull(userId).ifPresent(studySessionRepository::delete);
+        return roomOf(couple, userId, LocalDateTime.now(clock));
+    }
+
     @Transactional(readOnly = true)
     public StudyWeekResponse getWeek(Long userId) {
         Couple couple = findCouple(userId);
