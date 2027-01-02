@@ -164,6 +164,9 @@ public class MypageAccountService {
 
     /** 탈퇴하는 회원 본인에게 귀속된 데이터를 삭제한다 (상대방 계정 데이터는 보존) */
     private void deleteUserOwnedData(Long userId) {
+        // 상대에게 남는 편지 알림은 편지보다 먼저 지운다
+        deleteByUser("delete from Notification n where n.type = com.dool.domain.notification.entity.NotificationType.LETTER "
+                + "and n.targetId in (select l.id from Letter l where l.sender.id = :userId)", userId);
         deleteByUser("delete from Letter l where l.sender.id = :userId or l.receiver.id = :userId", userId);
         deleteByUser("delete from Poke p where p.sender.id = :userId or p.receiver.id = :userId", userId);
         deleteByUser("delete from Reply r where r.user.id = :userId", userId);
