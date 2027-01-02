@@ -144,6 +144,21 @@ class PushApiTest {
     }
 
     @Test
+    void 방해_금지에_걸린_예약_편지는_끝난_뒤에_보낸다() throws Exception {
+        settings("{\"pushOn\":true,\"quietStart\":\"23:00\",\"quietEnd\":\"08:00\"}");
+        LocalDateTime midnight = NOON.plusDays(1).toLocalDate().atStartOfDay();
+        notificationService.send(minji, NotificationType.LETTER, "예약 편지", null, midnight);
+
+        setNow(midnight);
+        dispatcher.dispatch();
+        verifyNoInteractions(client);
+
+        setNow(midnight.withHour(8));
+        dispatcher.dispatch();
+        assertThat(sent()).extracting(PushMessage::body).containsExactly("예약 편지");
+    }
+
+    @Test
     void 쓸_수_없는_토큰은_지운다() {
         when(client.send(anyList())).thenReturn(List.of(TOKEN));
         notify("편지");

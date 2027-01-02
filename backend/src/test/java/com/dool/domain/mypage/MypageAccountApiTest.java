@@ -5,6 +5,7 @@ import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -18,7 +19,10 @@ import com.dool.domain.mypage.entity.QnaBookCover;
 import com.dool.domain.mypage.repository.PetGrowthRecordRepository;
 import com.dool.domain.mypage.repository.QnaBookCoverRepository;
 import com.dool.domain.notification.entity.NotificationSetting;
+import com.dool.domain.notification.entity.Notification;
 import com.dool.domain.notification.entity.NotificationType;
+import com.dool.domain.notification.repository.NotificationRepository;
+import com.dool.domain.notification.service.NotificationService;
 import com.dool.domain.notification.entity.NotificationTypeSetting;
 import com.dool.domain.notification.entity.PushToken;
 import com.dool.domain.notification.repository.NotificationSettingRepository;
@@ -130,6 +134,12 @@ class MypageAccountApiTest {
     private PushTokenRepository pushTokenRepository;
 
     @Autowired
+    private NotificationRepository notificationRepository;
+
+    @Autowired
+    private NotificationService notificationService;
+
+    @Autowired
     private JwtProvider jwtProvider;
 
     private MockMvc mockMvc;
@@ -229,6 +239,31 @@ class MypageAccountApiTest {
                 .andExpect(jsonPath("$.hasCharacter").value(true))
                 .andExpect(jsonPath("$.connected").value(false))
                 .andExpect(jsonPath("$.startDate", nullValue()));
+    }
+
+    @Test
+    void 탈퇴하면_상대에게_예약해_둔_편지_알림도_지워진다() throws Exception {
+        mockMvc.perform(post("/api/letters")
+                        .header("Authorization", bearer(minji))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "새해", "content": "복 많이 받아", "deliverOn": "2027-01-01"}
+                                """))
+                .andExpect(status().isCreated());
+        notificationService.send(junho, NotificationType.PET, "펫 알림", null);
+
+        mockMvc.perform(delete("/api/mypage/account")
+                        .header("Authorization", bearer(minji))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"confirmText": "탈퇴합니다"}
+                                """))
+                .andExpect(status().isOk());
+
+        assertThat(notificationRepository.findAll())
+                .filteredOn(n -> n.getUser().getId().equals(junho.getId()))
+                .extracting(Notification::getType)
+                .containsExactly(NotificationType.PET);
     }
 
     private User newUser(String nickname, Gender gender) {
