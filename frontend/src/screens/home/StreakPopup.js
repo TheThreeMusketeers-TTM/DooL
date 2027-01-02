@@ -39,7 +39,7 @@ export default function StreakPopup({ visible, streak, partnerName, onClose }) {
           <View style={styles.today}>
             {[['나', today.me], [partnerName, today.partner]].map(([name, done], i) => (
               <View key={i} style={styles.row}>
-                <Text style={styles.name}>{name}의 오늘 미션</Text>
+                <Text style={styles.name}>{name}의 오늘 질문</Text>
                 <Text style={[styles.state, done && styles.done]}>{done ? '완료' : '아직'}</Text>
               </View>
             ))}

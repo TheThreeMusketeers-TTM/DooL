@@ -36,5 +36,4 @@ export const HOME_MOCK = {
   coins: 1240,
   unreadNotifications: 2,
   newLetters: 1,
-  mission: { title: '서로에게 칭찬 한마디 남기기', done: 0, total: 2, actionLabel: '남기기' },
 }

@@ -60,7 +60,7 @@ export default function usePetCare(pet, setHome, { atHome, openSnackShop }) {
     if (code === 'STROKE_LIMIT') show('message', '오늘은 충분히 쓰다듬었어요')
     else if (code === 'SNACK_LIMIT') show('message', '오늘 간식은 다 먹었어요')
     else if (code === 'NO_SNACK')
-      showDialog('간식이 없어요', '미션을 하거나 상점에서 간식을 살 수 있어요.', [
+      showDialog('간식이 없어요', '오늘의 질문에 답하거나 상점에서 간식을 살 수 있어요.', [
         { text: '닫기', style: 'cancel' },
         { text: '상점 가기', onPress: openSnackShop },
       ])
