@@ -1,6 +1,7 @@
-import { FAKE_START, getMe, nextOf } from '../api/auth.js'
+import { fakeStart, getMe, nextOf } from '../api/auth.js'
 import { hasServer, request } from '../api/client.js'
 import { clearToken, loadToken } from './tokenStorage.js'
+import { clearWaiting, loadWaiting } from './waitingMark.js'
 
 // 앱을 켰을 때 처음 갈 화면과 스플래시에 그릴 캐릭터를 정한다 (DL-34)
 
@@ -14,11 +15,13 @@ const canAskServer = async () => hasServer && Boolean((await loadToken()) ?? DEV
  * @returns {Promise<import('../api/auth.js').Next & { provider?: 'kakao'|'naver'|'google'|'email' }>}
  */
 export async function findStart() {
-  if (!hasServer) return { ...FAKE_START, provider: 'kakao' }
+  if (!hasServer) return { ...fakeStart(await loadWaiting()), provider: 'kakao' }
   if (!(await canAskServer())) return { step: 'LOGIN' }
   try {
     const me = await getMe()
-    return { ...nextOf(me), provider: me.provider.toLowerCase() }
+    // 앱이 꺼진 사이 연결됐으면 기다리던 표시를 지운다. 남겨 두면 이 짝꿍이 탈퇴했을 때 연결 대기로 잘못 간다
+    if (me.connected) await clearWaiting()
+    return { ...nextOf(me, await loadWaiting()), provider: me.provider.toLowerCase() }
   } catch (e) {
     if (e.status !== 401 && e.code !== 'USER_NOT_FOUND') throw e
     await clearToken().catch(() => {})

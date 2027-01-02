@@ -45,7 +45,7 @@ const EGG_SCALE = 3
 const EGG = { x: 3, y: 6, w: 12, h: 14 }
 
 /**
- * @param {boolean} props.returning 짝꿍이 탈퇴해서 돌아온 사람인지 (캐릭터가 이미 있다)
+ * @param {boolean} props.returning 짝꿍이 탈퇴해서 혼자 남은 사람인지
  * @param {string|null} props.initial 이미 저장한 날짜 'YYYY-MM-DD'. 커플 연결에서 뒤로 왔을 때 다시 보여 준다
  * @param {(date: string|null) => void} props.onDone 저장했거나(날짜) 나중에 정하기로 했을 때(null)
  * @param {() => void} props.onBack 로그아웃만 하고 로그인으로. 계정은 남아서 다시 로그인하면 이어서 한다

@@ -1,37 +1,21 @@
-import { useEffect, useState } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Animated, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Svg, { Ellipse, Path } from 'react-native-svg'
-import { loadMyLook } from '../../auth/startStep.js'
+import Svg, { Ellipse } from 'react-native-svg'
 import { Text } from '../../components/AppText.js'
-import { PixelCharacter } from '../../components/pixel'
+import { PixelPet } from '../../components/pixel'
 import { colors } from '../../theme/colors.js'
+import { useReduceMotion } from '../../utils/useReduceMotion.js'
+import { useWave } from '../../utils/useWave.js'
 import { useCancelSignup } from './CancelSignup.js'
 
-// 연결 끊김. 짝꿍이 탈퇴해서 돌아온 사람이 사귄 날짜를 다시 정하기 전에 본다.
+// 연결 끊김. 짝꿍이 탈퇴해서 혼자 남은 사람이 사귄 날짜를 다시 정하기 전에 본다.
+// 캐릭터도 함께 지워지므로 로그인 화면과 같은 알을 보여 준다.
 // 뒤로 갈 곳이 없어서 뒤로 버튼이 없고, 안드로이드 뒤로 버튼은 폰의 기본 동작대로 앱 밖으로 나간다.
 
-const SCALE = 5
-// 그림에서 실제로 칠해진 부분 (도트 좌표). 자리를 이 크기로 잡아야 발이 바닥선에 맞는다
-const CHARACTER = { x: 4, y: 5, w: 17, h: 27 }
-const GROUND = { width: 260, height: 44 } // 바닥 타원
-
-// 가운데에 금이 간 도트 하트
-const HEART = [
-  '..hhh...hhh..',
-  '.hhhhh.hhhhh.',
-  'hhhhhh.hhhhhh',
-  'hhhhh.hhhhhhh',
-  'hhhhhh.hhhhhh',
-  'hhhhhhh.hhhhh',
-  '.hhhhh.hhhhh.',
-  '..hhh.hhhhh..',
-  '...hhh.hhh...',
-  '....hhh.h....',
-  '.....h.h.....',
-]
-const HEART_SIZE = { width: HEART[0].length * SCALE, height: HEART.length * SCALE }
-const HEART_PATH = HEART.flatMap((row, y) => [...row].map((dot, x) => (dot === 'h' ? `M${x * SCALE} ${y * SCALE}h${SCALE}v${SCALE}h-${SCALE}z` : ''))).join('')
+// 그림에서 실제로 칠해진 부분 (도트 좌표). 자리를 이 크기로 잡아야 알이 바닥선에 맞는다
+const EGG = { x: 3, y: 6, w: 12, h: 14 }
+const EGG_SCALE = 7
+const GROUND = { width: 92, height: 16 } // 바닥 타원
 
 /**
  * @param {() => void} props.onRestart 사귄 날짜로
@@ -40,34 +24,26 @@ const HEART_PATH = HEART.flatMap((row, y) => [...row].map((dot, x) => (dot === '
  */
 export default function DisconnectedScreen({ onRestart, onCanceled, onConnected }) {
   const insets = useSafeAreaInsets()
-  const [look, setLook] = useState(null)
+  const bob = useWave(1800, !useReduceMotion())
   const { canceling, askCancel } = useCancelSignup(true, onCanceled, onConnected)
-
-  useEffect(() => {
-    let current = true
-    loadMyLook().then((next) => current && setLook(next))
-    return () => {
-      current = false
-    }
-  }, [])
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <ScrollView contentContainerStyle={styles.content} alwaysBounceVertical={false}>
-        <View style={styles.stage}>
+        <View>
           <View style={styles.ground} pointerEvents="none">
             <Svg width={GROUND.width} height={GROUND.height}>
               <Ellipse cx={GROUND.width / 2} cy={GROUND.height / 2} rx={GROUND.width / 2} ry={GROUND.height / 2} fill={colors.primaryLine} />
             </Svg>
           </View>
-          <View style={styles.character} accessible accessibilityRole="image" accessibilityLabel="내 캐릭터">
-            {look && <PixelCharacter parts={look.parts} colors={look.colors} scale={SCALE} style={styles.characterSprite} />}
-          </View>
-          <View style={styles.heart} accessible accessibilityRole="image" accessibilityLabel="금 간 하트">
-            <Svg {...HEART_SIZE}>
-              <Path d={HEART_PATH} fill={colors.heart} />
-            </Svg>
-          </View>
+          <Animated.View
+            style={[styles.egg, { transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }]}
+            accessible
+            accessibilityRole="image"
+            accessibilityLabel="펫 알"
+          >
+            <PixelPet pet="PENG" level={1} scale={EGG_SCALE} style={styles.eggSprite} />
+          </Animated.View>
         </View>
 
         <Text style={styles.title} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
@@ -97,13 +73,11 @@ export default function DisconnectedScreen({ onRestart, onCanceled, onConnected 
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.primarySoft },
-  content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingVertical: 16 },
-  stage: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'center', gap: 20 },
-  // 타원이 그림 줄보다 넓어서, 양옆으로 똑같이 넓힌 상자 안에서 가운데 정렬한다
-  ground: { position: 'absolute', left: -GROUND.width / 2, right: -GROUND.width / 2, bottom: -10, alignItems: 'center' },
-  character: { width: CHARACTER.w * SCALE, height: CHARACTER.h * SCALE },
-  characterSprite: { position: 'absolute', left: -CHARACTER.x * SCALE, top: -CHARACTER.y * SCALE },
-  heart: { marginBottom: 40 },
+  content: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, paddingTop: 64, paddingBottom: 16 }, // 아래 버튼까지 친 화면 전체에서 가운데쯤 오게 위를 더 띄운다
+  // 타원이 알보다 넓어서, 양옆으로 똑같이 넓힌 상자 안에서 가운데 정렬한다
+  ground: { position: 'absolute', left: -GROUND.width / 2, right: -GROUND.width / 2, bottom: -GROUND.height / 2, alignItems: 'center' },
+  egg: { width: EGG.w * EGG_SCALE, height: EGG.h * EGG_SCALE },
+  eggSprite: { position: 'absolute', left: -EGG.x * EGG_SCALE, top: -EGG.y * EGG_SCALE },
   title: { marginTop: 46, fontSize: 26, lineHeight: 35, color: colors.text, textAlign: 'center' },
   desc: { marginTop: 10, fontSize: 15, lineHeight: 24, color: colors.text2, textAlign: 'center' },
   footer: { paddingTop: 12, paddingHorizontal: 24, gap: 8 },

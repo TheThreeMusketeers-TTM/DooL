@@ -118,7 +118,7 @@ function ddayText(startedOn) {
 }
 
 /**
- * @param {boolean} props.hasCharacter 내 캐릭터가 이미 있는지. 짝꿍이 탈퇴해서 다시 연결한 사람은 있다
+ * @param {boolean} props.hasCharacter 내 캐릭터가 이미 있는지. 있으면 캐릭터 만들기를 건너뛴다
  * @param {string|null} [props.startDate] 방금 정한 사귄 날 (서버가 없을 때만 쓴다). 나중에 정하면 null
  * @param {() => void} props.onDone 캐릭터 만들기로, 캐릭터가 있으면 홈으로
  */

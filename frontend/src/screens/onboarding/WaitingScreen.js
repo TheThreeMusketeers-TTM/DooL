@@ -25,28 +25,40 @@ const shift = ({ x, y, scale }) => ({ position: 'absolute', left: -x * scale, to
 
 const GROUND = { width: 250, height: 42 } // 바닥 타원
 
+/** 아직 캐릭터가 없는 점선 자리 */
+function EmptySeat({ text, label }) {
+  return (
+    <View style={[slot(CHARACTER), styles.empty]} accessible accessibilityLabel={label}>
+      <Text style={styles.emptyText}>{text}</Text>
+    </View>
+  )
+}
+
 /**
  * @param {{ code: string, until: number }|null} props.invite 내 코드
  * @param {string|null} props.problem 서버에 연결하지 못했을 때 안내
- * @param {boolean} props.returning 짝꿍이 탈퇴해서 돌아온 사람인지 (캐릭터가 이미 있다)
+ * @param {boolean} props.returning 짝꿍이 탈퇴해서 혼자 남은 사람인지
+ * @param {boolean} props.hasCharacter 내 캐릭터가 이미 있는지. 없으면 내 자리도 비워 둔다
  * @param {() => void} props.onBack 사귄 날짜로
  * @param {() => void} props.onCanceled 가입을 취소해서 계정을 지웠을 때
  * @param {() => void} props.onConnected 가입을 취소하려는데 이미 짝꿍과 연결돼 있을 때
  */
-export default function WaitingScreen({ invite, problem, returning, onBack, onCanceled, onConnected }) {
-  const [look, setLook] = useState(null) // 처음 가입한 사람은 아직 캐릭터가 없어서 기본 캐릭터가 온다
+export default function WaitingScreen({ invite, problem, returning, hasCharacter, onBack, onCanceled, onConnected }) {
+  const [look, setLook] = useState(null)
   const { canceling, askCancel } = useCancelSignup(returning, onCanceled, onConnected)
   const bob = useWave(1800, !useReduceMotion())
   const back = () => !canceling && onBack()
   useHardwareBack(back)
 
+  // 캐릭터는 연결된 뒤에 만들어서 보통은 아직 없다. 없을 때 받으면 기본 캐릭터가 와서 받지 않는다
   useEffect(() => {
+    if (!hasCharacter) return undefined
     let current = true
     loadMyLook().then((next) => current && setLook(next))
     return () => {
       current = false
     }
-  }, [])
+  }, [hasCharacter])
 
   const footer = (
     <View style={styles.footer}>
@@ -85,9 +97,13 @@ export default function WaitingScreen({ invite, problem, returning, onBack, onCa
                 </Svg>
               </View>
               <View style={styles.stage}>
-                <View style={slot(CHARACTER)} accessible accessibilityRole="image" accessibilityLabel="내 캐릭터">
-                  {look && <PixelCharacter parts={look.parts} colors={look.colors} scale={CHARACTER.scale} style={shift(CHARACTER)} />}
-                </View>
+                {hasCharacter ? (
+                  <View style={slot(CHARACTER)} accessible accessibilityRole="image" accessibilityLabel="내 캐릭터">
+                    {look && <PixelCharacter parts={look.parts} colors={look.colors} scale={CHARACTER.scale} style={shift(CHARACTER)} />}
+                  </View>
+                ) : (
+                  <EmptySeat text="나" label="아직 비어 있는 내 자리" />
+                )}
                 <Animated.View
                   style={[slot(EGG), styles.egg, { transform: [{ translateY: bob.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }] }]}
                   accessible
@@ -96,9 +112,7 @@ export default function WaitingScreen({ invite, problem, returning, onBack, onCa
                 >
                   <PixelPet pet="PENG" level={1} scale={EGG.scale} style={shift(EGG)} />
                 </Animated.View>
-                <View style={[slot(CHARACTER), styles.empty]} accessible accessibilityLabel="아직 비어 있는 짝꿍 자리">
-                  <Text style={styles.emptyText}>?</Text>
-                </View>
+                <EmptySeat text="?" label="아직 비어 있는 짝꿍 자리" />
               </View>
             </View>
           </View>
