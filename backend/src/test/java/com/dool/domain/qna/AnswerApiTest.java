@@ -256,6 +256,30 @@ class AnswerApiTest {
                 .andExpect(jsonPath("$.date").value("2026-12-22"));
     }
 
+    @Test
+    void 둘_다_답하면_미션_보상_코인이_들어오고_연속_일수가_오른다() throws Exception {
+        int coins = coupleCoins();
+
+        write(minji, textQuestion, text("내 답")).andExpect(status().isCreated());
+        assertThat(coupleCoins()).isEqualTo(coins);
+        write(junho, textQuestion, text("상대 답")).andExpect(status().isCreated());
+
+        assertThat(coupleCoins()).isEqualTo(coins + 20);
+        mockMvc.perform(get("/api/rewards/streak").header("Authorization", bearer(minji)))
+                .andExpect(jsonPath("$.streak").value(1));
+    }
+
+    @Test
+    void 다음_날_답해도_미션_보상_코인은_들어온다() throws Exception {
+        int coins = coupleCoins();
+        write(minji, textQuestion, text("내 답")).andExpect(status().isCreated());
+
+        setNow(DAY1.plusDays(1).atTime(9, 0));
+        write(junho, textQuestion, text("늦은 답")).andExpect(status().isCreated());
+
+        assertThat(coupleCoins()).isEqualTo(coins + 20);
+    }
+
     // ---------- 고치기 ----------
 
     @Test
@@ -334,6 +358,10 @@ class AnswerApiTest {
 
         assertThat(events.stream(AnswerWrittenEvent.class)).isEmpty();
         assertThat(events.stream(BothAnsweredEvent.class)).isEmpty();
+    }
+
+    private int coupleCoins() {
+        return coupleRepository.findById(couple.getId()).orElseThrow().getCoins();
     }
 
     // ---------- 다른 커플 · 오류 ----------

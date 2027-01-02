@@ -82,7 +82,7 @@ class RewardApiTest {
     @Test
     void 둘_다_끝내면_간식_2개와_코인_20을_받는다() {
         complete(minji);
-        complete(junho);
+        finish(junho);
 
         assertThat(pet().getSnacks()).isEqualTo(2);
         assertThat(couple.getCoins()).isEqualTo(20);
@@ -90,9 +90,9 @@ class RewardApiTest {
     }
 
     @Test
-    void 같은_날_다시_끝내도_더_받지_않는다() {
+    void 같은_날_다시_끝내도_간식은_더_받지_않는다() {
         complete(minji);
-        complete(junho);
+        finish(junho);
         complete(minji);
         complete(junho);
 
@@ -104,7 +104,7 @@ class RewardApiTest {
     void 일곱째_날에는_60을_더_받는다() {
         past(1, 6);
         complete(minji);
-        complete(junho);
+        finish(junho);
 
         assertThat(couple.getCoins()).isEqualTo(80);
     }
@@ -113,9 +113,20 @@ class RewardApiTest {
     void 중간에_하루_비면_처음부터_센다() {
         past(2, 7);
         complete(minji);
-        complete(junho);
+        finish(junho);
 
         assertThat(couple.getCoins()).isEqualTo(20);
+    }
+
+    @Test
+    void 다음_날_끝내면_코인은_받고_연속으로는_세지_않는다() throws Exception {
+        completionRepository.save(MissionCompletion.of(couple, minji, LocalDate.now(clock).minusDays(1)));
+        finish(junho);
+
+        assertThat(couple.getCoins()).isEqualTo(20);
+        mockMvc.perform(get("/api/rewards/streak")
+                        .header("Authorization", "Bearer " + jwtProvider.createAccessToken(minji.getId())))
+                .andExpect(jsonPath("$.streak").value(0));
     }
 
     @Test
@@ -149,7 +160,12 @@ class RewardApiTest {
     }
 
     private void complete(User user) {
-        eventPublisher.publishEvent(new MissionCompletedEvent(couple.getId(), user.getId()));
+        eventPublisher.publishEvent(new MissionCompletedEvent(couple.getId(), user.getId(), false));
+    }
+
+    /** 상대가 이미 끝낸 것을 내가 끝내는 경우 */
+    private void finish(User user) {
+        eventPublisher.publishEvent(new MissionCompletedEvent(couple.getId(), user.getId(), true));
     }
 
     /** from일 전부터 to일 전까지 둘 다 끝낸 것으로 만든다 */
